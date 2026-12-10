@@ -1347,3 +1347,8 @@ body.fs .flow-foot .legend { display: none !important; }
   .stg { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .stg-top { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 }
+/* 2층 컨트롤 높이 통일: 경로·모드·시나리오·모드 비교 모두 40px */
+.tier2 .seg { align-items: stretch; }
+.tier2 .seg button, .tier2 .dd-btn, .tier2 .cmp-btn { height: 40px; min-height: 40px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+.tier2 #modes button { flex-direction: column; justify-content: center; align-items: flex-start; gap: 0; line-height: 1.25; }
+.tier2 .field { align-items: center; }
