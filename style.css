@@ -1368,3 +1368,7 @@ body.fs .flow-foot .legend { display: none !important; }
 .ms-b { height: 40px; }
 .ms-guide { padding: 8px 16px 12px; }
 .ms-k { display: none; }
+.find-q { width: 100%; height: 40px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ink); font: 500 15px "SUIT", sans-serif; margin: 4px 0 12px; }
+.find-q:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+.find-res { max-height: 50vh; overflow: auto; }
+.find-res .linkbtn small { font-size: 12px; }

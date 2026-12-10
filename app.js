@@ -1301,6 +1301,25 @@
       '<dt>그대로</dt><dd>' + c.unchanged_count + '개</dd></dl>' +
       '<p class="meta">다음 챕터가 공개되면 이 창에서 이전 챕터와 달라진 함수·연결을 보여 줍니다.</p>');
   }
+  // 강의 중 들은 함수 이름으로 상자 찾기 (/ 키)
+  function findModal() {
+    modal('<p class="kicker">상자 찾기 · / 키</p><h2 id="modal-title">함수·상자 이름으로 찾기</h2>' +
+      '<input id="occ-q" class="find-q" type="search" placeholder="예: retrieve, generate_answer, Embedding" autocomplete="off" aria-label="찾을 이름"><ul class="plain find-res" id="occ-res"></ul>');
+    $("occ-q").addEventListener("input", findRender); findRender(); $("occ-q").focus();
+  }
+  function findRender() {
+    var q = ($("occ-q").value || "").trim().toLowerCase(), pl = {};
+    D.flow.pipelines.forEach(function (p) { pl[p.pipeline_id] = p.label; });
+    var list = D.flow.occurrences.filter(function (o) { return q && (o.label.toLowerCase().indexOf(q) !== -1 || (symOf(o).name || "").toLowerCase().indexOf(q) !== -1); })
+      .sort(function (a, b) { return (a.pipeline_id === S.pipe ? 0 : 1) - (b.pipeline_id === S.pipe ? 0 : 1) || a.order - b.order; }).slice(0, 20);
+    $("occ-res").innerHTML = !q ? '<li class="muted">강의에서 들은 함수나 상자 이름을 입력하세요</li>' : list.length ? list.map(function (o) {
+      return '<li><button type="button" class="linkbtn" data-act="occ" data-occ="' + o.occurrence_id + '"><span class="dot ' + (o.pipeline_id === S.pipe && inScen(o.occurrence_id) ? "run" : "") + '"></span>' + esc(o.label) +
+        ' <small class="muted">' + esc(laneLabel(o.lane)) + (o.pipeline_id !== S.pipe ? " · " + esc(pl[o.pipeline_id] || o.pipeline_id) : "") + '</small></button></li>';
+    }).join("") : '<li class="muted">찾는 상자가 없어요</li>';
+  }
+  $("modal-body").addEventListener("keydown", function (ev) {
+    if (ev.target.id === "occ-q" && ev.key === "Enter") { var b = $("occ-res").querySelector("[data-act]"); if (b) b.click(); }
+  });
   function helpModal() {
     modal('<p class="kicker">도움말</p><h2 id="modal-title">이 탐색기 보는 법</h2><ul class="plain help">' +
       '<li><b>1층</b> 챕터와 보기(탐색기 · 지식지도)를 고릅니다. 준비 중인 챕터를 누르면 지식지도에서 그 챕터를 보여 줍니다.</li>' +
@@ -1391,6 +1410,7 @@
     if (a.dataset.act === "explore") openChapter(a.dataset.ch, { block: a.dataset.block });
     if (a.dataset.act === "focus") { S.focus = a.dataset.ch; KMapView.render(); writeHash(); }
     if (a.dataset.act === "changes") changesModal();
+    if (a.dataset.act === "occ") { S.blockView = "focus"; gotoOcc(a.dataset.occ); ensureDocked(); }
     if (a.dataset.act === "coach") setTimeout(startCoach, 100);
   });
   $("st-more").addEventListener("click", function () { S.more = !S.more; renderTier3(); sizeCanvas(); });
@@ -1677,6 +1697,7 @@
   document.addEventListener("keydown", function (ev) {
     if (/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName) || $("modal").open) return;
     if (S.view === "map" && ev.key === "/") { ev.preventDefault(); $("map-q").focus(); return; }
+    if (S.view === "explorer" && D && ev.key === "/") { ev.preventDefault(); findModal(); return; }
     if (S.view !== "explorer" || !D || !$("scen-list").hidden) return;
     if (ev.key === "ArrowRight") { ev.preventDefault(); stop(); setStep(S.step + 1); ensureDocked(); }
     if (ev.key === "ArrowLeft") { ev.preventDefault(); stop(); setStep(S.step - 1); }
