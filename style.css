@@ -1,7 +1,7 @@
 /* Advanced RAG Explorer v4 · Notebook design system (PROJECT LAB v8.0, 8장) 기반
    흰 바탕 · 먹색 · 선 구획 · 그림자 없음 · 모서리 0px(전부) · Pretendard + JetBrains Mono
    색은 의미가 있을 때만: 학습 범위(튜터님 이전/오늘/후속), 연결선 종류(튜터님 범례), 상태(통과·보류·실패), 포커스 */
-@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css");
+@import url("https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2/fonts/static/woff2/SUIT.css");
 
 :root {
   --page: #FFFFFF; --sunken: #F5F5F4; --rule: #E5E5E2; --rule2: #C9C9C4; --selected: #F1F1EE;
@@ -15,10 +15,10 @@
 }
 * { box-sizing: border-box; border-radius: 0 !important; }
 html, body { margin: 0; background: var(--page); color: var(--ink);
-  font: 400 14px/1.55 "Pretendard", "Noto Sans KR", system-ui, sans-serif; letter-spacing: -0.005em; }
+  font: 400 14px/1.55 "SUIT", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; letter-spacing: -0.005em; }
 button { font: inherit; color: inherit; }
 a { color: var(--ink); }
-code, pre { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12px; }
+code, pre { font-family: "SUIT", sans-serif; font-size: 12px; }
 .visually { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .muted { color: var(--meta); }
 [hidden] { display: none !important; }
@@ -53,11 +53,11 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; fo
 .seg button:hover:not(:disabled) { background: var(--selected); color: var(--ink); }
 .seg button.on { background: var(--ink); color: #fff; font-weight: 600; }
 .seg button:disabled { color: var(--dim); cursor: not-allowed; background: repeating-linear-gradient(135deg, transparent 0 4px, #F1F1EE 4px 5px); }
-.seg small { font-size: 10.5px; font-weight: 500; opacity: .85; }
+.seg small { font-size: 12px; font-weight: 500; opacity: .85; }
 .seg button.on small { opacity: 1; }
 #modes button { flex-direction: column; align-items: flex-start; gap: 0; padding: 3px 11px; line-height: 1.3; }
-#modes b { font-size: 12.5px; letter-spacing: .02em; }
-#pipelines small { border: 1px solid currentColor; padding: 0 4px; font-size: 10px; }
+#modes b { font-size: 12.5px; letter-spacing: 0; }
+#pipelines small { border: 1px solid currentColor; padding: 0 4px; font-size: 12px; }
 
 /* 시나리오 드롭다운 — 열린 상태까지 같은 규칙 */
 .dd { position: relative; }
@@ -68,14 +68,14 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; fo
 .dd-btn[aria-expanded="true"] .caret { transform: rotate(-135deg) translate(-2px, -2px); }
 .dd-list { position: absolute; top: calc(100% - 1px); left: 0; z-index: 30; min-width: 100%; width: max-content; max-width: 480px; max-height: 60vh; overflow: auto;
   margin: 0; padding: 4px 0; list-style: none; background: var(--page); border: 1px solid var(--ink); }
-.dd-group { font-size: 11px; font-weight: 700; color: var(--meta); padding: 8px 12px 3px; letter-spacing: .02em; border-top: 1px solid var(--rule); }
+.dd-group { font-size: 12px; font-weight: 700; color: var(--meta); padding: 8px 12px 3px; letter-spacing: 0; border-top: 1px solid var(--rule); }
 .dd-group:first-child { border-top: 0; }
 .dd-list [role="option"] { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px 0 10px; border-left: 2px solid transparent; cursor: pointer; font-size: 13px; }
 .dd-list [role="option"]:hover, .dd-list [role="option"]:focus { background: var(--selected); outline: none; }
 .dd-list [role="option"].on { border-left-color: var(--ink); font-weight: 600; }
 .dd-list [role="option"].on::after { content: "✓"; margin-left: 6px; }
-.dd-list small { margin-left: auto; color: var(--meta); font-size: 11px; padding-left: 14px; font-variant-numeric: tabular-nums; }
-.oc { font-style: normal; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; border: 1px solid; flex: none; }
+.dd-list small { margin-left: auto; color: var(--meta); font-size: 12px; padding-left: 14px; font-variant-numeric: tabular-nums; }
+.oc { font-style: normal; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; border: 1px solid; flex: none; }
 .oc.ok { color: var(--pass); } .oc.warn { color: var(--hold); } .oc.err { color: var(--fail); } .oc.off { color: var(--meta); }
 
 .tier3 { background: var(--sunken); padding-top: 7px; padding-bottom: 7px; justify-content: space-between; }
@@ -120,7 +120,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; fo
 .lane-bg { fill: #FAFAF9; stroke: var(--rule); }
 .lane-t { font-size: 12px; font-weight: 700; fill: var(--ink2); }
 .box rect { fill: var(--page); stroke: #8A8A86; stroke-width: 1.2; cursor: pointer; }
-.box .kd { font-size: 10px; fill: var(--meta); pointer-events: none; }
+.box .kd { font-size: 12px; fill: var(--meta); pointer-events: none; }
 .box .nm { font-size: 12px; fill: var(--ink); font-weight: 600; pointer-events: none; }
 .box.run rect { stroke: var(--ink); }
 .box.skip rect { fill: var(--sunken); stroke: var(--rule2); stroke-dasharray: 3 3; }
@@ -146,7 +146,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; fo
 .edge.cur .ln { stroke-width: 3; }
 .tag { cursor: pointer; }
 .tag rect { fill: var(--page); stroke: var(--ink); stroke-width: 1; }
-.tag text { font: 600 9.5px "JetBrains Mono", monospace; fill: var(--ink); }
+.tag text { font: 600 12px "SUIT", sans-serif; fill: var(--ink); }
 .tag.future { opacity: .25; }
 .tag.cur rect { fill: var(--focus); stroke: var(--focus); }
 .tag.cur text { fill: #fff; }
@@ -154,7 +154,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; fo
 /* 범례 */
 .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 0; padding: 0; font-size: 12px; color: var(--ink2); }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
-.legend.small { font-size: 11.5px; }
+.legend.small { font-size: 12px; }
 .legend .sep { flex-basis: 100%; color: var(--meta); }
 .eline { display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--e-call); }
 .eline.g-http { border-color: var(--e-http); } .eline.g-ext { border-color: var(--e-ext); } .eline.g-db { border-color: var(--e-db); }
@@ -174,15 +174,15 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; fo
 .bg-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .bb { position: relative; text-align: left; display: flex; flex-direction: column; gap: 1px; padding: 7px 8px 6px; cursor: pointer; min-width: 0; border: 1.5px solid var(--rule2); background: var(--fut-bg); }
 .bb strong { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; line-height: 1.3; padding-right: 34px; }
-.bb .sub { font-size: 11.5px; color: var(--ink2); }
+.bb .sub { font-size: 12px; color: var(--ink2); }
 .bb .st { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
-.bb .st .chip { font-size: 10.5px; padding: 0 5px; }
+.bb .st .chip { font-size: 12px; padding: 0 5px; }
 .bb.l-PREVIOUS { border-color: var(--prev); background: var(--prev-bg); }
 .bb.l-CURRENT { border-color: var(--cur); background: var(--cur-bg); border-width: 2.5px; padding: 6px 7px 5px; }
 .bb.l-FUTURE strong, .bb.l-FUTURE .sub { color: var(--meta); }
 .bb:hover { outline: 1px solid var(--ink); }
 .bb.on { outline: 2px solid var(--focus); outline-offset: 1px; }
-.eng { display: inline-block; font-size: 10px; font-weight: 700; padding: 0 5px; line-height: 16px; border: 1px solid var(--ink); }
+.eng { display: inline-block; font-size: 12px; font-weight: 700; padding: 0 5px; line-height: 16px; border: 1px solid var(--ink); }
 .bb .eng { position: absolute; top: 6px; right: 6px; }
 .e-core { background: var(--ink); color: #fff; }
 .e-link { background: var(--page); color: var(--ink); }
@@ -195,7 +195,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; fo
 .kicker { margin: 0 0 2px; font-size: 12px; color: var(--meta); font-weight: 600; }
 .desc { margin: 8px 0; font-size: 13.5px; color: var(--ink2); }
 .meta { margin: 4px 0; font-size: 12.5px; color: var(--meta); overflow-wrap: anywhere; }
-.label { margin: 14px 0 6px; font-size: 11.5px; font-weight: 700; color: var(--meta); letter-spacing: .02em; }
+.label { margin: 14px 0 6px; font-size: 12px; font-weight: 700; color: var(--meta); letter-spacing: 0; }
 .facts { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 6px 12px; margin: 10px 0 0; font-size: 13px; border-top: 1px solid var(--rule); padding-top: 10px; }
 .facts dt { color: var(--meta); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
@@ -204,7 +204,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; fo
 .this-step .sline { margin: 2px 0; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; }
 .linkbtn { display: flex; align-items: baseline; gap: 6px; width: 100%; background: none; border: 0; padding: 4px 0; text-align: left; cursor: pointer; font-size: 13px; color: var(--ink); }
 .linkbtn:hover { text-decoration: underline; text-underline-offset: 3px; }
-.linkbtn .num { font: 600 10.5px "JetBrains Mono", monospace; border: 1px solid var(--ink); padding: 0 4px; flex: none; }
+.linkbtn .num { font: 600 12px "SUIT", sans-serif; border: 1px solid var(--ink); padding: 0 4px; flex: none; }
 .plain { list-style: none; margin: 0; padding: 0; }
 .dot { display: inline-block; width: 7px; height: 7px; background: var(--rule2); margin-right: 6px; vertical-align: 1px; }
 .dot.run { background: var(--ink); }
@@ -221,7 +221,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; fo
 .ml-ch { margin-top: 8px; border-top: 1px solid var(--rule); padding-top: 4px; }
 .ml-ch:first-child { margin-top: 0; border-top: 0; }
 .ml-ch button { font-weight: 700; }
-.ml-ch small { color: var(--meta); font-weight: 400; font-size: 11px; }
+.ml-ch small { color: var(--meta); font-weight: 400; font-size: 12px; }
 .ml-k button { padding-left: 18px; color: var(--ink2); }
 .ml-ch.on button, .ml-k.on button { border-left-color: var(--ink); background: var(--selected); }
 .map-main { padding: 12px 18px 18px; min-width: 0; }
@@ -297,9 +297,9 @@ dialog#modal::backdrop { background: rgba(26, 26, 26, .4); }
 .mode-note:empty { display: none; }
 .lane-bg { fill: #FAFAF9; stroke: var(--rule); }
 .lane-t { font-size: 13px; }
-.box .kd { font-size: 10.5px; }
+.box .kd { font-size: 12px; }
 .box .nm { font-size: 12.5px; }
-.tag text { font-size: 10.5px; }
+.tag text { font-size: 12px; }
 
 /* v9 중첩 노드 · 블록 줄 · 서랍 */
 .layout { grid-template-columns: minmax(0, 1fr); }
@@ -321,7 +321,7 @@ dialog#modal::backdrop { background: rgba(26, 26, 26, .4); }
 .bs-all { margin-left: auto; }
 .blocks-full .bg-items { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .blocks-full .bg-row { grid-template-columns: 90px minmax(0, 1fr); }
-.bb .note { font-size: 11.5px; color: var(--ink2); margin-top: 4px; line-height: 1.45; }
+.bb .note { font-size: 12px; color: var(--ink2); margin-top: 4px; line-height: 1.45; }
 .view-opts { display: inline-flex; align-items: center; gap: 10px; font-size: 12.5px; }
 .view-opts .tog { margin-left: 0; }
 
@@ -329,7 +329,7 @@ dialog#modal::backdrop { background: rgba(26, 26, 26, .4); }
 .nd .bx { fill: var(--page); stroke: var(--ink); stroke-width: 1.2; cursor: pointer; }
 .nd.parent .bx { fill: #FAFAF8; stroke: #8A8A86; }
 .nd.parent > .nm { font-weight: 700; }
-.nd .kd { font-size: 10.5px; fill: var(--meta); pointer-events: none; }
+.nd .kd { font-size: 12px; fill: var(--meta); pointer-events: none; }
 .nd .nm { font-size: 12.5px; fill: var(--ink); font-weight: 600; pointer-events: none; }
 .nd.skip .bx { fill: var(--sunken); stroke: var(--rule2); stroke-dasharray: 3 3; }
 .nd.skip .nm { fill: var(--dim); font-weight: 500; }
@@ -341,12 +341,12 @@ dialog#modal::backdrop { background: rgba(26, 26, 26, .4); }
 .nd.step .bx { stroke: var(--focus); stroke-width: 2.2; }
 .nd.sel .bx { stroke: var(--focus); stroke-width: 2.6; fill: #EEF3FD; }
 .badge rect { fill: var(--ink); }
-.badge text { font: 600 10px "JetBrains Mono", monospace; fill: #fff; pointer-events: none; }
+.badge text { font: 600 12px "SUIT", sans-serif; fill: #fff; pointer-events: none; }
 .nd.skip .badge rect { fill: var(--dim); }
 .fold { cursor: pointer; }
 .fold rect { fill: var(--page); stroke: var(--rule2); }
 .fold:hover rect, .fold:focus-visible rect { stroke: var(--ink); }
-.fold text { font-size: 10.5px; fill: var(--ink2); font-weight: 600; pointer-events: none; }
+.fold text { font-size: 12px; fill: var(--ink2); font-weight: 600; pointer-events: none; }
 .edge.e-up .ln, .edge.e-side .ln { stroke-width: 1.2; }
 .edge.ret .ln { stroke-dasharray: 4 3; }
 .edge.e-down .ln { stroke-dasharray: none; }
@@ -510,7 +510,7 @@ dialog#modal::backdrop { background: rgba(26, 26, 26, .4); }
 .mn.col text { font-size: 15px; }
 
 /* ===== v11 태그 체계 · 카드 · 끌기 ===== */
-.tg { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; font-size: 11.5px; font-weight: 500; line-height: 1; border: 1px solid transparent; white-space: nowrap; font-style: normal; }
+.tg { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; font-size: 12px; font-weight: 500; line-height: 1; border: 1px solid transparent; white-space: nowrap; font-style: normal; }
 .tg-core { background: var(--cur); color: #fff; }
 .tg-link { background: #E3EDF9; color: #1F4E80; }
 .tg-ref { background: #F1F1EE; color: #6B6B6B; }
@@ -569,7 +569,7 @@ code, .facts code { word-break: normal; overflow-wrap: anywhere; }
 .lane-head { position: absolute; top: 10px; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 10px; box-sizing: border-box;
   background: #fff; border: 1px solid #DADAD5; font-size: 12.5px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; }
 .lane-head span { overflow: hidden; text-overflow: ellipsis; }
-.lh-k { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none; background: var(--ink); color: #fff; font: 600 11px "JetBrains Mono", monospace; }
+.lh-k { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none; background: var(--ink); color: #fff; font: 600 12px "SUIT", sans-serif; }
 
 /* 도구 막대 (피그마식) */
 .canvas-tools { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 2px; padding: 4px;
@@ -578,11 +578,11 @@ code, .facts code { word-break: normal; overflow-wrap: anywhere; }
 .tb:hover { background: #3A3A38; }
 .tb[aria-pressed="true"], .tb[aria-expanded="true"] { background: #2F6BDB; color: #fff; }
 .tb:focus-visible { outline: 2px solid #8DB1F3; outline-offset: -2px; }
-.tb-val { min-width: 52px; font-family: "JetBrains Mono", monospace; font-size: 12px; }
-.tb b { font-weight: 600; font-size: 11px; background: #4A4A47; color: #fff; padding: 1px 6px; }
+.tb-val { min-width: 52px; font-family: "SUIT", sans-serif; font-size: 12px; }
+.tb b { font-weight: 600; font-size: 12px; background: #4A4A47; color: #fff; padding: 1px 6px; }
 .tb[aria-expanded="true"] b { background: #fff; color: #2F6BDB; }
 .tb-sep { width: 1px; height: 20px; background: #4A4A47; margin: 0 4px; }
-.canvas-hint { position: absolute; right: 12px; bottom: 10px; margin: 0; font-size: 11.5px; color: #6B6B6B; background: rgba(251,251,250,.9); padding: 2px 6px; z-index: 3; pointer-events: none; }
+.canvas-hint { position: absolute; right: 12px; bottom: 10px; margin: 0; font-size: 12px; color: #6B6B6B; background: rgba(251,251,250,.9); padding: 2px 6px; z-index: 3; pointer-events: none; }
 @media (max-width: 1100px) { .canvas-hint { display: none; } }
 .notes-pop { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); z-index: 5; width: min(420px, 92%); max-height: 50%; overflow: auto;
   background: #fff; border: 1px solid #DADAD5; box-shadow: 0 10px 28px rgba(0,0,0,.14); }
@@ -603,7 +603,7 @@ code, .facts code { word-break: normal; overflow-wrap: anywhere; }
 .nd.skip .nm { fill: #5F5F5A; }
 .nd.skip .bx { fill: #F7F7F5; }
 .note-mk rect { fill: #FFF4D6; stroke: #D4A017; }
-.note-mk text { font-size: 11px; fill: #7A5A00; pointer-events: none; }
+.note-mk text { font-size: 12px; fill: #7A5A00; pointer-events: none; }
 .fold text { fill: #5A5A56; }
 
 /* 선: 흰 테두리로 교차 구분, 촉으로 종류 구분 */
@@ -648,7 +648,7 @@ code, .facts code { word-break: normal; overflow-wrap: anywhere; }
 .steprow { display: grid; grid-template-columns: 30px minmax(0, 1fr) 14px; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; background: #fff; border: 0; border-top: 1px solid var(--line); text-align: left; cursor: pointer; }
 .steprow:first-child { border-top: 0; }
 .steprow:hover { background: #F5F5F4; }
-.steprow .num { font: 500 11px "JetBrains Mono", monospace; text-align: center; border: 1px solid #D3D3CE; padding: 2px 0; color: var(--ink); }
+.steprow .num { font: 500 12px "SUIT", sans-serif; text-align: center; border: 1px solid #D3D3CE; padding: 2px 0; color: var(--ink); }
 .sr-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .sr-name { font-size: 13px; color: var(--ink); line-height: 1.4; overflow-wrap: anywhere; word-break: normal; }
 .sr-meta { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #5F5F5A; }
@@ -694,3 +694,91 @@ body.win-blocks .win-bar .kicker { margin: 0; }
 body.win-blocks .win-bar p.muted { margin: 0; font-size: 13px; }
 body.win-blocks .pane { padding-top: 0; }
 .drawer { height: calc(100vh - 52px); max-height: calc(100vh - 52px); min-height: 0; align-self: auto; }
+
+/* ===== v13 타이포 체계 (SUIT 하나, 12px 이상) · 메모 핀 ===== */
+/* 크기 단계: 12 메타 · 13 보조 · 14 본문 · 15 소제목 · 18 상세 제목 · 20 모달 제목
+   자간: 본문 -0.01em, 제목 -0.02em (한글은 벌리지 않음) · 행간: 본문 1.6, 보조 1.5, 제목 1.35, 칩 1 */
+html, body { font-family: "SUIT", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; font-size: 14px; line-height: 1.6; letter-spacing: -0.01em; }
+button, input, textarea, select, code, pre, svg text { font-family: inherit; letter-spacing: inherit; }
+code, pre { font-size: 13px; background: #F3F3F1; padding: 1px 4px; }
+.facts code { background: none; padding: 0; font-size: 13px; }
+h1, h2, h3, .brand, .pane-head h2, .detail h3, .modal-head h2 { letter-spacing: -0.02em; line-height: 1.35; }
+.muted, .meta, .kicker, .legend, .step-line { line-height: 1.5; }
+.kicker { font-size: 12px; letter-spacing: 0; }
+.label { font-size: 12px; letter-spacing: 0; margin: 18px 0 8px; color: #5F5F5A; font-weight: 600; }
+.desc { font-size: 14px; line-height: 1.65; }
+.facts { font-size: 13px; gap: 8px 14px; }
+.tg, .chip, .chip-btn, .eng { font-size: 12px; line-height: 1; letter-spacing: 0; }
+.tg { height: 22px; padding: 0 8px; }
+.bb strong { font-size: 15px; line-height: 1.35; }
+.bb .sub { font-size: 13px; }
+.bb .note { font-size: 13px; line-height: 1.55; }
+.ml, .cnt { font-size: 12px; }
+.dd-group { font-size: 12px; }
+#modes b { letter-spacing: 0; }
+.legend { font-size: 12px; gap: 6px 16px; }
+.step-line { font-size: 13px; margin: 8px 0 10px; }
+.tb, .tb-val { font-size: 13px; font-variant-numeric: tabular-nums; }
+.tb-val { font-family: inherit; min-width: 56px; }
+.steprow .num, .badge text, .tag text, .linkbtn .num { font-variant-numeric: tabular-nums; }
+.steprow .num { font-size: 12px; }
+.sr-name { font-size: 14px; line-height: 1.45; }
+.sr-meta { font-size: 12px; }
+.lh-k { font-size: 12px; width: 20px; height: 20px; }
+.lane-head { font-size: 13px; height: 32px; top: 10px; }
+.lane-heads { height: 50px; }
+
+/* 흐름 SVG 글자 */
+.nd .kd { font-size: 12px; }
+.nd .nm { font-size: 13px; }
+.badge text { font-size: 12px; font-weight: 600; fill: #fff; }
+.fold text { font-size: 12px; }
+.tag text { font-size: 12px; font-weight: 600; }
+
+/* 여백 리듬: 4의 배수 */
+.pane { padding: 16px 20px 20px; }
+.pane-head { gap: 8px 16px; padding-bottom: 12px; margin-bottom: 4px; }
+.block-strip { gap: 8px; padding: 4px 0 16px; }
+.drawer { padding: 0 20px 28px; }
+.dgroup { padding-top: 12px; margin-top: 16px; }
+.dgroup h4 { font-size: 13px; margin: 0 0 8px; }
+.modal-in { padding: 16px 24px 28px; }
+.foot { font-size: 12px; line-height: 1.6; padding: 16px 20px 20px; }
+
+/* 메모 도구 */
+.flow-wrap.tool-memo, .flow-wrap.tool-memo .nd, .flow-wrap.tool-memo .edge .hit { cursor: crosshair; }
+.pins { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.pin { position: absolute; pointer-events: auto; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; cursor: pointer;
+  background: #FFE58A; color: #5C4600; border: 1px solid #D4A017; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+.pin:hover { background: #FFD84D; }
+.pin.on { background: #1F1F1E; color: #FFE58A; border-color: #1F1F1E; }
+.pin.new { background: #fff; border-style: dashed; }
+.memo-pop { position: absolute; z-index: 6; width: 300px; background: #fff; border: 1px solid #DADAD5; box-shadow: 0 12px 32px rgba(0,0,0,.16); padding: 12px 14px; }
+.mp-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; font-size: 12px; color: #5F5F5A; min-width: 0; }
+.mp-h b { font-size: 13px; color: var(--ink); font-weight: 600; flex: none; }
+.mp-h span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-x { margin-left: auto; flex: none; width: 24px; height: 24px; border: 0; background: none; cursor: pointer; color: #5F5F5A; }
+.mp-x:hover { background: #F1F1EE; color: var(--ink); }
+.mp-compose { display: flex; align-items: flex-end; gap: 8px; border: 1px solid #2F6BDB; padding: 8px 8px 8px 10px; }
+.mp-compose textarea { flex: 1; border: 0; resize: none; font-size: 14px; line-height: 1.55; min-height: 66px; outline: none; padding: 0; color: var(--ink); }
+.mp-send { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border: 0; background: #2F6BDB; color: #fff; cursor: pointer; }
+.mp-send:disabled { background: #D3D3CE; cursor: default; }
+.mp-hint { margin: 8px 0 0; font-size: 12px; color: #6B6B6B; line-height: 1.5; }
+.mp-text { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink); white-space: normal; }
+.mp-acts { display: flex; align-items: center; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.mp-acts button { height: 28px; padding: 0 12px; border: 1px solid #D3D3CE; background: #fff; cursor: pointer; font-size: 13px; }
+.mp-acts button:hover { border-color: var(--ink); }
+.mp-acts .mp-del { background: #B42F28; border-color: #B42F28; color: #fff; }
+.mp-ask { font-size: 13px; color: #B42F28; margin-right: auto; }
+
+/* 상세 패널: 붙어 있는 메모 */
+.memos { margin: 14px 0 4px; display: flex; flex-direction: column; gap: 8px; }
+.memo-card { background: #FFF8DC; border: 1px solid #EBD58C; padding: 10px 12px; }
+.mc-h { display: flex; align-items: baseline; gap: 8px; font-size: 12px; color: #6B5A1E; }
+.mc-h b { font-weight: 600; color: #4D3B00; font-size: 13px; }
+.mc-h button:first-of-type { margin-left: auto; }
+.mc-h button { border: 0; background: none; padding: 2px 4px; font-size: 12px; color: #4D3B00; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.memo-card p { margin: 6px 0 0; font-size: 14px; line-height: 1.6; color: var(--ink); }
+.memo-add { display: inline-flex; align-items: center; margin: 14px 0 4px; height: 30px; padding: 0 12px; border: 1px dashed #C9B25E; background: #FFFDF3; color: #5C4600; font-size: 13px; cursor: pointer; }
+.memo-add:hover { background: #FFF4C2; border-style: solid; }
+.memo-add.sm { margin: 0; align-self: flex-start; height: 28px; font-size: 12px; }

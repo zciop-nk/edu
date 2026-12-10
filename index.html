@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Advanced RAG Explorer</title>
 <meta name="description" content="Advanced RAG 강의 탐색기. 튜터님 Architecture Explorer의 공개 데이터를 그대로 불러와 실행 흐름, 빌딩블록, 검증 상태를 보여 주고, 강의 지식지도로 챕터 사이 연결을 보여 준다. 외부 서비스 호출 없음.">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 
@@ -89,10 +89,11 @@
           <button type="button" class="tb" id="z-in" aria-label="확대" title="확대 (Ctrl/⌘ + 휠)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
           <button type="button" class="tb tb-txt" id="z-fit" title="흐름 전체가 보이게">화면 맞춤</button>
           <span class="tb-sep" aria-hidden="true"></span>
-          <button type="button" class="tb tb-txt" id="tb-notes" aria-expanded="false" title="이 챕터에 남긴 내 메모"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>내 메모 <b id="notes-n">0</b></button>
+          <button type="button" class="tb tb-txt" id="tb-memo" aria-pressed="false" title="메모 (M) — 흐름도 위 원하는 자리를 누르면 메모가 붙습니다. 이 브라우저에만 저장돼요"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z"/><path d="M15 3v6h6"/></svg>메모</button>
         </div>
-        <div class="notes-pop" id="notes-pop" hidden></div>
-        <p class="canvas-hint" aria-hidden="true">휠 이동 · Shift+휠 좌우 · Ctrl/⌘+휠 확대 · 스페이스+끌기</p>
+        <div class="pins" id="pins"></div>
+        <div class="memo-pop" id="memo-pop" role="dialog" aria-label="내 메모" hidden></div>
+        <p class="canvas-hint" aria-hidden="true">휠 이동 · Shift+휠 좌우 · Ctrl/⌘+휠 확대 · 스페이스+끌기 · M 메모</p>
       </div>
       <ul class="legend" id="legend"></ul>
     </div>
@@ -147,7 +148,7 @@
   <a href="https://github.com/zciop-nk/edu" target="_blank" rel="noopener">이 페이지 저장소</a>
 </footer>
 
-<script src="kmap.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="kmap.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

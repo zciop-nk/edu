@@ -45,15 +45,30 @@
     chan.postMessage({ type: "state", ch: S.ch, pipe: S.pipe, mode: S.mode, scen: S.scen, node: S.node, block: S.block });
   }
   // 내 메모: 이 브라우저(localStorage)에만 저장, 어디로도 보내지 않음
-  var NOTE_KEY = "edu-notes-v1";
-  function notesAll() { try { return JSON.parse(localStorage.getItem(NOTE_KEY)) || {}; } catch (e) { return {}; } }
-  function notesOf() { return notesAll()[S.ch] || {}; }
-  function noteGet(id) { var n = notesOf()[id]; return n ? n.text : ""; }
-  function noteSet(id, text) {
-    var a = notesAll(), c = a[S.ch] = a[S.ch] || {};
-    if (text.trim()) c[id] = { text: text, t: Date.now() }; else delete c[id];
-    try { localStorage.setItem(NOTE_KEY, JSON.stringify(a)); } catch (e) {}
+  // 메모 = 캔버스 위치(또는 상자)에 붙이는 포스트잇. 이 브라우저(localStorage)에만 저장하고 어디로도 보내지 않는다.
+  var MEMO_KEY = "edu-memos-v2";
+  function memosAll() {
+    var a;
+    try { a = JSON.parse(localStorage.getItem(MEMO_KEY)); } catch (e) { a = null; }
+    if (!a) { // 예전 "상자별 메모"를 상자 오른쪽 위에 붙인 메모로 옮긴다
+      a = {};
+      try {
+        var old = JSON.parse(localStorage.getItem("edu-notes-v1")) || {};
+        Object.keys(old).forEach(function (ch) {
+          a[ch] = Object.keys(old[ch]).map(function (occ, i) {
+            return { id: "m" + Date.now().toString(36) + i, occ: occ, fx: 1, dy: 0, text: old[ch][occ].text, t: old[ch][occ].t };
+          });
+        });
+        localStorage.setItem(MEMO_KEY, JSON.stringify(a));
+      } catch (e) {}
+    }
+    return a;
   }
+  function memosOf() { return memosAll()[S.ch] || []; }
+  function memoSave(list) { var a = memosAll(); a[S.ch] = list; try { localStorage.setItem(MEMO_KEY, JSON.stringify(a)); } catch (e) {} }
+  function memoPut(m) { var l = memosOf().filter(function (x) { return x.id !== m.id; }); m.t = Date.now(); l.push(m); memoSave(l); }
+  function memoDel(id) { memoSave(memosOf().filter(function (x) { return x.id !== id; })); }
+
   var D = null;            // 현재 챕터 데이터
   var cache = {};
   var timer = null;
@@ -225,8 +240,8 @@
   // ---------- 실행 흐름 (중첩 노드) ----------
   // 같은 칸 안에서 부르는 함수는 선 대신 "상자 안의 상자"로 보여 준다(튜터님 depth 그대로).
   // 선은 칸을 넘을 때, 형제끼리 값을 넘길 때, 결과를 돌려줄 때(점선)만 그린다.
-  var LANE_W = { BROWSER: 390, BACKEND: 450, EXTERNAL: 230 }, GAP = 80;
-  var HEAD = 40, PADB = 12, VGAP = 12, TOP = 14, LEFT = 12, IND = 20, HEADS = 46;
+  var LANE_W = { BROWSER: 400, BACKEND: 400, EXTERNAL: 400 }, GAP = 80;
+  var HEAD = 48, PADB = 12, VGAP = 12, TOP = 14, LEFT = 12, IND = 20, HEADS = 50;
   var layoutCache = null, treeCache = null;
 
   function laneX() {
@@ -323,7 +338,7 @@
     }).join("");
 
     var edges = "", curTag = "", tracks = {}, ports = {};
-    function port(id) { var n = ports[id] = (ports[id] || 0) + 1; return [0, -7, 7, -12, 12][(n - 1) % 5]; }
+    function port(id) { var n = ports[id] = (ports[id] || 0) + 1; return [0, -8, 8, -14, 14][(n - 1) % 5]; }
     function track(key, y1, y2) {
       var lo = Math.min(y1, y2), hi = Math.max(y1, y2), t = tracks[key] = tracks[key] || [];
       for (var i = 0; i < t.length; i++) if (!t[i].some(function (v) { return !(hi + 8 < v[0] || lo - 8 > v[1]); })) { t[i].push([lo, hi]); return i; }
@@ -350,7 +365,7 @@
         pts = [[a.x, ay], [ux, ay], [ux, b.y + HEAD]];
       } else {
         kind = "side"; ay += port(av); by += port(bv); // 형제끼리 값 넘기기
-        var vx = Math.max(a.x + a.w, b.x + b.w) + 7 + (track("s" + a.lane, ay, by) % 3) * 4;
+        var vx = Math.max(a.x + a.w, b.x + b.w) + 16 + (track("s" + a.lane, ay, by) % 3) * 5;
         pts = [[a.x + a.w, ay], [vx, ay], [vx, by], [b.x + b.w, by]];
       }
       var grp = (EDGE[e.kind] || ["", "call"])[1];
@@ -361,8 +376,8 @@
         '<title>' + esc(n + ". " + (EDGE[e.kind] || [e.kind])[0] + (ret ? " (결과 돌려주기)" : "") + " · " + (e.label || "")) + '</title></g>';
       if (isCur) {
         var m = Math.floor((pts.length - 1) / 2), p0 = pts[m], p1 = pts[m + 1] || p0;
-        var tx = (p0[0] + p1[0]) / 2 - 11, ty = (p0[1] + p1[1]) / 2 - 8;
-        curTag = '<g class="tag cur" data-step="' + n + '"><rect x="' + tx + '" y="' + ty + '" width="22" height="16"/><text x="' + (tx + 11) + '" y="' + (ty + 12) + '" text-anchor="middle">' + n + '</text></g>';
+        var tx = (p0[0] + p1[0]) / 2 - 14, ty = (p0[1] + p1[1]) / 2 - 10;
+        curTag = '<g class="tag cur" data-step="' + n + '"><rect x="' + tx + '" y="' + ty + '" width="28" height="20"/><text x="' + (tx + 14) + '" y="' + (ty + 14.5) + '" text-anchor="middle">' + n + '</text></g>';
       }
     });
 
@@ -377,18 +392,16 @@
         (errTargets[id] ? " err" : "") + (S.node === id ? " sel" : "") + (curEnds.indexOf(id) !== -1 ? " step" : "") +
         (selBlock && blocksOfOcc(o).indexOf(selBlock) !== -1 ? " hl" : "") +
         (sym.kind === "DECISION" ? " dec" : "") + (sym.kind === "EXTERNAL_SERVICE" ? " ext" : "");
-      var num = first[id], bw = num ? (num > 9 ? 24 : 18) : 0;
-      var hasNote = !!noteGet(id), nx = p.x + p.w - (nk ? 78 : 8) - 18;
-      var max = Math.floor((p.w - 20 - (nk ? 72 : 0) - (hasNote ? 22 : 0)) / 7.2);
+      var num = first[id], bw = num ? (num > 9 ? 26 : 20) : 0;
+      var max = Math.floor((p.w - 24 - (nk ? 80 : 0)) / 7.6);
       var name = o.label.length > max ? o.label.slice(0, max - 1) + "…" : o.label;
-      var foldBtn = nk ? '<g class="fold" data-fold="' + id + '" role="button" tabindex="0" aria-label="' + (folded ? "안쪽 펼치기" : "안쪽 접기") + '"><rect x="' + (p.x + p.w - 70) + '" y="' + (p.y + 11) + '" width="60" height="18"/>' +
-        '<text x="' + (p.x + p.w - 40) + '" y="' + (p.y + 24) + '" text-anchor="middle">' + (folded ? "▸ 안쪽 " + hc : "▾ 접기") + '</text></g>' : "";
+      var foldBtn = nk ? '<g class="fold" data-fold="' + id + '" role="button" tabindex="0" aria-label="' + (folded ? "안쪽 펼치기" : "안쪽 접기") + '"><rect x="' + (p.x + p.w - 80) + '" y="' + (p.y + 9) + '" width="70" height="22"/>' +
+        '<text x="' + (p.x + p.w - 45) + '" y="' + (p.y + 24.5) + '" text-anchor="middle">' + (folded ? "▸ 안쪽 " + hc : "▾ 접기") + '</text></g>' : "";
       return '<g class="' + cls + '" data-occ="' + id + '" tabindex="0" role="button" aria-label="' + esc(o.label) + '">' +
         '<rect class="bx" x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + h + '"/>' +
-        (num ? '<g class="badge"><rect x="' + (p.x + 7) + '" y="' + (p.y + 6) + '" width="' + bw + '" height="14"/><text x="' + (p.x + 7 + bw / 2) + '" y="' + (p.y + 16.5) + '" text-anchor="middle">' + num + '</text></g>' : "") +
-        '<text x="' + (p.x + 12 + bw) + '" y="' + (p.y + 17) + '" class="kd">' + esc(KIND[sym.kind] || sym.kind || "") + (run ? "" : " · 이번엔 실행 안 됨") + '</text>' +
-        '<text x="' + (p.x + 10) + '" y="' + (p.y + 33) + '" class="nm">' + esc(name) + '</text>' +
-        (hasNote ? '<g class="note-mk"><rect x="' + nx + '" y="' + (p.y + 11) + '" width="18" height="18"/><text x="' + (nx + 9) + '" y="' + (p.y + 24) + '" text-anchor="middle">✎</text></g>' : "") +
+        (num ? '<g class="badge"><rect x="' + (p.x + 8) + '" y="' + (p.y + 8) + '" width="' + bw + '" height="18"/><text x="' + (p.x + 8 + bw / 2) + '" y="' + (p.y + 21.5) + '" text-anchor="middle">' + num + '</text></g>' : "") +
+        '<text x="' + (p.x + (num ? 14 + bw : 10)) + '" y="' + (p.y + 21.5) + '" class="kd">' + esc(KIND[sym.kind] || sym.kind || "") + (run ? "" : " · 이번엔 실행 안 됨") + '</text>' +
+        '<text x="' + (p.x + 10) + '" y="' + (p.y + 40) + '" class="nm">' + esc(name) + '</text>' +
         foldBtn + '<title>' + esc(o.label + (o.note ? " — " + o.note : "")) + '</title></g>';
     }).join("");
 
@@ -435,6 +448,7 @@
       h.style.width = ((LANE_W[l] || 300) * S.zoom) + "px";
     });
     $("z-val").textContent = Math.round(S.zoom * 100) + "%";
+    placePins();
   }
   function zoomAt(mx, my, nz) {
     nz = Math.max(0.25, Math.min(2, nz));
@@ -448,6 +462,92 @@
     if (!w.offsetParent) return;
     var top = w.getBoundingClientRect().top + window.scrollY, leg = $("legend").offsetHeight + 16;
     w.style.height = Math.max(440, window.innerHeight - top - leg - 8) + "px";
+    applyPan();
+  }
+  // 메모가 붙은 자리(캔버스 좌표). 상자에 붙였으면 상자를 따라가고, 상자가 접혀 있으면 바깥 상자 오른쪽 위에 붙는다.
+  function memoPoint(m) {
+    var L = layoutCache; if (!L) return null;
+    if (m.occ) {
+      if (!D.occ[m.occ] || D.occ[m.occ].pipeline_id !== S.pipe) return null;
+      var v = L.vis(m.occ); if (!v) return null;
+      var p = L.pos[v];
+      return v === m.occ ? { x: p.x + p.w * m.fx, y: p.y + m.dy } : { x: p.x + p.w, y: p.y };
+    }
+    return m.pipe === S.pipe ? { x: m.x, y: m.y } : null;
+  }
+  var memoUI = null; // { id, mode: "view" | "edit" | "confirm", draft: {...} }
+  function placePins() {
+    var box = $("pins"); if (!box || !D) return;
+    var list = memosOf().slice();
+    if (memoUI && memoUI.draft && !list.some(function (m) { return m.id === memoUI.id; })) list.push(memoUI.draft);
+    box.innerHTML = list.map(function (m) {
+      var pt = memoPoint(m); if (!pt) return "";
+      var X = pt.x * S.zoom + S.tx, Y = pt.y * S.zoom + S.ty;
+      var on = memoUI && memoUI.id === m.id;
+      return '<button type="button" class="pin' + (on ? " on" : "") + (m.text ? "" : " new") + '" data-memo="' + m.id + '" style="left:' + X + 'px;top:' + (Y - 30) + 'px" aria-label="내 메모' + (m.text ? ": " + esc(m.text.slice(0, 40)) : "") + '">' +
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z"/><path d="M15 3v6h6"/></svg></button>';
+    }).join("");
+    placeMemoPop();
+  }
+  function placeMemoPop() {
+    var pop = $("memo-pop");
+    if (!memoUI) { pop.hidden = true; return; }
+    var m = memoUI.draft || memosOf().filter(function (x) { return x.id === memoUI.id; })[0];
+    var pt = m && memoPoint(m);
+    if (!pt) { pop.hidden = true; return; }
+    pop.hidden = false;
+    var sz = wrapSize(), X = pt.x * S.zoom + S.tx + 36, Y = pt.y * S.zoom + S.ty - 32;
+    var w = pop.offsetWidth || 300, h = pop.offsetHeight || 140;
+    if (X + w > sz.w - 8) X = pt.x * S.zoom + S.tx - w - 8;
+    pop.style.left = Math.max(8, X) + "px";
+    pop.style.top = Math.max(HEADS + 4, Math.min(sz.h - h - 70, Y)) + "px";
+  }
+  function fmtTime(t) { var d = new Date(t); return (d.getMonth() + 1) + "월 " + d.getDate() + "일 " + d.getHours() + ":" + ("0" + d.getMinutes()).slice(-2); }
+  function memoWhere(m) { return m.occ && D.occ[m.occ] ? D.occ[m.occ].label : "흐름도 빈 곳"; }
+  function renderMemoPop() {
+    var pop = $("memo-pop");
+    if (!memoUI) { pop.hidden = true; pop.innerHTML = ""; placePins(); return; }
+    var m = memoUI.draft || memosOf().filter(function (x) { return x.id === memoUI.id; })[0];
+    if (!m) { memoUI = null; renderMemoPop(); return; }
+    if (memoUI.mode === "edit") {
+      pop.innerHTML = '<div class="mp-h"><b>' + (m.text ? "메모 고치기" : "새 메모") + '</b><span>' + esc(memoWhere(m)) + '</span></div>' +
+        '<div class="mp-compose"><textarea id="memo-ta" rows="3" placeholder="메모 남기기 — 질문, 기억할 것, 강의에서 들은 설명">' + esc(m.text || "") + '</textarea>' +
+        '<button type="button" class="mp-send" id="memo-save" aria-label="저장" title="저장 (Enter)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>' +
+        '<p class="mp-hint">Enter 저장 · Shift+Enter 줄바꿈 · Esc 닫기 · 이 브라우저에만 저장돼요</p>';
+    } else {
+      pop.innerHTML = '<div class="mp-h"><b>내 메모</b><span>' + esc(memoWhere(m)) + ' · ' + fmtTime(m.t) + '</span>' +
+        '<button type="button" class="mp-x" data-mact="close" aria-label="닫기">✕</button></div>' +
+        '<p class="mp-text">' + esc(m.text).replace(/\n/g, "<br>") + '</p>' +
+        (memoUI.mode === "confirm" ? '<div class="mp-acts"><span class="mp-ask">이 메모를 지울까요?</span><button type="button" class="mp-del" data-mact="del-yes">지우기</button><button type="button" data-mact="view">취소</button></div>' :
+          '<div class="mp-acts"><button type="button" data-mact="edit">수정</button><button type="button" data-mact="del">삭제</button></div>');
+    }
+    placePins();
+    if (memoUI.mode === "edit") { var ta = $("memo-ta"); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); syncSend(); }
+  }
+  function syncSend() { var ta = $("memo-ta"), b = $("memo-save"); if (ta && b) b.disabled = !ta.value.trim(); }
+  function openMemo(id, mode) { memoUI = { id: id, mode: mode || "view" }; renderMemoPop(); }
+  function closeMemo() { memoUI = null; renderMemoPop(); }
+  function saveMemo() {
+    var ta = $("memo-ta"); if (!ta || !memoUI) return;
+    var v = ta.value.trim(); if (!v) return;
+    var m = memoUI.draft || memosOf().filter(function (x) { return x.id === memoUI.id; })[0]; if (!m) return;
+    m = JSON.parse(JSON.stringify(m)); m.text = v; delete m.draft;
+    memoPut(m); memoUI = { id: m.id, mode: "view" }; renderMemoPop(); renderDetail();
+  }
+  function newMemoAt(cx, cy, occTarget) {
+    var m = { id: "m" + Date.now().toString(36), text: "", t: Date.now() };
+    if (occTarget && layoutCache.pos[occTarget]) {
+      var p = layoutCache.pos[occTarget];
+      m.occ = occTarget; m.fx = Math.max(0, Math.min(1, (cx - p.x) / p.w)); m.dy = Math.max(0, cy - p.y);
+    } else { m.pipe = S.pipe; m.x = cx; m.y = cy; }
+    memoUI = { id: m.id, mode: "edit", draft: m }; renderMemoPop();
+  }
+
+  function scrollToMemo(m) {
+    var pt = memoPoint(m); if (!pt) return;
+    var sz = wrapSize(), dr = $("drawer").hidden ? 0 : $("drawer").offsetWidth, X = pt.x * S.zoom + S.tx, Y = pt.y * S.zoom + S.ty;
+    if (X < 40 || X > sz.w - dr - 340) S.tx += (sz.w - dr) / 3 - X;
+    if (Y < HEADS + 40 || Y > sz.h - 200) S.ty += sz.h / 3 - Y;
     applyPan();
   }
   function scrollToStep() {
@@ -525,6 +625,15 @@
   function row(k, v) { return v ? '<dt>' + k + '</dt><dd>' + v + '</dd>' : ""; }
   function laneLabel(id) { var l = D.flow.lanes.filter(function (x) { return x.lane_id === id; })[0]; return l ? l.label : id; }
 
+  function memoList(occId) {
+    var mine = memosOf().filter(function (m) { return m.occ === occId; }).sort(function (a, b) { return a.t - b.t; });
+    if (!mine.length) return '<button type="button" class="memo-add" data-memo-add="' + occId + '">＋ 이 상자에 메모 붙이기</button>';
+    return '<section class="memos" aria-label="내 메모">' + mine.map(function (m) {
+      return '<article class="memo-card"><div class="mc-h"><b>내 메모</b><span>' + fmtTime(m.t) + '</span>' +
+        '<button type="button" data-memo-open="' + m.id + '" data-mode="edit">수정</button><button type="button" data-memo-open="' + m.id + '" data-mode="confirm">삭제</button></div>' +
+        '<p>' + esc(m.text).replace(/\n/g, "<br>") + '</p></article>';
+    }).join("") + '<button type="button" class="memo-add sm" data-memo-add="' + occId + '">＋ 메모 하나 더</button></section>';
+  }
   function renderDetail() {
     var box = $("detail"), s = scen();
     var open = !!(S.block || S.node);
@@ -578,8 +687,7 @@
       '<div class="chips"><i class="chip">' + esc((KIND[sym.kind] || sym.kind) + " (" + sym.kind + ")") + '</i>' +
       (run ? '<i class="chip ok">이번 시나리오에서 실행</i>' : '<i class="chip off">이번 시나리오에서 실행 안 됨</i>') +
       (sym.chapter_role ? '<i class="chip">' + esc(ROLE[sym.chapter_role] || sym.chapter_role) + '</i>' : "") + '</div>' +
-      '<section class="mynote"><div class="mynote-h"><b>✎ 내 메모</b><span class="muted">이 브라우저에만 저장돼요</span><span class="saved" id="note-saved"></span></div>' +
-      '<textarea id="note-ta" rows="3" placeholder="이 상자에 대해 기억할 것, 질문, 강의 중 들은 설명…">' + esc(noteGet(occ.occurrence_id)) + '</textarea></section>' +
+      memoList(occ.occurrence_id) +
       group("이게 뭐예요", '<dl class="facts">' + row("이름", /[가-힣]/.test(sym.name || sym.display_name || "") ? esc(sym.name || sym.display_name) : '<code>' + esc(sym.name || sym.display_name) + '</code>') +
         row("주요 기능", esc(sym.description)) + row("이 자리에서", esc(occ.note)) + '</dl>') +
       group("언제·어디서 실행돼요", '<dl class="facts">' + row("실행 위치", esc(laneLabel(sym.location || occ.lane))) +
@@ -617,18 +725,8 @@
   }
 
   function renderExplorer() {
-    renderTier2(); renderTier3(); renderFlow(); renderBlocks(); renderDetail(); renderNotesBtn();
+    renderTier2(); renderTier3(); renderFlow(); renderBlocks(); renderDetail();
     writeHash(); sizeCanvas();
-  }
-  function renderNotesBtn() { $("notes-n").textContent = Object.keys(notesOf()).length; if (!$("notes-pop").hidden) renderNotesPop(); }
-  function renderNotesPop() {
-    var c = notesOf(), ids = Object.keys(c).sort(function (a, b) { return c[b].t - c[a].t; });
-    var chap = S.chapters.filter(function (x) { return x.chapter_id === S.ch; })[0];
-    $("notes-pop").innerHTML = '<div class="np-h"><b>내 메모</b><span class="muted">' + (chap ? "Chapter " + (chap.number < 10 ? "0" : "") + chap.number : "") + ' · 이 브라우저에만 저장</span></div>' +
-      (ids.length ? '<ul class="np-list">' + ids.map(function (id) {
-        var o = D.occ[id];
-        return '<li><button type="button" data-goto="' + id + '"><b>' + esc(o ? o.label : id) + '</b><span>' + esc(c[id].text.slice(0, 90)) + '</span></button></li>';
-      }).join("") + '</ul>' : '<p class="muted np-empty">아직 메모가 없어요. 상자를 누르면 오른쪽 패널 맨 위에 “내 메모” 칸이 있어요.</p>');
   }
   function gotoOcc(id) {
     var o2 = D.occ[id]; if (!o2) return;
@@ -642,7 +740,7 @@
     var avail = modesFor(p);
     if (avail.indexOf(S.mode) === -1) S.mode = avail.indexOf(D.flow.default_mode) !== -1 ? D.flow.default_mode : avail[0];
     S.scen = defaultScenario(p, S.mode).scenario_id;
-    S.step = 0; S.node = null; S.block = null; stop();
+    S.step = 0; S.node = null; S.block = null; stop(); memoUI = null;
     treeCache = null; defaultFold();
     renderExplorer(); fit();
   }
@@ -832,24 +930,41 @@
     S.tool = t;
     $("tb-select").setAttribute("aria-pressed", t === "select");
     $("tb-hand").setAttribute("aria-pressed", t === "hand");
+    $("tb-memo").setAttribute("aria-pressed", t === "memo");
     $("flow-wrap").classList.toggle("tool-hand", t === "hand");
+    $("flow-wrap").classList.toggle("tool-memo", t === "memo");
   }
   $("tb-select").addEventListener("click", function () { setTool("select"); });
   $("tb-hand").addEventListener("click", function () { setTool("hand"); });
-  $("tb-notes").addEventListener("click", function () {
-    var p = $("notes-pop"); p.hidden = !p.hidden; $("tb-notes").setAttribute("aria-expanded", !p.hidden);
-    if (!p.hidden) renderNotesPop();
+  $("tb-memo").addEventListener("click", function () { setTool(S.tool === "memo" ? "select" : "memo"); });
+  $("pins").addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-memo]"); if (!b) return;
+    ev.stopPropagation();
+    if (memoUI && memoUI.id === b.dataset.memo && memoUI.mode === "view") closeMemo(); else openMemo(b.dataset.memo, "view");
   });
-  $("notes-pop").addEventListener("click", function (ev) {
-    var g = ev.target.closest("[data-goto]"); if (!g) return;
-    $("notes-pop").hidden = true; $("tb-notes").setAttribute("aria-expanded", "false"); gotoOcc(g.dataset.goto);
+  $("memo-pop").addEventListener("click", function (ev) {
+    if (ev.target.closest("#memo-save")) { saveMemo(); return; }
+    var a = ev.target.closest("[data-mact]"); if (!a || !memoUI) return;
+    var act = a.dataset.mact;
+    if (act === "close") closeMemo();
+    else if (act === "edit") { memoUI.mode = "edit"; renderMemoPop(); }
+    else if (act === "del") { memoUI.mode = "confirm"; renderMemoPop(); }
+    else if (act === "view") { memoUI.mode = "view"; renderMemoPop(); }
+    else if (act === "del-yes") { memoDel(memoUI.id); closeMemo(); renderDetail(); }
+  });
+  $("memo-pop").addEventListener("input", syncSend);
+  $("memo-pop").addEventListener("keydown", function (ev) {
+    if (ev.target.id !== "memo-ta") return;
+    if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); saveMemo(); }
+    if (ev.key === "Escape") { ev.preventDefault(); closeMemo(); }
   });
   (function () {
     var wrap = $("flow-wrap"), drag = null, moved = false, space = false;
     function hand() { return S.tool === "hand" || space; }
-    function ui(t) { return t.closest(".canvas-tools, .notes-pop"); }
+    function ui(t) { return t.closest(".canvas-tools, .memo-pop, .pins"); }
     wrap.addEventListener("pointerdown", function (ev) {
       if ((ev.button !== 0 && ev.button !== 1) || ui(ev.target)) return;
+      if (S.tool === "memo" && !space && ev.button === 0) return; // 메모 도구: 누른 자리에 붙이기
       if (!hand() && ev.button === 0 && ev.target.closest(".nd, .edge, .tag, .fold")) return; // 선택 도구: 상자 누르기
       drag = { x: ev.clientX, y: ev.clientY, tx: S.tx, ty: S.ty, id: ev.pointerId }; moved = false;
       if (ev.button === 1) ev.preventDefault();
@@ -866,10 +981,17 @@
     // 끌고 난 뒤, 또는 손 도구일 때의 클릭은 상자 선택으로 치지 않는다
     wrap.addEventListener("click", function (ev) {
       if (ui(ev.target)) return;
-      if (moved || hand()) { ev.stopPropagation(); ev.preventDefault(); moved = false; }
+      if (moved || hand()) { ev.stopPropagation(); ev.preventDefault(); moved = false; return; }
+      if (S.tool === "memo") {
+        ev.stopPropagation(); ev.preventDefault();
+        var r = wrap.getBoundingClientRect(), cx = (ev.clientX - r.left - S.tx) / S.zoom, cy = (ev.clientY - r.top - S.ty) / S.zoom;
+        var g = ev.target.closest("[data-occ]");
+        newMemoAt(cx, cy, g ? g.dataset.occ : null); return;
+      }
+      if (memoUI && !ev.target.closest(".nd, .edge, .tag, .fold")) closeMemo();
     }, true);
     wrap.addEventListener("wheel", function (ev) {
-      if (ev.target.closest(".notes-pop")) return;
+      if (ev.target.closest(".memo-pop")) return;
       ev.preventDefault(); // 캔버스 안에서는 페이지 대신 캔버스가 움직인다
       var k = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? wrap.clientHeight : 1, dx = ev.deltaX * k, dy = ev.deltaY * k;
       if (ev.ctrlKey || ev.metaKey) { // 브라우저 화면 확대 대신 흐름도만 확대 (트랙패드 집기 포함)
@@ -887,6 +1009,8 @@
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
       if (ev.key === "v" || ev.key === "V") setTool("select");
       if (ev.key === "h" || ev.key === "H") setTool("hand");
+      if (ev.key === "m" || ev.key === "M" || ev.key === "c" || ev.key === "C") setTool("memo");
+      if (ev.key === "Escape") { if (memoUI) closeMemo(); else if (S.tool !== "select") setTool("select"); }
     });
     document.addEventListener("keyup", function (ev) {
       if (ev.key === " " && space) { space = false; wrap.classList.toggle("tool-hand", S.tool === "hand"); }
@@ -939,20 +1063,15 @@
   });
   $("drawer-close").addEventListener("click", function () { S.node = null; S.block = null; renderFlow(); renderBlocks(); renderDetail(); writeHash(); });
   $("detail").addEventListener("click", function (ev) {
+    var mo = ev.target.closest("[data-memo-open]");
+    if (mo) { var mm = memosOf().filter(function (x) { return x.id === mo.dataset.memoOpen; })[0]; if (mm) { scrollToMemo(mm); openMemo(mm.id, mo.dataset.mode); } return; }
+    var ma = ev.target.closest("[data-memo-add]");
+    if (ma) { var p = layoutCache.pos[ma.dataset.memoAdd]; if (p) { newMemoAt(p.x + p.w - 6, p.y + 4, ma.dataset.memoAdd); scrollToMemo(memoUI.draft); } return; }
     var t = ev.target.closest("[data-step]"); if (t) { stop(); S.blockView = "focus"; setStep(Number(t.dataset.step)); return; }
     var gt = ev.target.closest("[data-goto]");
     if (gt) { gotoOcc(gt.dataset.goto); return; }
     var o = ev.target.closest("[data-occ]"); if (o) { S.blockView = "focus"; renderBlocks(); selectNode(o.dataset.occ); scrollToStep(); return; }
     var b = ev.target.closest("[data-block]"); if (b) selectBlock(b.dataset.block, false);
-  });
-  var noteTimer = null;
-  $("detail").addEventListener("input", function (ev) {
-    if (ev.target.id !== "note-ta" || !S.node) return;
-    var id = S.node, v = ev.target.value;
-    clearTimeout(noteTimer);
-    noteTimer = setTimeout(function () {
-      noteSet(id, v); $("note-saved").textContent = "저장됨"; renderFlow(); renderNotesBtn();
-    }, 350);
   });
   document.addEventListener("keydown", function (ev) {
     if (/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName) || $("modal").open) return;
