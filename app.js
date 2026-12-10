@@ -416,7 +416,7 @@
         (errTargets[id] ? " err" : "") + (S.node === id ? " sel" : "") + (curEnds.indexOf(id) !== -1 ? " step" : "") +
         (selBlock && blocksOfOcc(o).indexOf(selBlock) !== -1 ? " hl" : "") +
         (S.lesson && lessonTokens(sym.lesson_ref).indexOf(S.lesson) !== -1 ? " lz" : "") +
-        (sym.kind === "DECISION" ? " dec" : "") + (sym.kind === "EXTERNAL_SERVICE" ? " ext" : "") + (S.diff && S.diff[id] ? " df" : "");
+        (sym.kind === "DECISION" ? " dec" : "") + (sym.kind === "EXTERNAL_SERVICE" ? " ext" : "") + (S.diff && (S.diff[id] || (folded && (function f(x) { return (T.kids[x] || []).some(function (k) { return S.diff[k] || f(k); }); })(id))) ? " df" : "");
       var num = first[id], bw = num ? (num > 9 ? 26 : 20) : 0, PX = 12;
       var fw = folded ? 84 : 60, fx = p.x + p.w - 12 - fw, fy = p.y + 11;
       var name = fitText(o.label, p.w - PX * 2 - (nk ? fw + 8 : 0), p.hasKids ? 700 : 600, 14);

@@ -1362,3 +1362,9 @@ body.fs .flow-foot .legend { display: none !important; }
   .block-strip::-webkit-scrollbar { display: none; }
   .block-strip > * { flex: none; }
 }
+/* 첫 화면: 미션 안내를 더 얇게 */
+.ms-h { padding-top: 8px; }
+.ms-list { margin-top: 4px; }
+.ms-b { height: 40px; }
+.ms-guide { padding: 8px 16px 12px; }
+.ms-k { display: none; }
