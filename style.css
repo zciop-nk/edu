@@ -2545,3 +2545,10 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 /* 미션 3(가로 체인 그림)은 위아래 그대로 */
 .ms-body.ms-body:has(> .ms-fig .fch) { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
 .ms-left > *, .ms-q > * { flex: none; }
+
+/* ===== v55 · 올렸을 때(hover) 한 기준: 진한 테두리 + 옅은 회색 바탕 + 진한 글자 ===== */
+.btn:hover, .ghost:hover, .help-btn:hover, .find-btn:hover, .chip-btn:hover, .cond-btn:hover, .dock-ms:hover, .mq-b:hover,
+.ms-step:hover, .text-btn:hover, .cx-step:hover, .cx-go button:hover, .fb-steps button:hover {
+  background: var(--sel-bg); border-color: var(--ink); color: var(--ink);
+}
+.btn.primary:hover { background: var(--ink-2); border-color: var(--ink-2); color: #fff; }
