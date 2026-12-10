@@ -35,7 +35,7 @@
   var VSTAT = { PASS: "ok", NOT_VERIFIED: "warn", FAIL: "err" };
 
   // ---------- 상태 ----------
-  var S = { chapters: [], ch: "ch02", view: "explorer", pipe: null, mode: null, scen: null, step: 0,
+  var S = { chapters: [], ch: "ch02", view: "explorer", pipe: null, mode: null, scen: null, step: 0, fold: {}, showRet: true, blockView: "focus",
     node: null, block: null, zoom: 1, hideSkip: false, playing: false, more: false, focus: "ch02", mapSel: null };
   var D = null;            // 현재 챕터 데이터
   var cache = {};
@@ -203,11 +203,12 @@
       esc(D.release.release_id + " · " + D.release.release_status) + '</span>';
   }
 
-  // ---------- 실행 흐름 ----------
-  // 레인별 폭: 브라우저·백엔드는 넓게, 외부 서비스는 좁게. 상자 오른쪽 GUT 만큼은 같은 레인 안 화살표 자리.
-  var LANE_W = { BROWSER: 360, BACKEND: 400, EXTERNAL: 250 }, GAP = 34, GUT = 54;
-  var BH = 38, ROWH = 50, TOP = 46, LEFT = 12, IND = 16;
-  var layoutCache = null;
+  // ---------- 실행 흐름 (중첩 노드) ----------
+  // 같은 칸 안에서 부르는 함수는 선 대신 "상자 안의 상자"로 보여 준다(튜터님 depth 그대로).
+  // 선은 칸을 넘을 때, 형제끼리 값을 넘길 때, 결과를 돌려줄 때(점선)만 그린다.
+  var LANE_W = { BROWSER: 390, BACKEND: 450, EXTERNAL: 230 }, GAP = 60;
+  var HEAD = 34, PADB = 8, VGAP = 10, TOP = 50, LEFT = 12, IND = 16;
+  var layoutCache = null, treeCache = null;
 
   function laneX() {
     var x = LEFT, out = {};
@@ -215,82 +216,150 @@
     out._W = x - GAP + LEFT;
     return out;
   }
-  function layout() {
-    var occs = D.flow.occurrences.filter(function (o) { return o.pipeline_id === S.pipe; })
+  function pipeOccs() {
+    return D.flow.occurrences.filter(function (o) { return o.pipeline_id === S.pipe; })
       .sort(function (a, b) { return a.order - b.order; });
-    if (S.hideSkip) occs = occs.filter(function (o) { return inScen(o.occurrence_id); });
-    var LX = laneX(), pos = {};
-    occs.forEach(function (o, i) {
-      var lw = LANE_W[o.lane] || 300;
-      pos[o.occurrence_id] = { x: LX[o.lane] + 10 + o.depth * IND, y: TOP + i * ROWH, w: lw - 10 - GUT - o.depth * IND, h: BH, lane: o.lane, occ: o };
+  }
+  // 같은 칸 안의 부모-자식 (튜터님 depth 기준)
+  function buildTree() {
+    if (treeCache && treeCache.pipe === S.pipe && treeCache.ch === S.ch) return treeCache;
+    var par = {}, kids = {}, stack = {};
+    pipeOccs().forEach(function (o) {
+      var st = stack[o.lane] || (stack[o.lane] = []);
+      while (st.length && st[st.length - 1].depth >= o.depth) st.pop();
+      var p = st.length ? st[st.length - 1].occurrence_id : null;
+      par[o.occurrence_id] = p;
+      if (p) (kids[p] = kids[p] || []).push(o.occurrence_id);
+      st.push(o);
     });
-    return { occs: occs, pos: pos, LX: LX, W: LX._W, H: TOP + occs.length * ROWH + 16 };
+    treeCache = { pipe: S.pipe, ch: S.ch, par: par, kids: kids };
+    return treeCache;
+  }
+  function descCount(id) { var T = buildTree(), k = T.kids[id] || [], n = k.length; k.forEach(function (c) { n += descCount(c); }); return n; }
+  function isAnc(a, b) { var T = buildTree(), p = T.par[b]; while (p) { if (p === a) return true; p = T.par[p]; } return false; }
+  function ancestors(id) { var T = buildTree(), out = [], p = T.par[id]; while (p) { out.push(p); p = T.par[p]; } return out; }
+  // 처음에는 안쪽 상자가 4개 이상인 안쪽 묶음을 접어 둔다.
+  function defaultFold() {
+    S.fold = {};
+    pipeOccs().forEach(function (o) { if (o.depth >= 1 && descCount(o.occurrence_id) >= 4) S.fold[o.occurrence_id] = true; });
+  }
+  function reveal(id) { if (id) ancestors(id).forEach(function (a) { delete S.fold[a]; }); }
+
+  function layout() {
+    var LX = laneX(), all = pipeOccs(), hidden = {};
+    all.forEach(function (o) {
+      var id = o.occurrence_id;
+      if (ancestors(id).some(function (a) { return S.fold[a]; })) hidden[id] = true;
+      else if (S.hideSkip && !inScen(id)) hidden[id] = true;
+    });
+    var occs = all.filter(function (o) { return !hidden[o.occurrence_id]; });
+    var pos = {}, stack = {}, cursor = TOP;
+    function close(f) { f.bottom = Math.max(f.bottom, f.y + HEAD) + (f.hasKids ? PADB : 0); return f.bottom; }
+    occs.forEach(function (o) {
+      var st = stack[o.lane] || (stack[o.lane] = []), minY = cursor;
+      while (st.length && st[st.length - 1].occ.depth >= o.depth) {
+        var f = st.pop(), b = close(f);
+        if (st.length) st[st.length - 1].bottom = Math.max(st[st.length - 1].bottom, b);
+        minY = Math.max(minY, b + VGAP);
+      }
+      var lw = LANE_W[o.lane] || 300, d = st.length;
+      var p = { x: LX[o.lane] + 10 + d * IND, y: minY, w: lw - 20 - d * IND * 2, bottom: minY + HEAD, lane: o.lane, occ: o, lvl: d, hasKids: false };
+      if (st.length) st[st.length - 1].hasKids = true;
+      pos[o.occurrence_id] = p;
+      st.forEach(function (a) { a.bottom = Math.max(a.bottom, p.bottom); });
+      st.push(p);
+      cursor = minY + HEAD + VGAP;
+    });
+    var H = cursor;
+    Object.keys(stack).forEach(function (ln) {
+      var st = stack[ln];
+      while (st.length) { var f = st.pop(), b = close(f); if (st.length) st[st.length - 1].bottom = Math.max(st[st.length - 1].bottom, b); H = Math.max(H, b + VGAP); }
+    });
+    function vis(id) { if (pos[id]) return id; var a = ancestors(id); for (var i = 0; i < a.length; i++) if (pos[a[i]]) return a[i]; return null; }
+    return { occs: occs, pos: pos, LX: LX, W: LX._W, H: H + 10, vis: vis };
   }
 
-  function route(a, b, e) {
-    var ay = a.y + a.h / 2, by = b.y + b.h / 2, pts, ret = e.direction === "RETURN" ? 4 : 0;
-    if (a.lane === b.lane) {
-      // 같은 레인: 오른쪽 여백에서 괄호처럼 감싼다. 길게 건너뛸수록 바깥쪽.
-      var lvl = Math.min(5, Math.round(Math.abs(by - ay) / ROWH) - 1);
-      var vx = Math.max(a.x + a.w, b.x + b.w) + 9 + Math.max(0, lvl) * 7 + ret;
-      pts = [[a.x + a.w, ay], [vx, ay], [vx, by], [b.x + b.w, by]];
-    } else if (b.x > a.x) {
-      var mx = a.x + a.w + (b.x - a.x - a.w) / 2 - 6 + ret * 2;
-      pts = [[a.x + a.w, ay], [mx, ay], [mx, by], [b.x, by]];
-    } else {
-      var mx2 = b.x + b.w + (a.x - b.x - b.w) / 2 + 6 - ret * 2;
-      pts = [[a.x, ay], [mx2, ay], [mx2, by], [b.x + b.w, by]];
-    }
-    return pts;
+  function firstStep() {
+    var first = {};
+    scen().edge_ids.forEach(function (id, i) {
+      var e = D.edge[id]; if (!e) return;
+      if (i === 0 && first[e.from] == null) first[e.from] = 1;
+      if (first[e.to] == null) first[e.to] = i + 1;
+    });
+    return first;
   }
+  function pathD(pts) { return "M" + pts.map(function (p) { return p[0] + " " + p[1]; }).join(" L"); }
 
   function renderFlow() {
-    var L = layoutCache = layout(), s = scen(), steps = s.edge_ids, cur = S.step;
-    var selBlock = S.block;
-    var errTargets = {};
+    var L = layoutCache = layout(), s = scen(), steps = s.edge_ids, cur = S.step, T = buildTree();
+    var selBlock = S.block, first = firstStep(), errTargets = {};
     steps.forEach(function (id) { var e = D.edge[id]; if (e && e.kind === "ERROR") errTargets[e.to] = 1; });
 
     var lanes = D.flow.lanes.map(function (ln) {
       var x = L.LX[ln.lane_id];
       return '<rect x="' + x + '" y="0" width="' + (LANE_W[ln.lane_id] || 300) + '" height="' + L.H + '" class="lane-bg"/>' +
-        '<text x="' + (x + 10) + '" y="26" class="lane-t">' + esc(ln.label) + '</text>';
+        '<text x="' + (x + 10) + '" y="28" class="lane-t">' + esc(ln.label) + '</text>';
     }).join("");
 
-    var edges = "", tags = "", placed = [];
+    var edges = "", curTag = "", k = 0;
     steps.forEach(function (id, i) {
       var e = D.edge[id]; if (!e) return;
-      var a = L.pos[e.from], b = L.pos[e.to]; if (!a || !b) return;
-      var n = i + 1, pts = route(a, b, e);
-      var d = "M" + pts.map(function (p) { return p[0] + " " + p[1]; }).join(" L");
+      var n = i + 1, isCur = n === cur, ret = e.direction === "RETURN";
+      if (ret && !S.showRet && !isCur) return;
+      var av = L.vis(e.from), bv = L.vis(e.to);
+      if (!av || !bv || av === bv) return;
+      var a = L.pos[av], b = L.pos[bv], pts, kind, ay = a.y + HEAD / 2, by = b.y + HEAD / 2;
+      if (a.lane !== b.lane) {
+        kind = "cross"; k++;
+        var right = b.x > a.x, off = ((k % 3) - 1) * 6;
+        var mx = right ? L.LX[a.lane] + LANE_W[a.lane] + GAP / 2 + off : L.LX[b.lane] + LANE_W[b.lane] + GAP / 2 + off;
+        pts = right ? [[a.x + a.w, ay], [mx, ay], [mx, by], [b.x, by]] : [[a.x, ay], [mx, ay], [mx, by], [b.x + b.w, by]];
+      } else if (isAnc(av, bv)) {
+        if (!isCur) return; // 안쪽 상자 부르기는 중첩으로 이미 보인다. 지금 단계일 때만 짧게.
+        kind = "down"; var hx = a.x + IND / 2;
+        pts = [[hx, a.y + HEAD], [hx, by], [b.x, by]];
+      } else if (isAnc(bv, av)) {
+        kind = "up"; var ux = b.x + IND / 2; // 안쪽 → 바깥으로 결과 돌려주기: 왼쪽 갈고리
+        pts = [[a.x, ay], [ux, ay], [ux, b.y + HEAD]];
+      } else {
+        kind = "side"; var vx = Math.max(a.x + a.w, b.x + b.w) + 6 + (ret ? 4 : 0); // 형제끼리 값 넘기기
+        pts = [[a.x + a.w, ay], [vx, ay], [vx, by], [b.x + b.w, by]];
+      }
       var grp = (EDGE[e.kind] || ["", "call"])[1];
-      var st = !cur ? "" : n === cur ? " cur" : n < cur ? " past" : " future";
-      edges += '<g class="edge g-' + grp + st + (e.direction === "RETURN" ? " ret" : "") + '" data-step="' + n + '">' +
+      var st = !cur ? "" : isCur ? " cur" : n < cur ? " past" : " future";
+      var d = pathD(pts);
+      edges += '<g class="edge e-' + kind + ' g-' + grp + st + (ret ? " ret" : "") + '" data-step="' + n + '">' +
         '<path d="' + d + '" class="hit"/><path d="' + d + '" class="ln" marker-end="url(#ah-' + grp + ')"/>' +
-        '<title>' + esc(n + ". " + (EDGE[e.kind] || [e.kind])[0] + " · " + (e.label || "")) + '</title></g>';
-      // 번호 태그: 꺾이는 세로선 위에 두되, 이미 놓인 태그와 겹치면 아래로 비킨다.
-      var tw = n > 9 ? 22 : 16, th = 15;
-      var tx = pts[1][0] - tw / 2, ty = (pts[1][1] + pts[2][1]) / 2 - th / 2;
-      if (Math.abs(pts[1][1] - pts[2][1]) < 18) { tx = (pts[0][0] + pts[1][0]) / 2 - tw / 2; ty = pts[0][1] - th - 3; }
-      for (var guard = 0; guard < 12 && placed.some(function (r) { return tx < r[0] + r[2] + 1 && r[0] < tx + tw + 1 && ty < r[1] + r[3] + 1 && r[1] < ty + th + 1; }); guard++) ty += th + 2;
-      placed.push([tx, ty, tw, th]);
-      tags += '<g class="tag' + st + '" data-step="' + n + '"><rect x="' + tx + '" y="' + ty + '" width="' + tw + '" height="' + th + '"/>' +
-        '<text x="' + (tx + tw / 2) + '" y="' + (ty + 11) + '" text-anchor="middle">' + n + '</text></g>';
+        '<title>' + esc(n + ". " + (EDGE[e.kind] || [e.kind])[0] + (ret ? " (결과 돌려주기)" : "") + " · " + (e.label || "")) + '</title></g>';
+      if (isCur) {
+        var m = Math.floor((pts.length - 1) / 2), p0 = pts[m], p1 = pts[m + 1] || p0;
+        var tx = (p0[0] + p1[0]) / 2 - 11, ty = (p0[1] + p1[1]) / 2 - 8;
+        curTag = '<g class="tag cur" data-step="' + n + '"><rect x="' + tx + '" y="' + ty + '" width="22" height="16"/><text x="' + (tx + 11) + '" y="' + (ty + 12) + '" text-anchor="middle">' + n + '</text></g>';
+      }
     });
 
     var curEdge = cur ? D.edge[steps[cur - 1]] : null;
-    var boxes = L.occs.map(function (o) {
-      var p = L.pos[o.occurrence_id], sym = symOf(o), run = inScen(o.occurrence_id);
-      var cls = "box " + (run ? "run" : "skip") + (errTargets[o.occurrence_id] ? " err" : "") +
-        (S.node === o.occurrence_id ? " sel" : "") +
-        (curEdge && (curEdge.from === o.occurrence_id || curEdge.to === o.occurrence_id) ? " step" : "") +
+    var curEnds = curEdge ? [L.vis(curEdge.from), L.vis(curEdge.to)] : [];
+    var order = L.occs.slice().sort(function (x, y) { return L.pos[x.occurrence_id].lvl - L.pos[y.occurrence_id].lvl; });
+    var boxes = order.map(function (o) {
+      var id = o.occurrence_id, p = L.pos[id], sym = symOf(o), run = inScen(id);
+      var nk = (T.kids[id] || []).length, folded = !!S.fold[id] && nk > 0, hc = descCount(id);
+      var h = p.hasKids ? p.bottom - p.y : HEAD;
+      var cls = "nd " + (run ? "run" : "skip") + (p.hasKids ? " parent" : "") + (folded ? " folded" : "") +
+        (errTargets[id] ? " err" : "") + (S.node === id ? " sel" : "") + (curEnds.indexOf(id) !== -1 ? " step" : "") +
         (selBlock && blocksOfOcc(o).indexOf(selBlock) !== -1 ? " hl" : "") +
         (sym.kind === "DECISION" ? " dec" : "") + (sym.kind === "EXTERNAL_SERVICE" ? " ext" : "");
-      var max = Math.floor((p.w - 16) / 7.2), name = o.label.length > max ? o.label.slice(0, max - 1) + "…" : o.label;
-      return '<g class="' + cls + '" data-occ="' + o.occurrence_id + '" tabindex="0" role="button" aria-label="' + esc(o.label) + '">' +
-        '<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '"/>' +
-        '<text x="' + (p.x + 8) + '" y="' + (p.y + 14) + '" class="kd">' + esc(KIND[sym.kind] || sym.kind || "") + (run ? "" : " · 미실행") + '</text>' +
-        '<text x="' + (p.x + 8) + '" y="' + (p.y + 30) + '" class="nm">' + esc(name) + '</text>' +
-        '<title>' + esc(o.label + (o.note ? " — " + o.note : "")) + '</title></g>';
+      var num = first[id], bw = num ? (num > 9 ? 24 : 18) : 0;
+      var max = Math.floor((p.w - 20 - (nk ? 72 : 0)) / 7.2);
+      var name = o.label.length > max ? o.label.slice(0, max - 1) + "…" : o.label;
+      var foldBtn = nk ? '<g class="fold" data-fold="' + id + '" role="button" tabindex="0" aria-label="' + (folded ? "안쪽 펼치기" : "안쪽 접기") + '"><rect x="' + (p.x + p.w - 68) + '" y="' + (p.y + 8) + '" width="60" height="18"/>' +
+        '<text x="' + (p.x + p.w - 38) + '" y="' + (p.y + 21) + '" text-anchor="middle">' + (folded ? "▸ 안쪽 " + hc : "▾ 접기") + '</text></g>' : "";
+      return '<g class="' + cls + '" data-occ="' + id + '" tabindex="0" role="button" aria-label="' + esc(o.label) + '">' +
+        '<rect class="bx" x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + h + '"/>' +
+        (num ? '<g class="badge"><rect x="' + p.x + '" y="' + p.y + '" width="' + bw + '" height="15"/><text x="' + (p.x + bw / 2) + '" y="' + (p.y + 11.5) + '" text-anchor="middle">' + num + '</text></g>' : "") +
+        '<text x="' + (p.x + 6 + bw) + '" y="' + (p.y + 12) + '" class="kd">' + esc(KIND[sym.kind] || sym.kind || "") + (run ? "" : " · 이번엔 실행 안 됨") + '</text>' +
+        '<text x="' + (p.x + 8) + '" y="' + (p.y + 28) + '" class="nm">' + esc(name) + '</text>' +
+        foldBtn + '<title>' + esc(o.label + (o.note ? " — " + o.note : "")) + '</title></g>';
     }).join("");
 
     var markers = EDGE_GROUPS.map(function (g) {
@@ -298,37 +367,48 @@
     }).join("");
 
     $("flow").innerHTML = '<svg id="flow-svg" viewBox="0 0 ' + L.W + ' ' + L.H + '" width="' + Math.round(L.W * S.zoom) + '" height="' + Math.round(L.H * S.zoom) + '" role="img" aria-label="실제 실행 흐름">' +
-      '<defs>' + markers + '</defs>' + lanes + edges + boxes + tags + '</svg>';
+      '<defs>' + markers + '</defs>' + lanes + boxes + edges + curTag + '</svg>';
     $("z-val").textContent = Math.round(S.zoom * 100) + "%";
+    var anyFold = Object.keys(S.fold).some(function (x) { return S.fold[x]; });
+    $("fold-all").textContent = anyFold ? "안쪽 모두 펼치기" : "안쪽 묶음 접기";
 
     var n = steps.length;
-    $("p-count").textContent = cur ? "단계 " + cur + " / " + n : "전체 경로 (" + n + "단계)";
+    $("p-count").textContent = cur ? "단계 " + cur + " / " + n : "전체 " + n + "단계";
     if (cur && curEdge) {
-      var f = D.occ[curEdge.from], t = D.occ[curEdge.to];
-      $("step-line").innerHTML = '<b>단계 ' + cur + ' / ' + n + '</b> ' + esc(f ? f.label : curEdge.from) + ' → ' + esc(t ? t.label : curEdge.to) +
-        ' <span class="muted">· ' + esc((EDGE[curEdge.kind] || [curEdge.kind])[0]) + (curEdge.label ? " · " + esc(curEdge.label) : "") + '</span>';
+      var f = D.occ[curEdge.from], t = D.occ[curEdge.to], rt = curEdge.direction === "RETURN";
+      $("step-line").innerHTML = '<b>' + cur + '.</b> ' + esc(f ? f.label : curEdge.from) + (rt ? " ⇠ " : " → ") + esc(t ? t.label : curEdge.to) +
+        ' <span class="muted">· ' + esc((EDGE[curEdge.kind] || [curEdge.kind])[0]) + (rt ? " (결과 돌려주기)" : "") + (curEdge.label ? " · " + esc(curEdge.label) : "") + '</span>';
     } else {
-      $("step-line").innerHTML = '<span class="muted">전체 경로를 보고 있습니다. ▶ 다음을 누르면 한 단계씩 따라갑니다. 상자나 화살표를 누르면 오른쪽에 자세히 나옵니다.</span>';
+      $("step-line").innerHTML = '<span class="muted">상자 왼쪽 위 숫자가 실행 순서입니다. ▶ 재생이나 → 키로 한 단계씩 따라가고, 상자를 누르면 자세한 설명이 열립니다.</span>';
     }
     $("p-play").textContent = S.playing ? "❚❚ 정지" : "▶ 재생";
   }
 
   function scrollToStep() {
-    var el = document.querySelector("#flow .edge.cur") || document.querySelector("#flow .box.sel");
+    var el = document.querySelector("#flow .edge.cur") || document.querySelector("#flow .nd.step") || document.querySelector("#flow .nd.sel");
     if (!el) return;
     var wrap = $("flow-wrap"), r = el.getBoundingClientRect(), w = wrap.getBoundingClientRect();
-    if (r.top < w.top + 30 || r.bottom > w.bottom - 30) wrap.scrollTop += r.top - w.top - wrap.clientHeight / 3;
+    if (r.top < w.top + 30 || r.top > w.bottom - 60) wrap.scrollTop += r.top - w.top - wrap.clientHeight / 3;
     if (r.left < w.left || r.right > w.right) wrap.scrollLeft += r.left - w.left - 40;
   }
 
-  // ---------- 빌딩블록 ----------
+  // ---------- 빌딩블록: 위쪽 칩 줄(이번 챕터 집중) + 전체 보기 ----------
   function selectedBlocks() {
     if (S.block) return [S.block];
     if (S.node && D.occ[S.node]) return blocksOfOcc(D.occ[S.node]);
     return [];
   }
   function renderBlocks() {
-    var sel = selectedBlocks();
+    var sel = selectedBlocks(), rank = { core: 0, link: 1, ref: 2 };
+    var mine = D.blocks.blocks.map(function (b) { return { b: b, en: engagement(b) }; }).filter(function (x) { return x.en; })
+      .sort(function (x, y) { return rank[x.en.cls] - rank[y.en.cls]; });
+    $("block-strip").innerHTML = '<span class="bs-l">이번 챕터 블록</span>' + mine.map(function (x) {
+      var b = x.b, on = sel.indexOf(b.block_id) !== -1;
+      return '<button type="button" class="bchip l-' + b.learning_state + (on ? " on" : "") + '" data-block="' + b.block_id + '" aria-pressed="' + (S.block === b.block_id) + '" title="' + esc(x.en.why) + '">' +
+        '<span class="eng e-' + x.en.cls + '">' + x.en.lv + '</span>' + esc(b.label) + '</button>';
+    }).join("") + '<button type="button" class="ghost bs-all" id="blocks-all" aria-pressed="' + (S.blockView === "all") + '">' +
+      (S.blockView === "all" ? "← 실행 흐름으로 돌아가기" : "전체 블록 보기 (" + D.blocks.blocks.length + ")") + '</button>';
+
     $("blocks").innerHTML = TIER.map(function (t) {
       var items = D.blocks.blocks.filter(function (b) { return b.tier === t[0]; });
       return '<div class="bg-row"><div class="bg-name">' + t[1] + '</div><div class="bg-items">' + items.map(function (b) {
@@ -336,19 +416,32 @@
         return '<button type="button" class="bb l-' + b.learning_state + (sel.indexOf(b.block_id) !== -1 ? " on" : "") + '" data-block="' + b.block_id + '" aria-pressed="' + (S.block === b.block_id) + '">' +
           (en ? '<span class="eng e-' + en.cls + '">' + en.lv + '</span>' : "") +
           '<strong>' + esc(b.label) + '</strong><span class="sub">' + esc(b.sublabel) + '</span>' +
+          '<span class="note">' + esc(b.implementation_note) + '</span>' +
           '<span class="st"><i class="chip ' + im[1] + '">' + im[0] + '</i><i class="chip ' + ex[1] + '">' + ex[0] + '</i></span></button>';
       }).join("") + '</div></div>';
     }).join("");
+    $("flow-area").hidden = S.blockView === "all";
+    $("blocks-full").hidden = S.blockView !== "all";
   }
 
-  // ---------- 상세 ----------
-  function edgeBtn(e, n) {
-    var f = D.occ[e.from], t = D.occ[e.to];
+  // ---------- 상세 서랍 (튜터님 상세 항목 전부, 묶음 이름만 쉬운 말로) ----------
+  function edgeBtn(e, n, side) {
+    var other = D.occ[side === "in" ? e.from : e.to], rt = e.direction === "RETURN";
     return '<button type="button" class="linkbtn" data-step="' + n + '"><span class="num">' + n + '</span>' +
-      esc((f ? f.label : e.from) + " → " + (t ? t.label : e.to)) + ' <span class="muted">· ' + esc((EDGE[e.kind] || [e.kind])[0]) + '</span></button>';
+      (side === "in" ? "← " : "→ ") + esc(other ? other.label : (side === "in" ? e.from : e.to)) +
+      ' <span class="muted">· ' + esc((EDGE[e.kind] || [e.kind])[0]) + (rt ? " · 결과 돌려주기" : "") + '</span></button>';
   }
+  function group(title, body) { return body ? '<section class="dgroup"><h4>' + title + '</h4>' + body + '</section>' : ""; }
+  function row(k, v) { return v ? '<dt>' + k + '</dt><dd>' + v + '</dd>' : ""; }
+  function laneLabel(id) { var l = D.flow.lanes.filter(function (x) { return x.lane_id === id; })[0]; return l ? l.label : id; }
+
   function renderDetail() {
     var box = $("detail"), s = scen();
+    var open = !!(S.block || S.node);
+    $("explorer").classList.toggle("has-drawer", open);
+    $("drawer").hidden = !open;
+    if (!open) { box.innerHTML = ""; return; }
+
     if (S.block && D.blk[S.block]) {
       var b = D.blk[S.block], en = engagement(b), im = IMPL[b.implementation_state] || [b.implementation_state, "off"], ex = execState(b);
       var occs = D.flow.occurrences.filter(function (o) { return o.pipeline_id === S.pipe && blocksOfOcc(o).indexOf(b.block_id) !== -1; })
@@ -358,9 +451,8 @@
         '<div class="chips">' + (en ? '<i class="chip eng-c e-' + en.cls + '">관여: ' + en.lv + '</i>' : "") +
         '<i class="chip ' + im[1] + '">' + im[0] + '</i><i class="chip ' + ex[1] + '">' + ex[0] + '</i></div>' +
         (en ? '<p class="desc">' + esc(en.why) + '</p>' : "") +
-        '<dl class="facts"><dt>구현 내용</dt><dd>' + esc(b.implementation_note) + '</dd></dl>' +
-        '<div class="label">이 경로에서 맞물리는 상자 (' + occs.length + '개)</div>' +
-        (occs.length ? '<ul class="plain">' + occs.map(function (o) {
+        group("구현 내용", '<p class="desc">' + esc(b.implementation_note) + '</p>') +
+        group("이 경로에서 맞물리는 상자 (" + occs.length + "개)", occs.length ? '<ul class="plain">' + occs.map(function (o) {
           return '<li><button type="button" class="linkbtn" data-occ="' + o.occurrence_id + '"><span class="dot ' + (inScen(o.occurrence_id) ? "run" : "") + '"></span>' + esc(o.label) + '</button></li>';
         }).join("") + '</ul>' : '<p class="muted">이 경로에는 이 블록의 상자가 없습니다. 다른 경로를 골라 보세요.</p>');
       return;
@@ -370,56 +462,64 @@
     if (S.step) {
       var e = D.edge[s.edge_ids[S.step - 1]];
       if (e) {
-        html += '<div class="this-step"><p class="kicker">이 단계 · ' + S.step + ' / ' + s.edge_ids.length + '</p>' +
-          '<p class="sline"><i class="eline g-' + (EDGE[e.kind] || ["", "call"])[1] + (e.direction === "RETURN" ? " ret" : "") + '"></i>' +
-          esc((EDGE[e.kind] || [e.kind])[0]) + (e.direction === "RETURN" ? " (반환)" : "") + '</p>' +
+        var rt = e.direction === "RETURN";
+        html += '<div class="this-step"><p class="kicker">지금 단계 · ' + S.step + ' / ' + s.edge_ids.length + '</p>' +
+          '<p class="sline"><i class="eline g-' + (EDGE[e.kind] || ["", "call"])[1] + (rt ? " ret" : "") + '"></i>' +
+          esc((EDGE[e.kind] || [e.kind])[0]) + (rt ? " · 결과 돌려주기" : "") + '</p>' +
           (e.label ? '<p class="desc">' + esc(e.label) + '</p>' : "") +
           (e.data ? '<p class="meta">주고받는 값: <code>' + esc(e.data) + '</code></p>' : "") +
           (e.condition ? '<p class="meta">조건: <code>' + esc(e.condition) + '</code></p>' : "") + '</div>';
       }
     }
     var occ = S.node && D.occ[S.node];
-    if (!occ) {
-      box.innerHTML = html + '<p class="kicker">사용 방법</p><h3>상자나 블록을 눌러 보세요</h3>' +
-        '<p class="desc">왼쪽 상자는 실제 완료 코드의 함수와 요소입니다. 오른쪽 블록을 누르면 맞물리는 상자가 강조됩니다. 모드를 바꾸면 실행되는 상자와 단계 수가 바뀝니다.</p>';
-      return;
-    }
+    if (!occ) { box.innerHTML = html; return; }
     var sym = symOf(occ), run = inScen(occ.occurrence_id), src = sym.source || {}, ver = sym.verification || {};
-    var lane = D.flow.lanes.filter(function (l) { return l.lane_id === occ.lane; })[0];
     var inE = [], outE = [];
     s.edge_ids.forEach(function (id, i) {
       var x = D.edge[id]; if (!x) return;
-      if (x.to === occ.occurrence_id) inE.push(edgeBtn(x, i + 1));
-      if (x.from === occ.occurrence_id) outE.push(edgeBtn(x, i + 1));
+      if (x.to === occ.occurrence_id) inE.push(edgeBtn(x, i + 1, "in"));
+      if (x.from === occ.occurrence_id) outE.push(edgeBtn(x, i + 1, "out"));
     });
-    html += '<p class="kicker">' + esc(lane ? lane.label : occ.lane) + '</p>' +
-      '<h3>' + esc(sym.display_name || occ.label) + '</h3>' +
-      '<div class="chips"><i class="chip">' + esc(KIND[sym.kind] || sym.kind) + '</i>' +
-      (run ? '<i class="chip ok">이 시나리오에서 실행</i>' : '<i class="chip off">이 시나리오에서 실행 안 됨</i>') +
+    var others = D.flow.occurrences.filter(function (o) { return o.symbol_id === occ.symbol_id && o.occurrence_id !== occ.occurrence_id; });
+    var chap = S.chapters.filter(function (c) { return c.chapter_id === S.ch; })[0];
+    var verOk = ver.status && /VERIFIED/.test(ver.status) && !/NOT/.test(ver.status);
+
+    html += '<p class="kicker">' + esc(laneLabel(occ.lane)) + '</p>' +
+      '<h3>' + esc(occ.label) + '</h3>' +
+      '<div class="chips"><i class="chip">' + esc((KIND[sym.kind] || sym.kind) + " (" + sym.kind + ")") + '</i>' +
+      (run ? '<i class="chip ok">이번 시나리오에서 실행</i>' : '<i class="chip off">이번 시나리오에서 실행 안 됨</i>') +
       (sym.chapter_role ? '<i class="chip">' + esc(ROLE[sym.chapter_role] || sym.chapter_role) + '</i>' : "") + '</div>' +
-      (sym.description ? '<p class="desc">' + esc(sym.description) + '</p>' : "") +
-      (occ.note ? '<p class="meta">' + esc(occ.note) + '</p>' : "") +
-      '<dl class="facts">' +
-        (sym.input ? '<dt>입력</dt><dd>' + esc(sym.input) + '</dd>' : "") +
-        (sym.output ? '<dt>출력</dt><dd>' + esc(sym.output) + '</dd>' : "") +
-        (sym.condition ? '<dt>실행 조건</dt><dd>' + esc(sym.condition) + '</dd>' : "") +
-        '<dt>실행 모드</dt><dd>' + esc(sym.modes || occ.executed_in_modes.join(" · ")) + '</dd>' +
-        ((sym.lesson_ref || []).length ? '<dt>강의 실습</dt><dd>' + esc(sym.lesson_ref.join(", ")) + '</dd>' : "") +
-        (ver.status ? '<dt>검증</dt><dd><i class="chip ' + (/VERIFIED/.test(ver.status) && !/NOT/.test(ver.status) ? "ok" : "warn") + '">' + esc(ver.status) + '</i> ' + esc(ver.note || "") + '</dd>' : "") +
-      '</dl>' +
-      (src.url ? '<a class="btn src" href="' + esc(src.url) + '" target="_blank" rel="noopener">GitHub 소스 보기 (' + esc((src.path || "").split("/").pop() + (src.start_line ? " L" + src.start_line + "–" + src.end_line : "")) + ')</a>' :
-        src.status ? '<p class="meta">소스: ' + esc(src.status) + '</p>' : "") +
-      '<div class="label">이 상자로 들어오는 흐름</div>' + (inE.length ? inE.join("") : '<p class="muted">없음</p>') +
-      '<div class="label">이 상자에서 나가는 흐름</div>' + (outE.length ? outE.join("") : '<p class="muted">없음</p>') +
-      ((sym.block_ids || []).length ? '<div class="label">연결된 Building Block</div>' + sym.block_ids.map(function (id) {
-        var b = D.blk[id]; return '<button type="button" class="linkbtn" data-block="' + id + '">' + esc(b ? b.label + " · " + b.sublabel : id) + '</button>';
-      }).join("") : "");
+      group("이게 뭐예요", '<dl class="facts">' + row("이름", '<code>' + esc(sym.name || sym.display_name) + '</code>') +
+        row("주요 기능", esc(sym.description)) + row("이 자리에서", esc(occ.note)) + '</dl>') +
+      group("언제·어디서 실행돼요", '<dl class="facts">' + row("실행 위치", esc(laneLabel(sym.location || occ.lane))) +
+        row("실행 조건", esc(sym.condition)) + row("실행 모드", esc(sym.modes || (occ.executed_in_modes || []).join(" · "))) + '</dl>') +
+      group("무엇을 받고 내보내요", (sym.input || sym.output) ? '<dl class="facts">' + row("입력", esc(sym.input)) + row("출력", esc(sym.output)) + '</dl>' : "") +
+      group("앞뒤 흐름",
+        '<div class="label">이 상자로 오는 단계</div>' + (inE.length ? inE.join("") : '<p class="muted">이번 시나리오에는 없음</p>') +
+        '<div class="label">이 상자에서 가는 단계</div>' + (outE.length ? outE.join("") : '<p class="muted">이번 시나리오에는 없음</p>') +
+        (others.length ? '<div class="label">같은 함수의 다른 실행 시점</div><div class="chips">' + others.map(function (o) {
+          var pl = D.flow.pipelines.filter(function (p) { return p.pipeline_id === o.pipeline_id; })[0];
+          return '<button type="button" class="chip-btn" data-goto="' + o.occurrence_id + '">' + esc(o.label) + (o.pipeline_id !== S.pipe ? " · " + esc(pl ? pl.label : o.pipeline_id) : "") + '</button>';
+        }).join("") + '</div>' : "")) +
+      group("강의 어디예요", '<dl class="facts">' + row("Chapter", chap ? "Chapter " + (chap.number < 10 ? "0" : "") + chap.number + " · " + esc(chap.title) : "") +
+        row("강의안 절", esc((sym.lesson_ref || []).join(", "))) +
+        row("Building Block", (sym.block_ids || []).map(function (id) {
+          var bb = D.blk[id]; return '<button type="button" class="chip-btn" data-block="' + id + '">' + esc(bb ? bb.label : id) + '</button>';
+        }).join(" ")) + '</dl>') +
+      group("코드와 검증", (src.url ? '<a class="btn src" href="' + esc(src.url) + '" target="_blank" rel="noopener">GitHub 소스 보기 (' +
+          esc((src.path || "").split("/").pop() + (src.start_line ? " L" + src.start_line + "–" + src.end_line : "")) + ')</a><p class="meta">고정 커밋 링크라 강의 시점 코드 그대로 열립니다.</p>' :
+          (src.status ? '<p class="meta">소스: ' + esc(src.status) + '</p>' : "")) +
+        (ver.status ? '<p class="meta"><i class="chip ' + (verOk ? "ok" : "warn") + '">' + esc(ver.status) + '</i> ' + esc(ver.note || "") + '</p>' : ""));
     box.innerHTML = html;
   }
 
   function renderLegends() {
-    $("legend").innerHTML = EDGE_GROUPS.map(function (g) { return '<li><i class="eline g-' + g[0] + '"></i>' + g[1] + '</li>'; }).join("") +
-      '<li><i class="eline g-call ret"></i>점선 = 반환</li><li><i class="lbox skip"></i>이 시나리오에서 실행 안 됨</li>';
+    $("legend").innerHTML =
+      '<li><i class="lnest"></i>상자 안의 상자 = 안에서 부르는 함수</li>' +
+      '<li><i class="eline g-call"></i>실선 = 부르기 · 값 넘기기</li>' +
+      '<li><i class="eline g-call ret"></i>점선 = 결과 돌려주기</li>' +
+      EDGE_GROUPS.filter(function (g) { return g[0] !== "call"; }).map(function (g) { return '<li><i class="eline g-' + g[0] + '"></i>' + g[1] + '</li>'; }).join("") +
+      '<li><i class="lbox skip"></i>이번 시나리오에서 실행 안 됨</li>';
     $("block-legend").innerHTML = '<li><i class="lb l-PREVIOUS"></i>이전 학습</li><li><i class="lb l-CURRENT"></i>오늘 학습</li><li><i class="lb l-FUTURE"></i>후속 학습</li>' +
       '<li class="sep">관여: <span class="eng e-core">핵심</span> 새로 배움 · <span class="eng e-link">연결</span> 이번 챕터 코드 있음 · <span class="eng e-ref">참고</span> 선택·인계만</li>';
   }
@@ -436,6 +536,7 @@
     if (avail.indexOf(S.mode) === -1) S.mode = avail.indexOf(D.flow.default_mode) !== -1 ? D.flow.default_mode : avail[0];
     S.scen = defaultScenario(p, S.mode).scenario_id;
     S.step = 0; S.node = null; S.block = null; stop();
+    treeCache = null; defaultFold();
     renderExplorer();
   }
   function setMode(m) {
@@ -454,7 +555,8 @@
   function setStep(n) {
     var N = scen().edge_ids.length;
     S.step = Math.max(0, Math.min(N, n));
-    if (S.step) { var e = D.edge[scen().edge_ids[S.step - 1]]; if (e) { S.node = e.to; S.block = null; } }
+    if (S.step) { var e = D.edge[scen().edge_ids[S.step - 1]]; if (e) { S.node = e.to; S.block = null; reveal(e.from); reveal(e.to); } }
+    if (S.blockView === "all" && S.step) S.blockView = "focus";
     renderFlow(); renderBlocks(); renderDetail(); writeHash(); scrollToStep();
   }
   function stop() { S.playing = false; clearInterval(timer); }
@@ -509,11 +611,13 @@
   function helpModal() {
     modal('<p class="kicker">도움말</p><h2 id="modal-title">이 탐색기 보는 법</h2><ul class="plain help">' +
       '<li><b>1층</b> 챕터와 보기(탐색기 · 지식지도)를 고릅니다. 준비 중인 챕터를 누르면 지식지도에서 그 챕터를 보여 줍니다.</li>' +
-      '<li><b>2층</b> 경로와 모드, 시나리오를 고릅니다. 모드 버튼에는 단계 수와 외부 호출 수가 미리 나옵니다. 그 경로에서 쓸 수 없는 모드는 이유와 함께 잠겨 있습니다.</li>' +
+      '<li><b>2층</b> 경로와 모드, 시나리오를 고릅니다. 모드 버튼에는 단계 수와 외부 호출 수가 미리 나옵니다. 그 경로에 없는 모드는 보이지 않고, 옆에 짧게 안내합니다.</li>' +
       '<li><b>3층</b> 지금 결과입니다. 결과, chain, 외부 호출, 검증 상태를 칸으로 보여 줍니다.</li>' +
       '<li><b>MOCK</b> 검색과 모델을 실행하지 않고 화면·API 계약만 확인합니다. <b>FIXTURE</b> 합성 근거와 가짜 모델로 실제 LCEL 체인을 끝까지 실행합니다. <b>LIVE</b> 승인된 실제 DB·임베딩·모델 경로를 코드 기준으로 설명합니다.</li>' +
-      '<li><b>단계</b> ▶ 다음으로 한 단계씩 따라가고, 화살표의 번호 태그가 순서입니다. 키보드 ←/→ 로도 움직입니다.</li>' +
-      '<li><b>블록</b> 관여 배지는 튜터님 데이터에서 계산합니다. 핵심 = 오늘 학습, 연결 = 이번 챕터 코드가 있는 블록, 참고 = 선택 실습·이전 인계만.</li>' +
+      '<li><b>상자</b> 같은 칸 안에서 부르는 함수는 상자 안의 상자로 보입니다. ▸ 안쪽 N 을 누르면 펼쳐집니다.</li>' +
+      '<li><b>선</b> 실선은 부르기·값 넘기기, 점선은 결과 돌려주기입니다. 점선이 많으면 "결과 돌려주기 선" 체크를 끄세요.</li>' +
+      '<li><b>순서</b> 상자 왼쪽 위 숫자가 처음 실행되는 단계입니다. ▶ 재생이나 키보드 ←/→ 로 한 단계씩 따라갑니다.</li>' +
+      '<li><b>블록</b> 위쪽 줄은 이번 챕터에 관여하는 블록만 보여 줍니다. 전체 블록 보기를 누르면 16개 전체가 나옵니다. 관여 배지는 튜터님 데이터에서 계산합니다. 핵심 = 오늘 학습, 연결 = 이번 챕터 코드가 있는 블록, 참고 = 선택 실습·이전 인계만.</li>' +
       '<li><b>주소</b> 주소의 # 뒤를 복사하면 같은 화면을 다시 열 수 있습니다.</li>' +
       '<li>데이터 출처: <a href="' + BASE + '" target="_blank" rel="noopener">튜터님 Architecture Explorer</a> 공개 JSON. 이 페이지는 외부 서비스에 요청을 보내지 않습니다.</li></ul>');
   }
@@ -549,6 +653,8 @@
       S.node = D.occ[h.node] ? h.node : null;
       S.block = D.blk[h.block] ? h.block : null;
       if (opts.block && D.blk[opts.block]) { S.block = opts.block; S.node = null; }
+      treeCache = null; defaultFold(); reveal(S.node);
+      if (S.step) { var se = D.edge[scen().edge_ids[S.step - 1]]; if (se) { reveal(se.from); reveal(se.to); } }
       renderLegends();
       setView(opts.view || "explorer");
       renderExplorer();
@@ -606,27 +712,54 @@
   $("z-out").addEventListener("click", function () { S.zoom = Math.max(0.3, S.zoom - 0.1); renderFlow(); });
   $("z-fit").addEventListener("click", fit);
   $("hide-skip").addEventListener("change", function () { S.hideSkip = $("hide-skip").checked; renderFlow(); });
+  $("show-ret").addEventListener("change", function () { S.showRet = $("show-ret").checked; renderFlow(); });
+  $("fold-all").addEventListener("click", function () {
+    var anyFold = Object.keys(S.fold).some(function (x) { return S.fold[x]; });
+    if (anyFold) S.fold = {}; else defaultFold();
+    renderFlow();
+  });
 
+  function selectNode(id) {
+    S.node = id; S.block = null; reveal(id);
+    renderFlow(); renderBlocks(); renderDetail(); writeHash();
+  }
+  function selectBlock(id, toggle) {
+    S.block = toggle && S.block === id ? null : id; S.node = null;
+    renderFlow(); renderBlocks(); renderDetail(); writeHash();
+  }
   $("flow").addEventListener("click", function (ev) {
+    var f = ev.target.closest("[data-fold]");
+    if (f) { var id = f.dataset.fold; if (S.fold[id]) delete S.fold[id]; else S.fold[id] = true; renderFlow(); return; }
     var t = ev.target.closest("[data-step]");
     if (t) { stop(); setStep(Number(t.dataset.step)); return; }
     var g = ev.target.closest("[data-occ]");
-    if (g) { S.node = g.dataset.occ; S.block = null; renderFlow(); renderBlocks(); renderDetail(); writeHash(); }
+    if (g) selectNode(g.dataset.occ);
   });
   $("flow").addEventListener("keydown", function (ev) {
     if (ev.key !== "Enter" && ev.key !== " ") return;
+    var f = ev.target.closest("[data-fold]");
+    if (f) { ev.preventDefault(); var id = f.dataset.fold; if (S.fold[id]) delete S.fold[id]; else S.fold[id] = true; renderFlow(); return; }
     var g = ev.target.closest("[data-occ]");
-    if (g) { ev.preventDefault(); S.node = g.dataset.occ; S.block = null; renderFlow(); renderBlocks(); renderDetail(); writeHash(); }
+    if (g) { ev.preventDefault(); selectNode(g.dataset.occ); }
+  });
+  $("block-strip").addEventListener("click", function (ev) {
+    if (ev.target.closest("#blocks-all")) { S.blockView = S.blockView === "all" ? "focus" : "all"; renderBlocks(); if (S.blockView === "focus") renderFlow(); return; }
+    var b = ev.target.closest("[data-block]"); if (b) selectBlock(b.dataset.block, true);
   });
   $("blocks").addEventListener("click", function (ev) {
-    var b = ev.target.closest("[data-block]"); if (!b) return;
-    S.block = S.block === b.dataset.block ? null : b.dataset.block; S.node = null;
-    renderFlow(); renderBlocks(); renderDetail(); writeHash();
+    var b = ev.target.closest("[data-block]"); if (b) selectBlock(b.dataset.block, true);
   });
+  $("drawer-close").addEventListener("click", function () { S.node = null; S.block = null; renderFlow(); renderBlocks(); renderDetail(); writeHash(); });
   $("detail").addEventListener("click", function (ev) {
-    var t = ev.target.closest("[data-step]"); if (t) { stop(); setStep(Number(t.dataset.step)); return; }
-    var o = ev.target.closest("[data-occ]"); if (o) { S.node = o.dataset.occ; S.block = null; renderFlow(); renderBlocks(); renderDetail(); writeHash(); scrollToStep(); return; }
-    var b = ev.target.closest("[data-block]"); if (b) { S.block = b.dataset.block; S.node = null; renderFlow(); renderBlocks(); renderDetail(); writeHash(); }
+    var t = ev.target.closest("[data-step]"); if (t) { stop(); S.blockView = "focus"; setStep(Number(t.dataset.step)); return; }
+    var gt = ev.target.closest("[data-goto]");
+    if (gt) {
+      var o2 = D.occ[gt.dataset.goto]; if (!o2) return;
+      if (o2.pipeline_id !== S.pipe) setPipe(o2.pipeline_id);
+      S.blockView = "focus"; selectNode(o2.occurrence_id); scrollToStep(); return;
+    }
+    var o = ev.target.closest("[data-occ]"); if (o) { S.blockView = "focus"; renderBlocks(); selectNode(o.dataset.occ); scrollToStep(); return; }
+    var b = ev.target.closest("[data-block]"); if (b) selectBlock(b.dataset.block, false);
   });
   document.addEventListener("keydown", function (ev) {
     if (/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName) || $("modal").open) return;

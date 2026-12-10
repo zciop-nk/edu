@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Advanced RAG Explorer</title>
 <meta name="description" content="Advanced RAG 강의 탐색기. 튜터님 Architecture Explorer의 공개 데이터를 그대로 불러와 실행 흐름, 빌딩블록, 검증 상태를 보여 주고, 강의 지식지도로 챕터 사이 연결을 보여 준다. 외부 서비스 호출 없음.">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
@@ -58,39 +58,47 @@
 
 <main id="explorer" class="layout">
   <section class="pane pane-flow" aria-labelledby="h-flow">
-    <div class="pane-head">
-      <h2 id="h-flow">실제 실행 흐름</h2>
-      <div class="player" role="group" aria-label="단계별 보기">
-        <button type="button" class="ic" id="p-first" title="처음으로" aria-label="처음으로">⏮</button>
-        <button type="button" class="ic" id="p-prev" title="이전 단계" aria-label="이전 단계">◀</button>
-        <button type="button" class="ic wide" id="p-play">▶ 재생</button>
-        <button type="button" class="ic" id="p-next" title="다음 단계" aria-label="다음 단계">▶</button>
-        <span class="step-count" id="p-count"></span>
-      </div>
-      <div class="zoom" role="group" aria-label="확대">
-        <button type="button" class="ic" id="z-out" aria-label="축소">−</button>
-        <span id="z-val">100%</span>
-        <button type="button" class="ic" id="z-in" aria-label="확대">+</button>
-        <button type="button" class="ghost" id="z-fit">화면 맞춤</button>
-        <label class="tog"><input type="checkbox" id="hide-skip"> 실행 안 된 상자 접기</label>
-      </div>
-    </div>
-    <p class="step-line" id="step-line" aria-live="polite"></p>
-    <div class="flow-wrap" id="flow-wrap"><div id="flow"></div></div>
-    <ul class="legend" id="legend"></ul>
-  </section>
+    <div class="block-strip" id="block-strip" aria-label="이번 챕터 빌딩블록"></div>
 
-  <aside class="pane pane-side" aria-label="빌딩블록과 상세">
-    <section class="side-sec">
-      <div id="detail" class="detail" aria-live="polite"></div>
-    </section>
-    <section class="side-sec">
+    <div id="flow-area">
       <div class="pane-head">
-        <h2>강의안 Building Block</h2>
+        <h2 id="h-flow">실제 실행 흐름</h2>
+        <div class="player" role="group" aria-label="단계별 보기">
+          <button type="button" class="ic" id="p-first" title="처음으로" aria-label="처음으로">⏮</button>
+          <button type="button" class="ic" id="p-prev" title="이전 단계" aria-label="이전 단계">◀</button>
+          <button type="button" class="ic wide" id="p-play">▶ 재생</button>
+          <button type="button" class="ic" id="p-next" title="다음 단계" aria-label="다음 단계">▶</button>
+          <span class="step-count" id="p-count"></span>
+        </div>
+        <div class="view-opts" role="group" aria-label="보기 옵션">
+          <label class="tog" title="함수가 일을 마치고 결과를 부른 쪽에 돌려주는 흐름입니다. 끄면 실선(부르기·값 넘기기)만 남습니다."><input type="checkbox" id="show-ret" checked> 결과 돌려주기 선 <span class="muted">(점선)</span></label>
+          <label class="tog"><input type="checkbox" id="hide-skip"> 이번에 실행 안 된 상자 숨기기</label>
+          <button type="button" class="ghost" id="fold-all">안쪽 모두 펼치기</button>
+        </div>
+        <div class="zoom" role="group" aria-label="확대">
+          <button type="button" class="ic" id="z-out" aria-label="축소">−</button>
+          <span id="z-val">100%</span>
+          <button type="button" class="ic" id="z-in" aria-label="확대">+</button>
+          <button type="button" class="ghost" id="z-fit">화면 맞춤</button>
+        </div>
+      </div>
+      <p class="step-line" id="step-line" aria-live="polite"></p>
+      <div class="flow-wrap" id="flow-wrap"><div id="flow"></div></div>
+      <ul class="legend" id="legend"></ul>
+    </div>
+
+    <section id="blocks-full" class="blocks-full" hidden aria-labelledby="h-blocks">
+      <div class="pane-head">
+        <h2 id="h-blocks">강의안 Building Block 전체</h2>
       </div>
       <div id="blocks"></div>
       <ul class="legend small" id="block-legend"></ul>
     </section>
+  </section>
+
+  <aside class="pane drawer" id="drawer" aria-label="자세히" hidden>
+    <div class="drawer-head"><span class="kicker">자세히</span><button type="button" class="ic" id="drawer-close" aria-label="닫기">✕</button></div>
+    <div id="detail" class="detail" aria-live="polite"></div>
   </aside>
 </main>
 
@@ -129,7 +137,7 @@
   <a href="https://github.com/zciop-nk/edu" target="_blank" rel="noopener">이 페이지 저장소</a>
 </footer>
 
-<script src="kmap.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="kmap.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
