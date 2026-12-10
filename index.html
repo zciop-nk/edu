@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 02 · LangChain Model·LCEL 아키텍처 탐색기</title>
+<meta name="description" content="Chapter 02 LangChain 학습 탐색기. 왼쪽에서 흐름 단계를 고르면 오른쪽에서 전체 실행 순서 중 위치와 Fixture 실행 값을 보여준다. 외부 호출 0.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">Advanced RAG · Chapter 02 · FIXTURE 전용</p>
+    <h1>LangChain Model · LCEL 아키텍처 탐색기</h1>
+    <p class="lead">왼쪽에서 단계를 고르면 오른쪽에서 전체 실행 순서 중 어디인지 보입니다. 질문을 넣고 실행하면 각 단계가 주고받는 값을 볼 수 있습니다. 모든 실행은 브라우저 안의 가상 데이터로 이뤄지며 외부 호출은 없습니다.</p>
+    <details class="blocks-wrap">
+      <summary>강의 빌딩블록 지도 (이번 챕터 위치)</summary>
+      <div class="blocks" id="blocks"></div>
+    </details>
+  </div>
+</header>
+
+<main class="wrap layout">
+
+  <section class="left" aria-label="흐름 지도">
+    <div class="panel run">
+      <div class="controls">
+        <label for="scen">시나리오</label>
+        <select id="scen"></select>
+      </div>
+      <label for="q" class="small muted">질문 (합성 자료 기준: "안전대 실제 수량", "안전대 필요 수량")</label>
+      <div class="askrow">
+        <textarea id="q" rows="2" spellcheck="false"></textarea>
+        <button class="btn primary" id="run" type="button">Fixture로 실행</button>
+      </div>
+      <div id="run-status" class="status" aria-live="polite"></div>
+    </div>
+
+    <div class="topics" id="topics" role="group" aria-label="학습 주제 필터"></div>
+
+    <div id="map" class="map"></div>
+  </section>
+
+  <aside class="right" aria-label="선택한 단계와 전체 순서">
+    <div class="panel detail" id="detail" aria-live="polite"></div>
+
+    <div class="panel rail-panel">
+      <div class="rail-head">
+        <h2>전체 실행 순서</h2>
+        <span class="muted small" id="rail-count"></span>
+      </div>
+      <div class="progress" aria-hidden="true"><div id="rail-bar"></div></div>
+      <ol class="rail" id="rail" aria-label="전체 단계 목록"></ol>
+      <p class="muted small">화살표 키로도 앞뒤 단계를 옮길 수 있습니다.</p>
+    </div>
+  </aside>
+
+</main>
+
+<footer class="wrap foot">
+  <p>교육용 합성 자료 · 실제 PDF나 개인정보를 쓰지 않습니다 · 외부 호출 0 (model_api_calls=0).</p>
+</footer>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
