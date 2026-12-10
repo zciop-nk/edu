@@ -231,22 +231,54 @@
       (blk ? '<div class="label">연결된 강의 블록</div><button type="button" class="linkbtn block-link" data-block="' + blk.id + '">' + esc(blk.name) + ' · ' + esc(blk.sub) + '</button>' : '');
   }
 
-  // ---------- knowledge map (HTML cards, arrows between) ----------
+  // ---------- radial knowledge map (Seomal-style) ----------
   function renderKmap() {
-    var byId = {};
-    KMAP.forEach(function (k) { byId[k.id] = k; });
-    var rows = [["c01", "c02", "c34"], ["c56", "c7"]];
-    var html = rows.map(function (ids) {
-      return '<div class="kn-row">' + ids.map(function (id, i) {
-        var k = byId[id];
-        var card = '<div class="kn-link ' + k.scope + '">' +
-          (k.scope === "today" ? '<span class="kh">지금</span>' : '') +
-          '<span class="kt">' + esc(k.title) + '</span>' +
-          '<span class="ks">' + esc(k.sub) + '</span></div>';
-        return (i > 0 ? '<span class="kn-arrow" aria-hidden="true">→</span>' : '') + card;
-      }).join("") + '</div>';
+    var W = 760, H = 520, cx = W / 2, cy = H / 2, R = 190;
+    var centre = null, others = [];
+    MAP_NODES.forEach(function (n) { if (n.state === "now") centre = n; else others.push(n); });
+    var pts = {};
+    others.forEach(function (n, i) {
+      var a = -Math.PI / 2 + (2 * Math.PI * i) / others.length;
+      pts[n.id] = { x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) };
+    });
+    var lines = others.map(function (n) {
+      var p = pts[n.id];
+      return '<line x1="' + cx + '" y1="' + cy + '" x2="' + p.x + '" y2="' + p.y + '" class="rl ' + n.state + '"/>';
     }).join("");
-    $("kmap").innerHTML = html + '<p class="kn-note">Chapter 07 이후는 Chapter 05–06 다음에 이어집니다. 지금 위치는 먹색 2px 카드입니다.</p>';
+    var nodes = others.map(function (n) {
+      var p = pts[n.id];
+      return nodeSvg(n, p.x, p.y, false);
+    }).join("");
+    var c = nodeSvg(centre, cx, cy, true);
+    $("kmap").innerHTML =
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" class="radial" role="img" aria-label="강의 지식지도 (방사형)">' +
+      lines + nodes + c + '</svg>' +
+      '<ul class="kmap-legend"><li><i class="lg-done"></i>이전 학습 ✓</li><li><i class="lg-now"></i>지금</li><li><i class="lg-next"></i>준비 중</li></ul>';
+  }
+
+  function nodeSvg(n, x, y, isCentre) {
+    var w = isCentre ? 176 : 150, h = isCentre ? 62 : 50;
+    var tag = n.state === "done" ? '✓ ' : '';
+    return '<g class="rn ' + n.state + (isCentre ? ' centre' : '') + '" data-node="' + n.id + '" tabindex="0" role="button" aria-label="' + esc(n.title + ' ' + n.sub) + '">' +
+      '<rect x="' + (x - w / 2) + '" y="' + (y - h / 2) + '" width="' + w + '" height="' + h + '"/>' +
+      '<text x="' + x + '" y="' + (y - 4) + '" text-anchor="middle" class="rt">' + esc(tag + n.title) + '</text>' +
+      '<text x="' + x + '" y="' + (y + 13) + '" text-anchor="middle" class="rs">' + esc(n.sub) + '</text></g>';
+  }
+
+  function openNode(id) {
+    var n = MAP_NODES.filter(function (m) { return m.id === id; })[0];
+    if (!n) return;
+    var st = { done: "이전 학습 ✓", now: "지금 배우는 중", next: "준비 중" }[n.state];
+    $("modal-body").innerHTML =
+      '<p class="kicker">' + esc(st) + '</p>' +
+      '<h2 id="modal-title">' + esc(n.title) + ' · ' + esc(n.sub) + '</h2>' +
+      '<p class="desc">' + esc(n.desc) + '</p>' +
+      '<div class="chips">' + n.tags.map(function (t) { return '<i class="chip tagc">' + esc(t) + '</i>'; }).join("") + '</div>' +
+      '<div class="modal-links">' +
+        (n.blog ? '<a class="btn primary" href="' + esc(n.blog) + '" target="_blank" rel="noopener">블로그 글 열기</a>' : '<span class="btn" aria-disabled="true">블로그 글 준비 중</span>') +
+        (n.gh ? '<a class="btn" href="' + esc(n.gh) + '" target="_blank" rel="noopener">GitHub 저장소</a>' : '<span class="btn" aria-disabled="true">GitHub 준비 중</span>') +
+      '</div>';
+    $("modal").showModal();
   }
 
   // ---------- links ----------
@@ -334,6 +366,17 @@
     if (ev.key === "ArrowDown" || ev.key === "ArrowRight") { goto(state.cur + 1); ev.preventDefault(); }
     if (ev.key === "ArrowUp" || ev.key === "ArrowLeft") { goto(state.cur - 1); ev.preventDefault(); }
   });
+
+  $("kmap").addEventListener("click", function (ev) {
+    var g = ev.target.closest("[data-node]");
+    if (g) openNode(g.dataset.node);
+  });
+  $("kmap").addEventListener("keydown", function (ev) {
+    if (ev.key !== "Enter") return;
+    var g = ev.target.closest("[data-node]");
+    if (g) openNode(g.dataset.node);
+  });
+  $("modal-close").addEventListener("click", function () { $("modal").close(); });
 
   renderLinks();
   renderKmap();

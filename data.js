@@ -189,3 +189,19 @@ var EVIDENCE = [
   { id: "FALL-01", text: "안전대 실제 수량 8개 (교육용 합성 자료)", answer: "8개", match: ["실제 수량"] },
   { id: "FALL-02", text: "안전대 필요 수량 10개 (교육용 합성 자료)", answer: "10개", match: ["필요 수량"] }
 ];
+
+// Radial knowledge map. Centre = the chapter being studied now.
+// state: done (이전 학습, ✓) · now (지금) · next (뒤 챕터, 준비 중).
+// blog: only posts from the course range (224367815224 onward). null = 아직 없음.
+var MAP_NODES = [
+  { id: "c01", title: "Chapter 01", sub: "PDF · 청킹 · 검색 · 근거 · 답변", state: "done", tags: ["RAG", "데이터"], blog: null, gh: "https://github.com/zciop-nk/edu", desc: "PDF를 나누고 벡터로 만들어 검색하고, 근거와 함께 답하는 첫 파이프라인입니다." },
+  { id: "c02", title: "Chapter 02", sub: "LangChain Model · LCEL", state: "now", tags: ["LangChain", "UI/UX"], blog: "https://blog.naver.com/dev-dog/224509489270", gh: "https://github.com/zciop-nk/edu", desc: "프롬프트, 모델, 파서를 | 로 잇는 LCEL 체인과 Pydantic 출력 검사를 다룹니다. 지금 보는 탐색기가 이 챕터의 실습입니다." },
+  { id: "c03", title: "Chapter 03", sub: "검색 전략", state: "next", tags: ["RAG"], blog: null, gh: null, desc: "준비 중입니다." },
+  { id: "c04", title: "Chapter 04", sub: "Retriever · Advanced RAG", state: "next", tags: ["RAG"], blog: null, gh: null, desc: "준비 중입니다." },
+  { id: "c05", title: "Chapter 05", sub: "상태 · 분기", state: "next", tags: ["LangGraph"], blog: null, gh: null, desc: "준비 중입니다." },
+  { id: "c06", title: "Chapter 06", sub: "LangGraph · Checkpoint", state: "next", tags: ["LangGraph"], blog: null, gh: null, desc: "준비 중입니다." },
+  { id: "c07", title: "Chapter 07", sub: "Agent · Tool Calling", state: "next", tags: ["Agent"], blog: null, gh: null, desc: "준비 중입니다." },
+  { id: "c08", title: "Chapter 08", sub: "Harness · Retry · Gate", state: "next", tags: ["Agent"], blog: null, gh: null, desc: "준비 중입니다." },
+  { id: "c09", title: "Chapter 09", sub: "Multi-Agent · MCP", state: "next", tags: ["Agent"], blog: null, gh: null, desc: "준비 중입니다." },
+  { id: "c10", title: "Chapter 10", sub: "AgentOps · 운영", state: "next", tags: ["운영"], blog: null, gh: null, desc: "준비 중입니다." }
+];

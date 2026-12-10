@@ -188,3 +188,35 @@ pre.out { color: var(--ink); }
   .kn-link { width: 100%; }
   .kn-arrow { width: 100%; transform: rotate(90deg); height: 18px; }
 }
+
+/* radial knowledge map · 노드 모서리 0px, 색은 상태에만 */
+.radial { display: block; width: 100%; height: auto; max-width: 760px; margin: 0 auto; }
+.radial .rl { stroke: #8A8A86; stroke-width: 1.2; }
+.radial .rl.next { stroke: #B8B8B3; stroke-dasharray: 4 4; }
+.radial .rl.now { stroke: var(--ink); stroke-width: 1.5; }
+.radial .rn { cursor: pointer; }
+.radial .rn rect { fill: var(--page); stroke: #8A8A86; stroke-width: 1.5; rx: 0; }
+.radial .rn.done rect { stroke: #8A8A86; }
+.radial .rn.next rect { stroke: #B8B8B3; stroke-dasharray: 4 3; }
+.radial .rn.now rect, .radial .rn.centre rect { stroke: var(--ink); stroke-width: 2; }
+.radial .rn:hover rect, .radial .rn:focus-visible rect { stroke: var(--focus); stroke-width: 2; }
+.radial .rn:focus-visible { outline: none; }
+.radial .rt { font-size: 13.5px; font-weight: 700; fill: var(--ink); pointer-events: none; }
+.radial .rn.next .rt, .radial .rn.next .rs { fill: var(--meta); }
+.radial .rs { font-size: 11.5px; fill: var(--ink2); pointer-events: none; }
+.kmap-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; margin: 10px 0 0; padding: 0; font-size: 12px; color: var(--meta); }
+.kmap-legend li { display: flex; align-items: center; gap: 6px; }
+.kmap-legend i { display: inline-block; width: 16px; height: 10px; border: 1.5px solid #8A8A86; background: var(--page); }
+.kmap-legend .lg-now { border: 2px solid var(--ink); }
+.kmap-legend .lg-next { border: 1.5px dashed #B8B8B3; }
+
+/* modal · 모서리 0px, 선으로 구획 */
+dialog#modal { border: 1px solid var(--ink); border-radius: 0; padding: 0; max-width: 480px; width: calc(100% - 32px); color: var(--ink); }
+dialog#modal::backdrop { background: rgba(26,26,26,.35); }
+.modal-in { padding: 22px 24px 18px; }
+.modal-in h2 { font-size: 18px; margin: 4px 0 8px; font-weight: 700; letter-spacing: -0.02em; }
+.modal-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.modal-links a, .modal-links span { text-decoration: none; }
+.modal-links .btn[aria-disabled="true"] { color: var(--dim); border-style: dashed; cursor: default; }
+.modal-foot { display: flex; justify-content: flex-end; border-top: 1px solid var(--rule); margin-top: 18px; padding-top: 12px; }
+.chip, .btn, .bb, .kn-link, .flow .box rect { border-radius: 0; }
