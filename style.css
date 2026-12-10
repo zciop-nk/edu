@@ -1905,3 +1905,39 @@ body.cls .ex-seg { display: none; }
 .ex-role { margin: 0 4px 0 2px; padding: 0 4px; border: 1px solid var(--line-s); font-size: 12px; font-weight: 600; color: #6B6B66; vertical-align: 2px; }
 .sx-now { top: 0; right: 0; }
 .ms-body > .ms-text { flex: 0 1 auto; }
+
+/* ===== v39 · 디자인 다듬기 ===== */
+/* 재생 막대 영역이 위 블록 줄 버튼 아래 선을 덮지 않게 */
+.dock { margin-top: 0 !important; }
+.block-strip { margin-bottom: 0; }
+
+/* 미션 안내: 글 → 그림 → 질문 → (아래) 체크·다음 버튼 한 줄 */
+.ms-guide { flex-direction: column; align-items: stretch !important; gap: 12px; }
+.ms-side { flex-direction: row; justify-content: flex-end; align-items: center; min-width: 0; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ms-side .ms-check, .ms-side .ms-next { height: 32px; }
+.ms-body { gap: 12px; }
+.ms-prog.bar { display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 28px; padding: 0; border: 0; background: transparent; overflow: visible; }
+.ms-prog.bar > span { position: static; font-size: 12px; font-weight: 700; color: #3A3A38; }
+.ms-prog.bar i { position: static; display: block; width: 96px; height: 4px; background: #E4E4E0; }
+.ms-prog.bar i b { display: block; height: 100%; background: var(--focus); }
+
+/* 숫자 타일 → 한 줄 숫자 띠 */
+.fig-tiles { display: flex; flex-wrap: wrap; gap: 0; margin-bottom: 16px; border: 1px solid var(--line); }
+.fig-tiles > div { flex: 1 1 140px; padding: 8px 16px; background: #fff; border-left: 1px solid var(--line); }
+.fig-tiles > div:first-child { border-left: 0; }
+.fig-tiles b { font-size: 24px; }
+.fig-tiles span { display: block; margin-top: 2px; color: #6B6B66; }
+
+/* 칸 색은 옅게, 외부 서비스만 보라 */
+.ln-0 { background: #EDEDEA; color: var(--ink); }
+.ln-1 { background: #D3D3CE; color: var(--ink); }
+.fig-run { height: 40px; }
+
+/* 실제 서비스 캡처 · 링크 */
+.sx-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+.sx-shot { margin: 0; border: 1px solid var(--line); background: #fff; }
+.sx-shot img { display: block; width: 100%; height: auto; }
+.sx-shot figcaption { padding: 8px; font-size: 12px; color: #3A3A38; border-top: 1px solid var(--line); }
+.sx-shot figcaption b { margin-right: 4px; color: var(--ink); }
+.sx-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px !important; color: #6B6B66 !important; }
+.sx-links a { font-weight: 700; color: var(--ink); text-underline-offset: 3px; }

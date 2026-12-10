@@ -890,7 +890,17 @@
     var where = s.phase === "wait" ? "사용자 화면은 " + s.hr + "단계부터 " + (s.hs || s.N) + "단계까지 그대로예요. 그동안 서버에서 " + ((s.hs || s.N) - s.hr) + "단계가 지나가요." :
       s.phase === "input" ? "아직 서버로 보내기 전이에요. " + (s.hr ? s.hr + "단계에서 요청이 나가요." : "") : s.phase === "render" ? "응답이 도착해서 화면이 바뀌는 구간이에요." : "▶ 재생하면 단계에 맞춰 화면이 바뀌어요.";
     return '<div class="ex-screen">' + mock + '<div class="sx-real"><p class="ex-k">화면으로 보기 · ' + (S.step ? S.step + "단계" : "시작 전") + '</p><p class="sx-where">' + esc(where) + '</p>' +
-      '<p class="sx-h">실제 서비스에서는 · ' + esc(R[0]) + '</p><p>' + esc(R[1]) + '</p><p class="sx-dp"><b>디자인 포인트</b>' + esc(R[2]) + '</p></div></div>';
+      '<p class="sx-h">실제 서비스에서는 · ' + esc(R[0]) + '</p><p>' + esc(R[1]) + '</p><p class="sx-dp"><b>디자인 포인트</b>' + esc(R[2]) + '</p>' + realShots(key) + '</div></div>';
+  }
+  // 실제 서비스 캡처: img/real/real.json 에 적힌 것만 보여 준다 (없으면 링크만)
+  var REAL_LINKS = { input: [["ChatGPT", "https://chatgpt.com"], ["Gemini", "https://gemini.google.com"]], wait: [["Perplexity", "https://www.perplexity.ai"]], ok: [["Perplexity", "https://www.perplexity.ai"]] };
+  var REAL = null;
+  fetch("img/real/real.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (j) { REAL = j || {}; if (D && S.explain === "screen") renderExplain(); });
+  function realShots(key) {
+    var shots = (REAL && REAL[key]) || [], links = REAL_LINKS[key] || [];
+    return (shots.length ? '<div class="sx-shots">' + shots.map(function (x) {
+        return '<figure class="sx-shot"><a href="' + esc(x.src) + '" target="_blank" rel="noopener"><img src="' + esc(x.src) + '" alt="' + esc((x.service || "") + " " + (x.note || "")) + '" loading="lazy"></a><figcaption><b>' + esc(x.service || "") + '</b>' + esc(x.note || "") + (x.date ? ' · ' + esc(x.date) + ' 캡처' : "") + '</figcaption></figure>'; }).join("") + '</div>' : "") +
+      (links.length ? '<p class="sx-links">직접 열어 보기 ' + links.map(function (l) { return '<a href="' + l[1] + '" target="_blank" rel="noopener">' + l[0] + ' ↗</a>'; }).join("") + '</p>' : "");
   }
   function renderExplain() {
     var el = $("ex-panel"); if (!el || !D) return;
@@ -1031,7 +1041,7 @@
     var stepBtn = function (k) { return '<button type="button" class="ms-step" data-step="' + k + '">' + k + '</button>'; };
     if (n === 1) {
       html = '질문이 화면 → 서버 → 외부 서비스를 거쳐 답이 되기까지, <b>구간 카드 ' + stages().stg.length + '개</b> 순서대로 ▶ 재생(2×)으로 끝까지 따라가 보세요. ' + tipChip("fe-be", "A·B·C 칸 차이") + '';
-      acts = onMain ? '<span class="ms-prog bar"><i style="width:' + Math.round((S.step || 0) / N * 100) + '%"></i><span>' + (S.step || 0) + ' / ' + N + '단계</span></span>' : "";
+      acts = onMain ? '<span class="ms-prog bar"><span>' + (S.step || 0) + ' / ' + N + '단계</span><i><b style="width:' + Math.round((S.step || 0) / N * 100) + '%"></b></i></span>' : "";
     } else if (n === 2) {
       html = '<b>MOCK</b>은 응답 모양만, <b>FIXTURE</b>는 가짜 데이터로 체인을 끝까지 돌려요. 비교에서 한쪽에만 있는 상자를 눌러 보세요. ' + tipChip("modes", "세 모드 한눈에") + '';
       acts = '<button type="button" class="btn sm" data-ms-act="cmp">' + (S.cmp ? "모드 비교 닫기" : "모드 비교 열기") + '</button>';
@@ -1101,7 +1111,7 @@
       }).join("") + '</ol>' +
       (fin ? finPanel(list, m) : "") +
       (m.fold || fin ? "" : '<div class="ms-guide"><div class="ms-body"><p class="ms-k">' + (idx + 1) + '. ' + esc(cur.t) + (m.done[cur.n] ? ' <i class="ms-ok">완료</i>' : "") + '</p>' + msGuide(cur.n, m) + figBox(cur.n) + quizBox(cur.n, m) + (m.done[cur.n] ? learnBox(cur.n) : "") +
-        (m.met[cur.n] && !m.done[cur.n] ? '<p class="ms-met">해 볼 것을 다 했어요. 이해했다면 오른쪽에서 체크해 두세요.</p>' : "") + '</div>' +
+        (m.met[cur.n] && !m.done[cur.n] ? '<p class="ms-met">해 볼 것을 다 했어요. 이해했다면 아래에서 체크해 두세요.</p>' : "") + '</div>' +
         '<div class="ms-side"><button type="button" class="ms-check' + (m.done[cur.n] ? " on" : "") + (m.met[cur.n] && !m.done[cur.n] ? " met" : "") + (!m.met[cur.n] && !m.done[cur.n] ? " pre" : "") + '" data-ms-act="check" aria-pressed="' + !!m.done[cur.n] + '">' +
         '<span class="ms-box" aria-hidden="true">' + (m.done[cur.n] ? CHECK : "") + '</span>' + (m.done[cur.n] ? "다 했어요" : m.met[cur.n] ? "다 했으면 체크" : "해 보고 나서 체크") + '</button>' +
         (next ? '<button type="button" class="btn sm ms-next' + (m.done[cur.n] ? " primary" : "") + '" data-ms="' + next.n + '">다음 미션 →</button>' : "") + '</div></div>');
