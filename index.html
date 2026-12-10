@@ -6,7 +6,7 @@
 <title>Architecture Explorer · Advanced RAG</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="description" content="Architecture Explorer — Advanced RAG 강의 탐색기. 튜터님 Architecture Explorer의 공개 데이터를 그대로 불러와 실행 흐름, 빌딩블록, 검증 상태를 보여 주고, 강의 지식지도로 챕터 사이 연결을 보여 준다. 외부 서비스 호출 없음.">
-<link rel="stylesheet" href="style.css?v=44">
+<link rel="stylesheet" href="style.css?v=45">
 </head>
 <body>
 
@@ -101,6 +101,8 @@
           <button type="button" class="tb" id="tb-select" aria-pressed="true" aria-label="선택 도구" title="선택 (V) — 상자를 눌러 설명 보기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3l6.5 17 2.4-7.1L20 10.5z"/></svg></button>
           <button type="button" class="tb" id="tb-hand" aria-pressed="false" aria-label="손 도구" title="손 (H) — 끌어서 이동. 스페이스를 누른 채 끌어도 됩니다"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/></svg></button>
           <span class="tb-sep" aria-hidden="true"></span>
+          <div class="tb-play" id="tb-play" role="group" aria-label="단계별 재생" hidden></div>
+          <span class="tb-sep tb-play-sep" aria-hidden="true"></span>
           <button type="button" class="tb" id="z-out" aria-label="축소" title="축소 (Ctrl/⌘ + 휠)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
           <button type="button" class="tb tb-val" id="z-val" title="100%로 보기">100%</button>
           <button type="button" class="tb" id="z-in" aria-label="확대" title="확대 (Ctrl/⌘ + 휠)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
@@ -192,8 +194,8 @@
   <a href="https://github.com/zciop-nk/edu" target="_blank" rel="noopener">이 페이지 저장소</a>
 </footer>
 
-<script src="kmap.js?v=44"></script>
-<script src="gloss.js?v=44"></script>
-<script src="app.js?v=44"></script>
+<script src="kmap.js?v=45"></script>
+<script src="gloss.js?v=45"></script>
+<script src="app.js?v=45"></script>
 </body>
 </html>

@@ -260,6 +260,14 @@
   // 칸 집중: 지금 단계가 오가는 칸만 넓히고 나머지는 좁은 띠로
   var FOCUS = null;
   function laneW(id) { return LANE_W[id] || 400; }
+  // 칸 너비: 흐름도 창 폭(설명 패널 제외)을 세 칸이 나눠 쓰게. 100%에서 오른쪽이 비지 않도록.
+  function fitLanes() {
+    var w = $("flow-wrap") ? $("flow-wrap").clientWidth - drawerOver() : 0; if (w < 200) return false;
+    var n = D.flow.lanes.length || 3, base = Math.floor((w - 32 - LEFT * 2 - GAP * (n - 1)) / n);
+    base = Math.max(360, Math.min(640, base));
+    var ch = false; D.flow.lanes.forEach(function (l) { if (LANE_W[l.lane_id] !== base) { LANE_W[l.lane_id] = base; ch = true; } });
+    return ch;
+  }
   function laneDim(id) { return FOCUS && !FOCUS[id] ? " lane-dim" : ""; }
   function setFocusLanes() {
     FOCUS = null;
@@ -362,6 +370,7 @@
   }
 
   function renderFlow() {
+    fitLanes();
     var L = layoutCache = layout(), s = scen(), steps = s.edge_ids, cur = S.step, T = buildTree();
     var selBlock = S.block, first = firstStep(), errTargets = {};
     steps.forEach(function (id) { var e = D.edge[id]; if (e && e.kind === "ERROR") errTargets[e.to] = 1; });
@@ -1024,7 +1033,7 @@
     else if (n === 2) { goTo(mp, "FIXTURE"); openCompare(["MOCK", "FIXTURE"]); }
     else if (n === 3) {
       S.cmp = null; goTo(mp, dm);
-      if (core) { D.flow.occurrences.forEach(function (o) { if (o.pipeline_id === S.pipe && blocksOfOcc(o).indexOf(core.block_id) !== -1) reveal(o.occurrence_id); }); selectBlock(core.block_id, false); fit(); }
+      if (core) { D.flow.occurrences.forEach(function (o) { if (o.pipeline_id === S.pipe && blocksOfOcc(o).indexOf(core.block_id) !== -1) reveal(o.occurrence_id); }); selectBlock(core.block_id, false); }
     }
     else if (n === 4) { S.cmp = null; goTo(mp, "LIVE"); }
     else if (n === 5) { S.dtab = "code"; renderDetail(); renderMissions(); }
@@ -1352,11 +1361,24 @@
     var curRow = $("step-list").querySelector(".sl-row.on");
     if (curRow) { var tg = glFind(curRow.textContent).slice(0, 3); if (tg.length) curRow.parentNode.insertAdjacentHTML("beforeend", '<div class="term-row sl-terms"><span>이 단계 용어</span>' + termChips(tg) + '</div>'); }
   }
+  // 재생 버튼은 흐름도 아래 도구 상자에 둔다(흐름도 공간 확보). 단계 목록·좁은 화면에선 원래 자리로.
+  function placePlayer() {
+    var box = $("tb-play"), home = document.querySelector(".player"), anchor = home && home.querySelector(".key-hint");
+    if (!box || !home) return;
+    var inTools = !S.listView && !WIN && window.innerWidth > 820;
+    ["p-first", "p-prev", "p-play", "p-next", "p-speed", "p-count"].forEach(function (id) {
+      var el = $(id); if (!el) return;
+      if (inTools) { if (el.parentNode !== box) box.appendChild(el); }
+      else if (el.parentNode !== home) home.insertBefore(el, anchor);
+    });
+    box.hidden = !inTools; document.body.classList.toggle("play-in-tools", inTools);
+  }
   function setListView(on) {
     S.listView = on;
     $("v-flow").setAttribute("aria-pressed", !on); $("v-list").setAttribute("aria-pressed", on);
     $("flow-wrap").hidden = on; $("legend").hidden = on; $("step-list").hidden = !on;
     var vo = document.querySelector(".view-opts"); if (vo) vo.hidden = on;
+    placePlayer();
     if (on) { renderStepList(); var c = $("step-list").querySelector(".sl-row.on"); if (c) c.scrollIntoView({ block: "center" }); }
     else { sizeCanvas(); placeMinimap(); }
   }
@@ -2349,7 +2371,7 @@
     document.addEventListener("keyup", function (ev) {
       if (ev.key === " " && space) { space = false; wrap.classList.toggle("tool-hand", S.tool === "hand"); }
     });
-    window.addEventListener("resize", function () { if (S.view === "explorer") sizeCanvas(); });
+    window.addEventListener("resize", function () { if (S.view === "explorer") { sizeCanvas(); if (!S.listView && fitLanes()) renderFlow(); } placePlayer(); });
   })();
   $("hide-skip").addEventListener("change", function () { S.hideSkip = $("hide-skip").checked; renderFlow(); });
   $("show-ret").addEventListener("change", function () { S.showRet = $("show-ret").checked; renderFlow(); });
@@ -2369,6 +2391,27 @@
   function selectBlock(id, toggle) {
     S.block = toggle && S.block === id ? null : id; S.node = null;
     renderFlow(); renderBlocks(); renderDetail(); writeHash();
+    if (S.block) focusBlock();
+  }
+  // 고른 블록을 쓰는 상자들이 한눈에 보이게 흐름도를 옮기고 맞춘다
+  function focusBlock() {
+    if (S.listView) return;
+    var els = document.querySelectorAll("#flow .nd.hl"); if (!els.length) return;
+    ensureDocked();
+    requestAnimationFrame(function () {
+      var wr = $("flow-wrap").getBoundingClientRect(), x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      Array.prototype.forEach.call(els, function (el) {
+        var r = el.getBoundingClientRect(); if (!r.width) return;
+        x0 = Math.min(x0, (r.left - wr.left - S.tx) / S.zoom); y0 = Math.min(y0, (r.top - wr.top - S.ty) / S.zoom);
+        x1 = Math.max(x1, (r.right - wr.left - S.tx) / S.zoom); y1 = Math.max(y1, (r.bottom - wr.top - S.ty) / S.zoom);
+      });
+      if (x1 < x0) return;
+      var aw = wr.width - drawerOver() - 64, ah = wr.height - HEADS - 96;
+      S.zoom = Math.max(0.5, Math.min(1, aw / (x1 - x0), ah / (y1 - y0)));
+      S.tx = 32 + (aw - (x1 - x0) * S.zoom) / 2 - x0 * S.zoom;
+      S.ty = HEADS + 16 + Math.max(0, (ah - (y1 - y0) * S.zoom) / 2) - y0 * S.zoom;
+      applyPan();
+    });
   }
   $("flow").addEventListener("click", function (ev) {
     var f = ev.target.closest("[data-fold]");
@@ -2797,6 +2840,7 @@
     S.pipe = m.pipe; S.mode = m.mode; S.scen = m.scen; S.node = m.node; S.block = m.block;
     renderBlocks(); writeHash();
   };
+  placePlayer();
   if (WIN) { document.body.classList.add("win-blocks"); S.blockView = "all"; document.title = "Building Block — Architecture Explorer"; }
 
   // ---------- 시작 ----------

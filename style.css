@@ -1996,3 +1996,23 @@ body.cls .ex-seg { display: none; }
 .lane-bg.lane-dim { fill: #F7F7F5; }
 .nd.lane-dim { opacity: .35; transition: opacity .2s; }
 .lane-heads > .lane-dim { opacity: .45; }
+
+/* ===== v45 · 재생 버튼을 흐름도 도구 상자로 ===== */
+body:not(.play-in-tools) .tb-play-sep { display: none; }
+.tb-play { display: inline-flex; align-items: center; gap: 2px; }
+.tb-play[hidden] { display: none; }
+.tb-play .ic { min-width: 32px; height: 32px; padding: 0 8px; background: transparent; border: 0; color: #E8E8E5; font-size: 13px; cursor: pointer; }
+.tb-play .ic:hover { background: #3A3A38; }
+.tb-play .ic.wide { min-width: 64px; background: #fff; color: #1A1A1A; font-weight: 700; }
+.tb-play .ic.wide:hover { background: #E8E8E5; }
+.tb-play .speed { height: 32px; border: 0; margin-left: 4px; }
+.tb-play .speed button { min-width: 36px; background: transparent; color: #BDBDB8; border: 0 !important; }
+.tb-play .speed button:hover { background: #3A3A38; }
+.tb-play .speed button[aria-checked="true"] { background: #3A3A38; color: #fff; }
+.tb-play .step-count { color: #E8E8E5; margin: 0 4px 0 8px; font-size: 12px; white-space: nowrap; }
+.tb-play .step-count * { color: inherit !important; }
+body.play-in-tools #dock .pane-head { min-height: 0; }
+/* 고른 블록을 쓰는 상자: 실행 여부·흐림과 상관없이 또렷하게 */
+.nd.hl { opacity: 1 !important; }
+.nd.hl > .bx { stroke: var(--ink) !important; stroke-width: 2 !important; stroke-dasharray: none !important; fill: #fff !important; }
+.nd.hl text { opacity: 1 !important; fill: var(--ink); }
