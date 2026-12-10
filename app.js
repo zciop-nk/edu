@@ -919,67 +919,21 @@
   }
 
   // 화면으로 보기: 지금 단계에서 사용자 화면은 어떤 상태인지 + 실제 서비스에서는
-  function screenState() {
-    var sc = scen(), N = sc.edge_ids.length, cur = S.step, hr = 0, hs = 0, on = "";
-    sc.edge_ids.forEach(function (id, i) { var e = D.edge[id]; if (!e) return; if (!hr && e.kind === "HTTP_REQUEST") hr = i + 1; if (!hs && e.kind === "HTTP_RESPONSE") hs = i + 1; });
-    var e = cur ? D.edge[sc.edge_ids[cur - 1]] : null, t = e && D.occ[e.direction === "RETURN" ? e.from : e.to];
-    if (e && t && t.lane === "BROWSER") { var l = t.label + " " + (D.occ[e.to] ? D.occ[e.to].label : "");
-      on = /textarea|question/i.test(l) ? "q" : /button|ask/i.test(l) ? "btn" : /status/i.test(l) ? "status" : /answer|AnswerView|sources/i.test(l) ? "ans" : ""; }
-    var phase = !cur ? "idle" : (!hr || cur < hr) ? "input" : (hs && cur >= hs) || (!hs && cur === N && sc.edge_ids.length > hr) ? "render" : "wait";
-    var oc = outcome(sc), o = sc.outcome || {};
-    var kind = oc.cls === "ok" ? "ok" : oc.cls === "warn" ? "hold" : o.http_status == null ? "net" : o.http_status === 422 ? "422" : o.http_status >= 500 ? "5xx" : "fail";
-    if (phase === "wait" && cur === N && kind === "net") phase = "render";
-    return { phase: phase, on: on, kind: kind, o: o, oc: oc, hr: hr, hs: hs, N: N };
-  }
-  var SCREEN_REAL = {
-    input: ["AI 채팅 서비스의 입력창", "ChatGPT · Gemini 같은 AI 채팅의 질문 입력창과 같은 자리예요. 보내기를 누르는 순간 화면이 서버로 HTTP 요청을 보내요.", "빈 질문은 보내기 전에 막고, Enter로도 보낼 수 있게 해요."],
-    wait: ["답을 기다리는 화면", "AI 서비스에서 답이 나오기 전에 보이는 ‘생각 중…’ 표시나, Perplexity처럼 ‘검색 중 → 출처 읽는 중’을 차례로 보여 주는 표시가 바로 이 구간이에요. 사용자 화면은 멈춰 있지만 서버는 바쁘게 일하고 있어요.", "기다림이 길면 지금 무엇을 하는지 단계 문구나 스켈레톤(회색 자리 표시)으로 알려 줘요."],
-    ok: ["출처가 붙은 답변", "Perplexity나 회사 문서 검색 챗봇처럼 답 아래에 [1] [2] 출처 번호를 붙이는 화면이에요. 이 앱은 서버가 검사(validate_sources)를 통과한 출처만 보여 줘요.", "출처 번호를 누르면 원문으로 가게 하고, 검증 결과는 작은 배지로 보여 줘요."],
-    hold: ["답을 보류하는 화면", "고객센터 챗봇이 ‘관련 내용을 찾지 못했어요. 상담원을 연결해 드릴까요?’라고 답하는 경우와 같아요. 모르는 것을 지어내지 않아야 믿을 수 있어요.", "보류는 오류처럼 빨갛게 보여 주지 말고, 질문 바꾸기 · 문의하기 같은 다음 행동을 함께 제안해요."],
-    "422": ["입력 오류 화면", "회원가입 폼에서 ‘필수 항목을 입력해 주세요’가 뜨는 것과 같은 종류예요. 서버가 요청 모양이 틀렸다고 돌려보낸 거예요.", "입력창 바로 아래에 무엇을 고치면 되는지 알려 줘요."],
-    "5xx": ["일시적인 서버 오류 화면", "많은 앱이 서버가 바쁠 때 ‘일시적인 오류예요. 잠시 후 다시 시도해 주세요’와 다시 시도 버튼을 보여 줘요.", "입력한 질문은 지우지 말고, 다시 시도 버튼을 바로 옆에 둬요."],
-    net: ["연결이 끊긴 화면", "지하철이나 엘리베이터에서 앱이 ‘인터넷 연결을 확인해 주세요’를 띄우는 상황이에요. 서버의 응답 자체가 오지 않았어요.", "화면 위에 연결 끊김 배너를 띄우고, 다시 연결되면 자동으로 다시 시도해요."],
-    fail: ["응답을 읽지 못한 화면", "응답은 왔는데 내용을 읽지 못한 경우예요. 앱에서는 보통 ‘문제가 생겼어요. 새로고침해 주세요’ 같은 일반 오류로 보여요.", "사용자가 할 수 있는 행동(새로고침 · 문의)을 하나 이상 알려 줘요."]
-  };
+  // 화면 설명은 디자인 제안이 아니라 실제 사용자에게 보이는 상태와 내부 작업의 관계를 설명한다.
   function screenPanel() {
-    var s = screenState(), st = stages(), g = st.stg.filter(function (x) { return S.step >= x.a && S.step <= x.b; })[0];
-    var hl = function (k) { return s.on === k ? " sx-hl" : ""; };
-    var tag = function (k) { return s.on === k ? '<i class="sx-now">지금 이 부분</i>' : ""; };
-    var typed = s.phase !== "idle";
-    var status = "", body = "";
-    if (s.phase === "wait") {
-      body = '<div class="sx-wait"><span class="sx-dots" aria-hidden="true"><i></i><i></i><i></i></span><b>답변을 만드는 중…</b>' + (g ? '<small>서버 안에서는 지금: ' + esc(g.title) + '</small>' : "") + '<i class="sx-skel"></i><i class="sx-skel s"></i></div>';
-    } else if (s.phase === "render") {
-      var http = s.o.http_status != null ? "HTTP " + s.o.http_status : "응답 없음";
-      status = '<p class="sx-status ' + s.oc.cls + hl("status") + '">' + tag("status") + esc(http) + ' · ' + esc(s.oc.grp) + '</p>';
-      if (s.kind === "ok") body = '<div class="sx-ans' + hl("ans") + '">' + tag("ans") + '<i class="sx-line"></i><i class="sx-line"></i><i class="sx-line s"></i><div class="sx-src"><span>[1] 근거 문서</span><span>[2] 근거 문서</span><em>출처 검증 통과</em></div></div>';
-      else if (s.kind === "hold") body = '<div class="sx-note hold' + hl("ans") + '">' + tag("ans") + '<b>답을 보류했어요</b><span>' + esc(s.o.result || "근거 문서를 찾지 못했어요") + '</span></div>';
-      else body = '<div class="sx-note err' + hl("ans") + '">' + tag("ans") + '<b>' + esc(s.kind === "net" ? "서버에 연결하지 못했어요" : s.kind === "422" ? "질문 형식을 확인해 주세요" : s.kind === "5xx" ? "잠시 후 다시 시도해 주세요" : "응답을 읽지 못했어요") + '</b><span>' + esc(s.o.result || "") + '</span>' + (s.kind === "5xx" || s.kind === "net" ? '<u>다시 시도</u>' : "") + '</div>';
-    }
-    var mock = '<div class="sx-win" aria-hidden="true"><div class="sx-bar"><i></i><i></i><i></i><span>질문 답변 화면 · 예시</span></div><div class="sx-page">' +
-      '<div class="sx-q' + hl("q") + '">' + tag("q") + (typed ? '<span>질문을 입력했어요</span>' : '<span class="ph">질문을 입력하세요</span>') + '</div>' +
-      '<div class="sx-row"><span class="sx-btn' + hl("btn") + (s.phase === "wait" ? " busy" : "") + '">' + tag("btn") + (s.phase === "wait" ? "보내는 중" : "질문하기") + '</span></div>' + status + body + '</div></div>';
-    var key = s.phase === "render" ? s.kind : s.phase === "idle" ? "input" : s.phase, R = SCREEN_REAL[key] || SCREEN_REAL.input;
-    var where = s.phase === "wait" ? "사용자 화면은 " + s.hr + "단계부터 " + (s.hs || s.N) + "단계까지 그대로예요. 그동안 서버에서 " + ((s.hs || s.N) - s.hr) + "단계가 지나가요." :
-      s.phase === "input" ? "아직 서버로 보내기 전이에요. " + (s.hr ? s.hr + "단계에서 요청이 나가요." : "") : s.phase === "render" ? "응답이 도착해서 화면이 바뀌는 구간이에요." : "▶ 재생하면 단계에 맞춰 화면이 바뀌어요.";
-    return '<div class="ex-screen">' + mock + '<div class="sx-real"><p class="ex-k">화면으로 보기 · ' + (S.step ? S.step + "단계" : "시작 전") + '</p><p class="sx-where">' + esc(where) + '</p>' +
-      '<p class="sx-h">실제 서비스에서는 · ' + esc(R[0]) + '</p><p>' + esc(R[1]) + '</p><p class="sx-dp"><b>디자인 포인트</b>' + esc(R[2]) + '</p>' + realShots(key) + '</div></div>';
-  }
-  // 실제 서비스 캡처: img/real/real.json 에 적힌 것만 보여 준다 (없으면 링크만)
-  var REAL_LINKS = { input: [["ChatGPT", "https://chatgpt.com"], ["Gemini", "https://gemini.google.com"]], wait: [["Perplexity", "https://www.perplexity.ai"]], ok: [["Perplexity", "https://www.perplexity.ai"]] };
-  var REAL = null;
-  fetch("img/real/real.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (j) { REAL = j || {}; if (D && S.explain === "screen") renderExplain(); });
-  function realShots(key) {
-    var shots = (REAL && REAL[key]) || [], links = REAL_LINKS[key] || [];
-    return (shots.length ? '<div class="sx-shots">' + shots.map(function (x) {
-        return '<figure class="sx-shot"><a href="' + esc(x.src) + '" target="_blank" rel="noopener"><img src="' + esc(x.src) + '" alt="' + esc((x.service || "") + " " + (x.note || "")) + '" loading="lazy"></a><figcaption><b>' + esc(x.service || "") + '</b>' + esc(x.note || "") + (x.date ? ' · ' + esc(x.date) + ' 캡처' : "") +
-          (x.license ? '<small>' + (x.author ? esc(x.author) + ' · ' : "") + esc(x.license) + (x.url ? ' · <a href="' + esc(x.url) + '" target="_blank" rel="noopener">위키미디어 공용 원본</a>' : "") + '</small>' : "") + '</figcaption></figure>'; }).join("") + '</div>' : "") +
-      (links.length ? '<p class="sx-links">직접 열어 보기 ' + links.map(function (l) { return '<a href="' + l[1] + '" target="_blank" rel="noopener">' + l[0] + ' ↗</a>'; }).join("") + '</p>' : "");
+    var x = window.EduScreenLearning.build({chapter:S.ch,scenario:scen(),step:S.step,edges:D.edge,occurrences:D.occ,symbols:D.sym});
+    var items = x.fields.map(function(t){return '<li>'+esc(t)+'</li>';}).join("");
+    var result = x.result ? '<p class="us-screen-result">'+esc(x.result)+'</p>' : "";
+    return '<div class="us-screen"><section class="us-screen-visual"><p class="us-k">사용자 화면 · 학습용 상태 도식</p><h3>'+esc(x.badge)+'</h3><p>'+esc(x.visible)+'</p>'+result+(items?'<ul>'+items+'</ul>':"")+
+      '<p class="us-caption">실제 캡처가 아닌 공개 코드 기반 설명이에요.</p></section>'+
+      '<section class="us-screen-explain"><p class="us-k">'+x.n+' / '+x.total+' 단계 · 지금 내부에서 하는 일</p><h3>'+esc(x.work)+'</h3>'+
+      (x.connection?'<div class="us-connection"><span>'+esc(x.connection)+'</span><small>'+esc(x.data)+'</small></div>':"")+
+      '<p class="us-k">사용자에게 어떤 의미인가요?</p><p>'+esc(x.meaning)+'</p><p class="us-caption">정적 실행 흐름을 설명하며 실제 API·DB 호출이나 성능 측정은 하지 않아요.</p></section></div>';
   }
   function renderExplain() {
     var el = $("ex-panel"); if (!el || !D) return;
     Array.prototype.forEach.call($("ex-seg").querySelectorAll("button"), function (b) { var on = b.dataset.ex === S.explain; b.setAttribute("aria-checked", on); b.classList.toggle("on", on); });
-    if (S.explain === "base" || S.listView) { el.hidden = true; el.innerHTML = ""; return; }
+    if (S.explain === "base" || (S.listView && S.explain !== "screen")) { el.hidden = true; el.innerHTML = ""; return; }
     el.hidden = false;
     try { el.innerHTML = S.explain === "easy" ? easyPanel() : screenPanel(); } catch (e) { el.hidden = true; }
     if (S.explain === "easy") glossify(el.querySelectorAll(".ex-stage p:last-child"), 2);
@@ -1441,7 +1395,7 @@
     $("v-flow").setAttribute("aria-pressed", !on); $("v-list").setAttribute("aria-pressed", on);
     $("flow-wrap").hidden = on; $("legend").hidden = on; $("step-list").hidden = !on;
     var vo = document.querySelector(".view-opts"); if (vo) vo.hidden = on;
-    placePlayer();
+    placePlayer(); renderExplain();
     if (on) { renderStepList(); var c = $("step-list").querySelector(".sl-row.on"); if (c) c.scrollIntoView({ block: "center" }); }
     else { sizeCanvas(); placeMinimap(); }
   }

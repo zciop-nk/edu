@@ -51,3 +51,16 @@ body.win-blocks .study-entry,body.win-blocks .study-quick,body.cls .study-entry,
 #explorer .sl-wrap{gap:12px}
 body.fs .study-entry,body.cls .study-quick{display:none}
 @media(max-width:760px){.gbar .tier{column-gap:8px;padding-inline:12px}}
+
+/* 사용자 화면 ↔ 시스템 처리: 기존 Notebook 4px grid, 직각 구획 */
+.us-screen{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px;padding:16px;border:1px solid var(--rule2);background:var(--page);font-size:14px;line-height:24px;letter-spacing:-.005em}
+.us-screen-visual,.us-screen-explain{min-width:0;display:grid;align-content:start;gap:8px;padding:16px;border:1px solid var(--rule2)}
+.us-screen-visual{background:var(--sunken)}
+.us-screen h3,.us-screen p,.us-screen ul{margin:0;overflow-wrap:anywhere}
+.us-screen h3{font-size:16px;line-height:24px;font-weight:700;letter-spacing:-.015em}
+.us-k,.us-caption{font-size:12px;line-height:16px;color:var(--meta)}
+.us-connection,.us-screen-result{padding:12px;border:1px solid var(--rule2);background:var(--page)}
+.us-connection{display:grid;gap:4px;font-size:13px;line-height:20px;overflow-wrap:anywhere}
+.us-connection small{font-size:12px;line-height:16px;color:var(--meta)}
+.us-screen ul{padding-left:20px;font-size:13px;line-height:20px}
+@media(max-width:900px){.us-screen{grid-template-columns:1fr;padding:12px;gap:12px}.us-screen-visual,.us-screen-explain{padding:12px}}
