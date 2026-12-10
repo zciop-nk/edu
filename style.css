@@ -2552,3 +2552,8 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
   background: var(--sel-bg); border-color: var(--ink); color: var(--ink);
 }
 .btn.primary:hover { background: var(--ink-2); border-color: var(--ink-2); color: #fff; }
+
+/* ===== v56 · 외부 서비스·DB 선 정리: 돌아오는 선은 지금 단계만, 나머지는 옅게 ===== */
+#flow .edge.g-ext.ret:not(.cur), #flow .edge.g-db.ret:not(.cur) { display: none; }
+#flow .edge.g-ext:not(.cur), #flow .edge.g-db:not(.cur) { opacity: .28; transition: opacity .15s; }
+#flow .edge.g-ext:hover, #flow .edge.g-db:hover { opacity: 1; }
