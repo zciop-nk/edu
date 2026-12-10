@@ -259,7 +259,8 @@
 
   // 칸 집중: 지금 단계가 오가는 칸만 넓히고 나머지는 좁은 띠로
   var FOCUS = null;
-  function laneW(id) { if (!FOCUS) return LANE_W[id] || 300; return FOCUS[id] ? (FOCUS._n === 1 ? 720 : 560) : 200; }
+  function laneW(id) { return LANE_W[id] || 400; }
+  function laneDim(id) { return FOCUS && !FOCUS[id] ? " lane-dim" : ""; }
   function setFocusLanes() {
     FOCUS = null;
     if (!S.laneFocus || !S.step || S.listView) return;
@@ -366,7 +367,7 @@
     steps.forEach(function (id) { var e = D.edge[id]; if (e && e.kind === "ERROR") errTargets[e.to] = 1; });
 
     var lanes = D.flow.lanes.map(function (ln) {
-      return '<rect x="' + L.LX[ln.lane_id] + '" y="0" width="' + laneW(ln.lane_id) + '" height="' + L.H + '" class="lane-bg"/>';
+      return '<rect x="' + L.LX[ln.lane_id] + '" y="0" width="' + laneW(ln.lane_id) + '" height="' + L.H + '" class="lane-bg' + laneDim(ln.lane_id) + '"/>';
     }).join("");
     $("lane-heads").innerHTML = D.flow.lanes.map(function (ln) {
       var m = /^([A-Z])\.\s*(.*)$/.exec(ln.label) || [null, "", ln.label];
@@ -424,7 +425,7 @@
       var id = o.occurrence_id, p = L.pos[id], sym = symOf(o), run = inScen(id);
       var nk = (T.kids[id] || []).length, folded = !!S.fold[id] && nk > 0, hc = descCount(id);
       var h = p.hasKids ? p.bottom - p.y : HEAD;
-      var cls = "nd ln-" + o.lane + " " + (run ? "run" : "skip") + (p.hasKids ? " parent" : "") + (folded ? " folded" : "") +
+      var cls = "nd ln-" + o.lane + laneDim(o.lane) + " " + (run ? "run" : "skip") + (p.hasKids ? " parent" : "") + (folded ? " folded" : "") +
         (errTargets[id] ? " err" : "") + (S.node === id ? " sel" : "") + (curEnds.indexOf(id) !== -1 ? " step" : "") +
         (selBlock && blocksOfOcc(o).indexOf(selBlock) !== -1 ? " hl" : "") +
         (S.lesson && lessonTokens(sym.lesson_ref).indexOf(S.lesson) !== -1 ? " lz" : "") +
@@ -1397,7 +1398,7 @@
     if (layoutCache) Array.prototype.forEach.call($("lane-heads").children, function (h) {
       var l = h.dataset.lane;
       h.style.left = (layoutCache.LX[l] * S.zoom + S.tx) + "px";
-      h.style.width = (laneW(l) * S.zoom) + "px";
+      h.style.width = (laneW(l) * S.zoom) + "px"; h.classList.toggle("lane-dim", !!(FOCUS && !FOCUS[l]));
     });
     $("z-val").textContent = Math.round(S.zoom * 100) + "%";
     placePins(); placeMinimap();

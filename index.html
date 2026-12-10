@@ -6,7 +6,7 @@
 <title>Architecture Explorer · Advanced RAG</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="description" content="Architecture Explorer — Advanced RAG 강의 탐색기. 튜터님 Architecture Explorer의 공개 데이터를 그대로 불러와 실행 흐름, 빌딩블록, 검증 상태를 보여 주고, 강의 지식지도로 챕터 사이 연결을 보여 준다. 외부 서비스 호출 없음.">
-<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
 
@@ -130,7 +130,7 @@
         <div class="view-opts" role="group" aria-label="보기 옵션">
           <label class="tog" title="함수가 일을 마치고 결과를 부른 쪽에 돌려주는 흐름입니다. 끄면 실선(부르기·값 넘기기)만 남습니다."><input type="checkbox" id="show-ret" checked> 결과 돌려주기 선 <span class="muted">(점선)</span></label>
           <label class="tog"><input type="checkbox" id="hide-skip"> 이번에 실행 안 된 상자 숨기기</label>
-          <label class="tog" title="재생 중 지금 단계가 오가는 칸만 넓히고 나머지 칸은 좁게 접어요"><input type="checkbox" id="lane-focus"> 단계 따라 칸 넓히기</label>
+          <label class="tog" title="A·B·C 칸 너비는 그대로 두고, 지금 단계와 상관없는 칸만 흐리게 보여요"><input type="checkbox" id="lane-focus"> 지금 단계 칸만 진하게</label>
           <button type="button" class="ghost" id="fold-all">안쪽 모두 펼치기</button>
         </div>
         <ul class="legend" id="legend"></ul>
@@ -192,8 +192,8 @@
   <a href="https://github.com/zciop-nk/edu" target="_blank" rel="noopener">이 페이지 저장소</a>
 </footer>
 
-<script src="kmap.js?v=42"></script>
-<script src="gloss.js?v=42"></script>
-<script src="app.js?v=42"></script>
+<script src="kmap.js?v=43"></script>
+<script src="gloss.js?v=43"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>

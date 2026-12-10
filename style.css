@@ -1991,3 +1991,8 @@ body.cls .ex-seg { display: none; }
 /* 용어 사전: 이동한 카드는 잠깐 옅은 배경으로만 표시 */
 @keyframes glhl { 0% { background-color: #F1F1EE; } 100% { background-color: #fff; } }
 .gl-card.hl, .gl-cmp.hl { animation: glhl 1.6s ease-out; box-shadow: none; }
+
+/* v43 · A·B·C 칸 너비는 항상 같게. 단계와 상관없는 칸은 흐리게만 */
+.lane-bg.lane-dim { fill: #F7F7F5; }
+.nd.lane-dim { opacity: .35; transition: opacity .2s; }
+.lane-heads > .lane-dim { opacity: .45; }
