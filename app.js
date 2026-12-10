@@ -90,7 +90,7 @@
   function readHash() {
     var h = {};
     location.hash.replace(/^#/, "").split("&").forEach(function (kv) {
-      var p = kv.split("="); if (p[0]) h[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || "");
+      var p = kv.split("="); try { if (p[0]) h[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ""); } catch (e) { /* 잘못된 URL 조각 무시 */ }
     });
     return h;
   }
@@ -109,6 +109,20 @@
       try { localStorage.setItem("edu-last-v1", JSON.stringify({ h: s, label: (p0 ? p0.label : S.pipe) + " · " + S.mode + " · " + (sc0 ? sc0.label : "") + (S.step ? " · " + S.step + "단계" : ""), t: Date.now() })); } catch (e) {}
     }
     syncOut();
+    if (window.EduStudy && !WIN) {
+      try {
+        window.EduStudy.update(S.view === "explorer" && D && scen() ? {
+          chapter: S.ch, release: D.release, pipeline: pipeline(), mode: S.mode, scenario: scen(), step: S.step,
+          node: S.node, block: S.block, occurrences: D.occ, symbols: D.sym, edges: D.edge, blocks: D.blk,
+          scenarios: D.flow.scenarios, missions: missionList(), missionState: msGet(),
+          navigate: function (n) { stop(); setStep(n); },
+          pause: function () { if (S.playing) { stop(); renderFlow(); } },
+          easy: function () { S.explain = "easy"; renderExplain(); sizeCanvas(); },
+          mission: function (n) { applyMission(n); $("missions").scrollIntoView({block:"start"}); },
+          selectBlock: function (id) { selectBlock(id, false, true); }
+        } : null);
+      } catch (err) { console.warn("학습 지원 맥락 갱신 실패", err); }
+    }
   }
 
   // ---------- 불러오기 ----------
