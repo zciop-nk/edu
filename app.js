@@ -559,7 +559,7 @@
   function applyMission(n) {
     var m = msGet(); m.cur = n; m.fold = false; msSave(m);
     var mp = mainPipe(), dm = D.flow.default_mode, core = coreBlock();
-    if (n === 1) { S.cmp = null; goTo(mp, dm); }
+    if (n === 1) { S.cmp = null; goTo(mp, dm); S.speed = 2; Array.prototype.forEach.call($("p-speed").children, function (x) { x.setAttribute("aria-checked", x.dataset.speed === "2"); }); }
     else if (n === 2) { goTo(mp, "FIXTURE"); openCompare(["MOCK", "FIXTURE"]); }
     else if (n === 3) {
       S.cmp = null; goTo(mp, dm);
@@ -581,7 +581,7 @@
     var mp = mainPipe(), sc = scen(), N = sc.edge_ids.length, onMain = S.pipe === mp, html = "", acts = "";
     var stepBtn = function (k) { return '<button type="button" class="ms-step" data-step="' + k + '">' + k + '</button>'; };
     if (n === 1) {
-      html = '질문을 보내고 화면에 답이 뜨기까지를 처음부터 끝까지 따라가 봐요. 흐름도 위 <b>구간 카드 ' + stages().stg.length + '개</b>가 그 순서예요. ▶ 재생(2× 추천)이나 → 키로 마지막 단계까지 가면 완료돼요.';
+      html = '질문을 보내고 화면에 답이 뜨기까지를 처음부터 끝까지 따라가 봐요. 흐름도 위 <b>구간 카드 ' + stages().stg.length + '개</b>가 그 순서예요. ▶ 재생(속도는 2×로 맞춰 뒀어요)이나 → 키로 마지막 단계까지 가면 완료돼요.';
       acts = onMain ? '<span class="ms-prog">' + (S.step || 0) + ' / ' + N + '단계</span>' : "";
     } else if (n === 2) {
       html = '<b>MOCK</b>은 검색·모델 없이 화면과 API 계약만 확인하고, <b>FIXTURE</b>는 합성 근거와 가짜 모델로 LCEL 체인을 끝까지 실행해요. 비교 표에서 한쪽에만 있는 상자를 눌러 보세요.';
