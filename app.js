@@ -469,7 +469,7 @@
       $("step-line").innerHTML = '<span class="sl-body"><span class="sl-s muted">상자 왼쪽 위 숫자가 실행 순서예요. ▶ 재생이나 → 키로 한 단계씩 따라가고, 상자를 누르면 설명이 열려요.</span></span>';
     }
     $("p-play").textContent = S.playing ? "❚❚ 정지" : "▶ 재생";
-    renderBranch(); renderQuiz(); renderMinimap(); renderMissions(); renderCompare(true);
+    renderBranch(); renderQuiz(); renderMinimap(); renderMissions(); renderCompare(true); renderExplain();
     if (S.listView) renderStepList();
   }
 
@@ -780,7 +780,8 @@
   function figInMission(n) { var m = msGet(); return !S.figOff && m.cur === n && !m.fold && !WIN; }
   function figBox(n) {
     var f = msFig(n); if (!f) return "";
-    return '<div class="ms-fig' + (S.figOff ? " off" : "") + '"><button type="button" class="text-btn ms-fig-t" data-fig-tog aria-expanded="' + !S.figOff + '">' + (S.figOff ? "그림으로 한눈에 보기" : "그림 접기") + '</button>' + (S.figOff ? "" : f) + '</div>';
+    if (S.figOff) return '<div class="ms-fig off"><button type="button" class="fig-open" data-fig-tog aria-expanded="false"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 11V7M6 11V3M10 11V5" stroke="currentColor" stroke-width="2"/></svg>그림으로 한눈에 보기</button></div>';
+    return '<div class="ms-fig">' + f.replace("</figcaption>", '<button type="button" class="fig-x" data-fig-tog aria-expanded="true">그림 접기</button></figcaption>') + '</div>';
   }
   document.addEventListener("click", function (ev) {
     var t = ev.target.closest("[data-fig-tog],[data-fig-mode],[data-fig-step]"); if (!t || !D) return;
@@ -791,6 +792,134 @@
     if (sid && sid !== S.scen) { var x = D.flow.scenarios.filter(function (y) { return y.scenario_id === sid; })[0]; if (x) goTo(x.pipeline_id, x.modes.indexOf(S.mode) !== -1 ? S.mode : x.modes[0], x.scenario_id); }
     stop(); setStep(st); ensureDocked();
   }, true);
+  // ================= 설명 보기 방식: 기본 · 쉽게 보기 · 화면으로 보기 =================
+  S.explain = (function () { try { return localStorage.getItem("edu-explain") || "base"; } catch (e) { return "base"; } })();
+  var EASY_ROLE = { FUNCTION: "작업 담당", LIBRARY_CALL: "도구", UI_ELEMENT: "화면 부품", DECISION: "갈림길", EXTERNAL_SERVICE: "바깥 서비스",
+    CLASS: "틀", REACT_COMPONENT: "화면 조각", OBJECT: "자료", CALLBACK: "자동 알림", DATA_OBJECT: "자료", REACT_HOOK: "화면 기억 장치" };
+  // 식당에 빗대어 구간을 설명한다 — 구간 key는 stages()가 정한 것
+  var EASY_STAGE = {
+    ask: ["손님이 주문서를 내요", "사용자(손님)가 질문(주문서)을 적어 보내기 버튼을 눌러요."],
+    prep: ["주방이 주문서를 확인해요", "서버(주방)가 주문서에 빠진 칸이 없는지 보고, 어떤 방식(MOCK · FIXTURE · LIVE)으로 만들지 정해요."],
+    route: ["어떤 요리인지 분류해요", "질문이 어떤 종류(법령 질문인지 예방 질문인지)인지 나눠요. 종류에 따라 찾을 자료가 달라져요."],
+    retrieve: ["레시피 책에서 필요한 쪽을 찾아요", "문서 창고에서 질문과 관련된 근거 문서를 찾아요. RAG의 R(검색)이 바로 이 부분이에요."],
+    model: ["요리사를 정해요", "근거가 있으면 답을 만들 모델(요리사)을 준비해요. 근거가 없으면 지어내지 않도록 여기서 멈춰요."],
+    gen: ["요리사가 조리 순서대로 요리해요", "정해진 순서(프롬프트 → 모델 → 파서, LCEL 체인)대로 답을 만들고, 출처가 맞는지 검사해요."],
+    resp: ["정해진 접시에 담아요", "완성된 답·출처·사용량을 화면이 읽을 수 있는 모양(JSON)으로 묶어요."],
+    send: ["홀로 내보내요", "포장한 답을 화면 쪽으로 보내요."],
+    err: ["문제가 생겼다고 알려요", "중간에 문제가 생겨서, 무엇이 잘못됐는지 알려 주는 안내를 만들어요."],
+    show: ["손님 테이블에 차려요", "화면이 받은 답을 기억해 두고, 답 · 출처 · 상태 줄을 다시 그려요."]
+  };
+  function easySentence(e) {
+    var f = D.occ[e.from], t = D.occ[e.to]; if (!f || !t) return "";
+    var nm = function (o) { return shortName(o.label); };
+    var who = function (o, role) { var k = symOf(o).kind; return (role && EASY_ROLE[k] ? '<span class="ex-role">' + EASY_ROLE[k] + '</span>' : "") + "<b>" + esc(nm(o)) + "</b>"; };
+    var j = function (o, a, b) { return batchim(nm(o)) ? a : b; };
+    var F = function (p) { return who(f, true) + j(f, p[0], p[1]); }, T = function (p) { return who(t, true) + j(t, p[0], p[1]); };
+    var IGA = ["이 ", "가 "], EUL = ["을 ", "를 "], EGE = ["에게 ", "에게 "], E = ["에 ", "에 "], EUN = ["은 ", "는 "];
+    var lab = e.label ? ' <span class="ex-pass">넘기는 것 <code>' + esc(edgeArg(e.label)) + '</code></span>' : "";
+    if (e.direction === "RETURN" && !/RESPONSE/.test(e.kind)) return F(IGA) + "일을 끝내고 결과를 " + T(EGE) + "돌려줘요." + lab;
+    switch (e.kind) {
+      case "RENDER": return F(IGA) + "화면에 " + T(EUL) + "그려요.";
+      case "CALLBACK": return f.lane === "BROWSER" ? "사용자가 " + F(EUL) + "누르면, 미리 연결해 둔 " + T(IGA) + "저절로 실행돼요." : F(E).replace(/에 $/, "에서 ") + "일이 생기면 미리 등록해 둔 " + T(IGA) + "저절로 불려 기록을 남겨요.";
+      case "HTTP_REQUEST": return "화면이 인터넷으로 서버에 <b>“이 질문에 답해 줘”</b>라는 요청(HTTP)을 보내요. 이제 화면은 답이 올 때까지 기다려요.";
+      case "HTTP_RESPONSE": return "서버가 답을 <b>JSON</b>(정해진 모양의 글자 묶음)으로 포장해서 화면에 보내요.";
+      case "CONDITIONAL": return "갈림길이에요. " + (e.label ? "<b>" + esc(e.label) + "</b> 조건을 보고 " : "조건을 보고 ") + who(t, true) + " 쪽 길로 가요.";
+      case "EXTERNAL_REQUEST": return "서버가 바깥 서비스 " + who(t) + j(t, "에 ", "에 ") + "일을 부탁해요. 실제 서비스라면 <b>돈과 시간이 드는 호출</b>이에요." + lab;
+      case "EXTERNAL_RESPONSE": return "바깥 서비스 " + who(f) + j(f, "이 ", "가 ") + "결과를 보내 줘요.";
+      case "DB_CONNECT": return "서버가 데이터 창고 " + who(t) + "에 접속해요. 열쇠(접속 정보)로 문을 여는 단계예요.";
+      case "DB_QUERY": return "데이터 창고 " + who(t) + "에서 필요한 자료를 꺼내요." + lab;
+      case "STATE_UPDATE": return "화면이 기억하는 값(상태)을 새 결과로 바꿔요. 값이 바뀌면 React가 화면을 <b>다시 그려요</b>.";
+      case "DATA_TRANSFER": return F(IGA) + "만든 자료를 " + T(EGE) + "넘겨요." + lab;
+      default: return F(IGA) + T(EGE) + "일을 맡겨요. " + who(t) + j(t, "이 ", "가 ") + "끝날 때까지 기다려요.";
+    }
+  }
+  function easyPanel() {
+    var st = stages(), cur = S.step, sc = scen(), N = sc.edge_ids.length;
+    var g = st.stg.filter(function (x) { return cur >= x.a && cur <= x.b; })[0];
+    if (!cur) return '<div class="ex-easy"><p class="ex-k">쉽게 보기</p><p class="ex-big">이 흐름도는 <b>식당</b>과 같아요. 화면(A)은 손님 자리, 서버(B)는 주방, 외부 서비스(C)는 재료를 사 오는 바깥 가게예요.</p>' +
+      '<ol class="ex-map">' + st.stg.map(function (x, i) { var a = EASY_STAGE[x.key]; return '<li><button type="button" data-step="' + x.a + '"><em>' + (i + 1) + '</em><b>' + esc(x.title) + '</b><span>' + esc(a ? a[0] : x.hint) + '</span></button></li>'; }).join("") + '</ol></div>';
+    var e = D.edge[sc.edge_ids[cur - 1]], a = g && EASY_STAGE[g.key], gi = g ? st.stg.indexOf(g) + 1 : 0;
+    var terms = glFind(($("step-line").textContent || "") + " " + (g ? g.title + " " + g.hint : "")).slice(0, 4);
+    return '<div class="ex-easy"><div class="ex-cols"><div><p class="ex-k">지금 일어나는 일 · ' + cur + ' / ' + N + '단계</p><p class="ex-big">' + easySentence(e) + '</p></div>' +
+      (g ? '<div class="ex-stage"><p class="ex-k">구간 ' + gi + ' · ' + esc(g.title) + '</p><p class="ex-ana"><b>식당으로 치면</b> ' + esc(a ? a[0] : g.title) + '</p><p>' + esc(a ? a[1] : g.hint) + '</p></div>' : "") + '</div>' +
+      (terms.length ? '<div class="ex-terms">' + terms.map(function (id) { var t = GLI[id]; return '<p><button type="button" class="gt-link" data-gloss-open="' + id + '">' + esc(t.t) + '</button>' + esc(t.s) + '</p>'; }).join("") + '</div>' : "") + '</div>';
+  }
+
+  // 화면으로 보기: 지금 단계에서 사용자 화면은 어떤 상태인지 + 실제 서비스에서는
+  function screenState() {
+    var sc = scen(), N = sc.edge_ids.length, cur = S.step, hr = 0, hs = 0, on = "";
+    sc.edge_ids.forEach(function (id, i) { var e = D.edge[id]; if (!e) return; if (!hr && e.kind === "HTTP_REQUEST") hr = i + 1; if (!hs && e.kind === "HTTP_RESPONSE") hs = i + 1; });
+    var e = cur ? D.edge[sc.edge_ids[cur - 1]] : null, t = e && D.occ[e.direction === "RETURN" ? e.from : e.to];
+    if (e && t && t.lane === "BROWSER") { var l = t.label + " " + (D.occ[e.to] ? D.occ[e.to].label : "");
+      on = /textarea|question/i.test(l) ? "q" : /button|ask/i.test(l) ? "btn" : /status/i.test(l) ? "status" : /answer|AnswerView|sources/i.test(l) ? "ans" : ""; }
+    var phase = !cur ? "idle" : (!hr || cur < hr) ? "input" : (hs && cur >= hs) || (!hs && cur === N && sc.edge_ids.length > hr) ? "render" : "wait";
+    var oc = outcome(sc), o = sc.outcome || {};
+    var kind = oc.cls === "ok" ? "ok" : oc.cls === "warn" ? "hold" : o.http_status == null ? "net" : o.http_status === 422 ? "422" : o.http_status >= 500 ? "5xx" : "fail";
+    if (phase === "wait" && cur === N && kind === "net") phase = "render";
+    return { phase: phase, on: on, kind: kind, o: o, oc: oc, hr: hr, hs: hs, N: N };
+  }
+  var SCREEN_REAL = {
+    input: ["AI 채팅 서비스의 입력창", "ChatGPT · Gemini 같은 AI 채팅의 질문 입력창과 같은 자리예요. 보내기를 누르는 순간 화면이 서버로 HTTP 요청을 보내요.", "빈 질문은 보내기 전에 막고, Enter로도 보낼 수 있게 해요."],
+    wait: ["답을 기다리는 화면", "AI 서비스에서 답이 나오기 전에 보이는 ‘생각 중…’ 표시나, Perplexity처럼 ‘검색 중 → 출처 읽는 중’을 차례로 보여 주는 표시가 바로 이 구간이에요. 사용자 화면은 멈춰 있지만 서버는 바쁘게 일하고 있어요.", "기다림이 길면 지금 무엇을 하는지 단계 문구나 스켈레톤(회색 자리 표시)으로 알려 줘요."],
+    ok: ["출처가 붙은 답변", "Perplexity나 회사 문서 검색 챗봇처럼 답 아래에 [1] [2] 출처 번호를 붙이는 화면이에요. 이 앱은 서버가 검사(validate_sources)를 통과한 출처만 보여 줘요.", "출처 번호를 누르면 원문으로 가게 하고, 검증 결과는 작은 배지로 보여 줘요."],
+    hold: ["답을 보류하는 화면", "고객센터 챗봇이 ‘관련 내용을 찾지 못했어요. 상담원을 연결해 드릴까요?’라고 답하는 경우와 같아요. 모르는 것을 지어내지 않아야 믿을 수 있어요.", "보류는 오류처럼 빨갛게 보여 주지 말고, 질문 바꾸기 · 문의하기 같은 다음 행동을 함께 제안해요."],
+    "422": ["입력 오류 화면", "회원가입 폼에서 ‘필수 항목을 입력해 주세요’가 뜨는 것과 같은 종류예요. 서버가 요청 모양이 틀렸다고 돌려보낸 거예요.", "입력창 바로 아래에 무엇을 고치면 되는지 알려 줘요."],
+    "5xx": ["일시적인 서버 오류 화면", "많은 앱이 서버가 바쁠 때 ‘일시적인 오류예요. 잠시 후 다시 시도해 주세요’와 다시 시도 버튼을 보여 줘요.", "입력한 질문은 지우지 말고, 다시 시도 버튼을 바로 옆에 둬요."],
+    net: ["연결이 끊긴 화면", "지하철이나 엘리베이터에서 앱이 ‘인터넷 연결을 확인해 주세요’를 띄우는 상황이에요. 서버의 응답 자체가 오지 않았어요.", "화면 위에 연결 끊김 배너를 띄우고, 다시 연결되면 자동으로 다시 시도해요."],
+    fail: ["응답을 읽지 못한 화면", "응답은 왔는데 내용을 읽지 못한 경우예요. 앱에서는 보통 ‘문제가 생겼어요. 새로고침해 주세요’ 같은 일반 오류로 보여요.", "사용자가 할 수 있는 행동(새로고침 · 문의)을 하나 이상 알려 줘요."]
+  };
+  function screenPanel() {
+    var s = screenState(), st = stages(), g = st.stg.filter(function (x) { return S.step >= x.a && S.step <= x.b; })[0];
+    var hl = function (k) { return s.on === k ? " hl" : ""; };
+    var tag = function (k) { return s.on === k ? '<i class="sx-now">지금 이 부분</i>' : ""; };
+    var typed = s.phase !== "idle";
+    var status = "", body = "";
+    if (s.phase === "wait") {
+      body = '<div class="sx-wait"><span class="sx-dots" aria-hidden="true"><i></i><i></i><i></i></span><b>답변을 만드는 중…</b>' + (g ? '<small>서버 안에서는 지금: ' + esc(g.title) + '</small>' : "") + '<i class="sx-skel"></i><i class="sx-skel s"></i></div>';
+    } else if (s.phase === "render") {
+      var http = s.o.http_status != null ? "HTTP " + s.o.http_status : "응답 없음";
+      status = '<p class="sx-status ' + s.oc.cls + hl("status") + '">' + tag("status") + esc(http) + ' · ' + esc(s.oc.grp) + '</p>';
+      if (s.kind === "ok") body = '<div class="sx-ans' + hl("ans") + '">' + tag("ans") + '<i class="sx-line"></i><i class="sx-line"></i><i class="sx-line s"></i><div class="sx-src"><span>[1] 근거 문서</span><span>[2] 근거 문서</span><em>출처 검증 통과</em></div></div>';
+      else if (s.kind === "hold") body = '<div class="sx-note hold' + hl("ans") + '">' + tag("ans") + '<b>답을 보류했어요</b><span>' + esc(s.o.result || "근거 문서를 찾지 못했어요") + '</span></div>';
+      else body = '<div class="sx-note err' + hl("ans") + '">' + tag("ans") + '<b>' + esc(s.kind === "net" ? "서버에 연결하지 못했어요" : s.kind === "422" ? "질문 형식을 확인해 주세요" : s.kind === "5xx" ? "잠시 후 다시 시도해 주세요" : "응답을 읽지 못했어요") + '</b><span>' + esc(s.o.result || "") + '</span>' + (s.kind === "5xx" || s.kind === "net" ? '<u>다시 시도</u>' : "") + '</div>';
+    }
+    var mock = '<div class="sx-win" aria-hidden="true"><div class="sx-bar"><i></i><i></i><i></i><span>질문 답변 화면 · 예시</span></div><div class="sx-page">' +
+      '<div class="sx-q' + hl("q") + '">' + tag("q") + (typed ? '<span>질문을 입력했어요</span>' : '<span class="ph">질문을 입력하세요</span>') + '</div>' +
+      '<div class="sx-row"><span class="sx-btn' + hl("btn") + (s.phase === "wait" ? " busy" : "") + '">' + tag("btn") + (s.phase === "wait" ? "보내는 중" : "질문하기") + '</span></div>' + status + body + '</div></div>';
+    var key = s.phase === "render" ? s.kind : s.phase === "idle" ? "input" : s.phase, R = SCREEN_REAL[key] || SCREEN_REAL.input;
+    var where = s.phase === "wait" ? "사용자 화면은 " + s.hr + "단계부터 " + (s.hs || s.N) + "단계까지 그대로예요. 그동안 서버에서 " + ((s.hs || s.N) - s.hr) + "단계가 지나가요." :
+      s.phase === "input" ? "아직 서버로 보내기 전이에요. " + (s.hr ? s.hr + "단계에서 요청이 나가요." : "") : s.phase === "render" ? "응답이 도착해서 화면이 바뀌는 구간이에요." : "▶ 재생하면 단계에 맞춰 화면이 바뀌어요.";
+    return '<div class="ex-screen">' + mock + '<div class="sx-real"><p class="ex-k">화면으로 보기 · ' + (S.step ? S.step + "단계" : "시작 전") + '</p><p class="sx-where">' + esc(where) + '</p>' +
+      '<p class="sx-h">실제 서비스에서는 · ' + esc(R[0]) + '</p><p>' + esc(R[1]) + '</p><p class="sx-dp"><b>디자인 포인트</b>' + esc(R[2]) + '</p></div></div>';
+  }
+  function renderExplain() {
+    var el = $("ex-panel"); if (!el || !D) return;
+    Array.prototype.forEach.call($("ex-seg").querySelectorAll("button"), function (b) { var on = b.dataset.ex === S.explain; b.setAttribute("aria-checked", on); b.classList.toggle("on", on); });
+    if (S.explain === "base" || S.listView) { el.hidden = true; el.innerHTML = ""; return; }
+    el.hidden = false;
+    try { el.innerHTML = S.explain === "easy" ? easyPanel() : screenPanel(); } catch (e) { el.hidden = true; }
+    if (S.explain === "easy") glossify(el.querySelectorAll(".ex-stage p:last-child"), 2);
+  }
+  $("ex-seg").addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-ex]"); if (!b) return;
+    S.explain = b.dataset.ex; try { localStorage.setItem("edu-explain", S.explain); } catch (e) {}
+    renderExplain(); sizeCanvas();
+  });
+  $("ex-panel").addEventListener("click", function (ev) { var b = ev.target.closest("[data-step]"); if (b) { stop(); setStep(Number(b.dataset.step)); } });
+
+  // 가로로 넘기는 띠: 스크롤 막대 대신 가장자리 흐림 + 세로 휠로 가로 이동
+  var STRIPS = ".stg, .lp, .ms-list, .block-strip, .chapters, .gl-nav, .cmp-pairs, .ex-map";
+  function stripFade(el) { var l = el.scrollLeft > 2, r = el.scrollLeft + el.clientWidth < el.scrollWidth - 2; el.classList.toggle("f-l", l); el.classList.toggle("f-r", r); }
+  function stripFadeAll() { Array.prototype.forEach.call(document.querySelectorAll(STRIPS), stripFade); }
+  document.addEventListener("scroll", function (ev) { var t = ev.target; if (t && t.matches && t.matches(STRIPS)) stripFade(t); }, true);
+  document.addEventListener("wheel", function (ev) {
+    var t = ev.target.closest && ev.target.closest(STRIPS); if (!t || t.scrollWidth <= t.clientWidth || Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) return;
+    var max = t.scrollWidth - t.clientWidth; if ((ev.deltaY < 0 && t.scrollLeft <= 0) || (ev.deltaY > 0 && t.scrollLeft >= max)) return;
+    ev.preventDefault(); t.scrollLeft += ev.deltaY;
+  }, { passive: false });
+  window.addEventListener("resize", stripFadeAll);
+  var fadeQ = false;
+  new MutationObserver(function () { if (fadeQ) return; fadeQ = true; requestAnimationFrame(function () { fadeQ = false; stripFadeAll(); }); }).observe(document.body, { childList: true, subtree: true });
   // 미션별 확인 질문 — 숫자 맞히기가 아니라 미션이 가르치는 개념을 묻는다.
   // 오답 보기는 처음 배우는 사람이 흔히 하는 오해로 만들고, 답한 뒤에는 이유와 볼 곳을 알려 준다.
   function msQuiz(n) {
@@ -902,7 +1031,7 @@
     var stepBtn = function (k) { return '<button type="button" class="ms-step" data-step="' + k + '">' + k + '</button>'; };
     if (n === 1) {
       html = '질문이 화면 → 서버 → 외부 서비스를 거쳐 답이 되기까지, <b>구간 카드 ' + stages().stg.length + '개</b> 순서대로 ▶ 재생(2×)으로 끝까지 따라가 보세요. ' + tipChip("fe-be", "A·B·C 칸 차이") + '';
-      acts = onMain ? '<span class="ms-prog">' + (S.step || 0) + ' / ' + N + '단계</span>' : "";
+      acts = onMain ? '<span class="ms-prog bar"><i style="width:' + Math.round((S.step || 0) / N * 100) + '%"></i><span>' + (S.step || 0) + ' / ' + N + '단계</span></span>' : "";
     } else if (n === 2) {
       html = '<b>MOCK</b>은 응답 모양만, <b>FIXTURE</b>는 가짜 데이터로 체인을 끝까지 돌려요. 비교에서 한쪽에만 있는 상자를 눌러 보세요. ' + tipChip("modes", "세 모드 한눈에") + '';
       acts = '<button type="button" class="btn sm" data-ms-act="cmp">' + (S.cmp ? "모드 비교 닫기" : "모드 비교 열기") + '</button>';
