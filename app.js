@@ -548,12 +548,12 @@
   }
   function missionList() {
     var mp = mainPipe(), modes = modesFor(mp), core = coreBlock(), out = [];
-    out.push({ n: 1, t: "전체 흐름 보기" });
-    if (modes.indexOf("MOCK") !== -1 && modes.indexOf("FIXTURE") !== -1) out.push({ n: 2, t: "MOCK · FIXTURE 차이" });
-    if (core) out.push({ n: 3, t: core.label + " 블록 찾기" });
-    if (modes.indexOf("LIVE") !== -1) out.push({ n: 4, t: "LIVE 외부 연결" });
-    out.push({ n: 5, t: "GitHub 코드 열기" });
-    out.push({ n: 6, t: "단계별 · 오류 시나리오" });
+    out.push({ n: 1, t: "전체 흐름" });
+    if (modes.indexOf("MOCK") !== -1 && modes.indexOf("FIXTURE") !== -1) out.push({ n: 2, t: "MOCK · FIXTURE" });
+    if (core) out.push({ n: 3, t: core.label + " 블록" });
+    if (modes.indexOf("LIVE") !== -1) out.push({ n: 4, t: "LIVE 연결" });
+    out.push({ n: 5, t: "GitHub 코드" });
+    out.push({ n: 6, t: "오류 시나리오" });
     return out;
   }
   function goTo(pipe, mode, scenId) {
@@ -623,7 +623,7 @@
     }
     return '<p class="ms-text">' + html + '</p>' + (acts ? '<div class="ms-acts">' + acts + '</div>' : "");
   }
-  function renderMissions() { renderMissions0(); glossify($("missions").querySelectorAll(".ms-text"), 3); }
+  function renderMissions() { renderMissions0(); glossify($("missions").querySelectorAll(".ms-text"), 2); }
   function renderMissions0() {
     var el = $("missions");
     if (WIN || !D) { el.hidden = true; return; }
@@ -1321,7 +1321,7 @@
   }
   // ---------- 용어 사전 · i 표시 ----------
   var GL = window.GLOSS || [], GLC = window.GLOSS_CMP || [], GLG = window.GLOSS_GROUPS || [], GLI = {}, GLA = {}, GLRE = null;
-  GL.forEach(function (g) { GLI[g.id] = g; g.a.forEach(function (a) { GLA[a] = g.id; }); });
+  GL.forEach(function (g) { GLI[g.id] = g; if (g.auto !== false) g.a.forEach(function (a) { GLA[a] = g.id; }); });
   try {
     GLRE = new RegExp(Object.keys(GLA).sort(function (a, b) { return b.length - a.length; }).map(function (k) {
       var e = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -1425,7 +1425,9 @@
   function glJump(id) {
     var el = document.getElementById(id.indexOf("cmp-") === 0 || id.indexOf("gl-") === 0 ? id : "gl-" + id); if (!el) return;
     if ($("gl-q") && $("gl-q").value) { $("gl-q").value = ""; glFilter(""); }
-    el.scrollIntoView({ block: "start" }); el.classList.remove("hl"); void el.offsetWidth; el.classList.add("hl");
+    var body = $("modal-body"), top = $("modal-body").querySelector(".gl-top");
+    body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - (top ? top.offsetHeight : 0) - 8;
+    el.classList.remove("hl"); void el.offsetWidth; el.classList.add("hl");
   }
   function glFilter(q) {
     q = q.trim().toLowerCase(); var any = false;

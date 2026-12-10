@@ -44,7 +44,7 @@ window.GLOSS = [
   { id: "http", t: "HTTP", en: "HyperText Transfer Protocol", g: "web", a: ["HTTP"], vs: "status",
     s: "브라우저와 서버가 요청·응답을 주고받는 규칙이에요.",
     d: "응답에는 결과를 숫자로 알려 주는 상태 코드가 붙어요. 200은 성공, 4xx는 보낸 쪽 문제, 5xx는 서버 쪽 문제예요." },
-  { id: "req", t: "요청 · 응답", en: "Request · Response", g: "web", a: ["요청", "응답"],
+  { id: "req", t: "요청 · 응답", en: "Request · Response", g: "web", a: ["요청", "응답"], auto: false,
     s: "요청은 '이것 좀 해 줘'라고 보내는 것, 응답은 그 결과를 돌려받는 것이에요.",
     d: "흐름도의 실선은 요청(부르기), 점선은 응답(돌려주기)이에요." },
   { id: "json", t: "JSON", en: "JavaScript Object Notation", g: "web", a: ["JSON"],
@@ -69,7 +69,7 @@ window.GLOSS = [
     s: "코드 밖에 따로 적어 두는 설정값이에요. API 키처럼 코드에 쓰면 안 되는 값을 여기에 둬요." },
 
   // ---------- 코드 기초 ----------
-  { id: "func", t: "함수", en: "Function", g: "code", a: ["함수"],
+  { id: "func", t: "함수", en: "Function", g: "code", a: ["함수"], auto: false,
     s: "입력을 받아 정해진 일을 하고 결과를 내보내는 코드 묶음이에요. 흐름도의 상자 하나가 대부분 함수 하나예요." },
   { id: "instance", t: "인스턴스", en: "Instance", g: "code", a: ["인스턴스"],
     s: "설계도(클래스)로 실제로 찍어 낸 물건 하나예요.",
@@ -120,7 +120,7 @@ window.GLOSS = [
     d: "통째로는 너무 길어서, 적당한 길이로 잘라 각각 임베딩해 저장해요. 자르는 방법은 Chapter 03에서 배워요." },
   { id: "ingest", t: "적재", en: "Ingest", g: "ai", a: ["적재"],
     s: "문서를 잘라 임베딩하고 데이터베이스에 넣어 두는 준비 작업이에요. 검색 전에 한 번 해 둬요." },
-  { id: "retriever", t: "Retriever", en: "검색기", g: "ai", a: ["Retriever", "검색"], vs: "kw-vec",
+  { id: "retriever", t: "Retriever", en: "검색기", g: "ai", a: ["Retriever", "검색기"], vs: "kw-vec",
     s: "질문과 관련 있는 문서 조각을 찾아오는 부분이에요." },
   { id: "evidence", t: "근거", en: "Evidence", g: "ai", a: ["근거"],
     s: "답을 만들 때 기대는, 검색으로 찾아온 문서 조각이에요." },
