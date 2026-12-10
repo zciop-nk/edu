@@ -406,9 +406,15 @@
       for (var i = 0; i < t.length; i++) if (!t[i].some(function (v) { return !(hi + 8 < v[0] || lo - 8 > v[1]); })) { t[i].push([lo, hi]); return i; }
       t.push([[lo, hi]]); return t.length - 1;
     }
-    steps.forEach(function (id, i) {
+    // LIVE가 아닐 때도 외부 서비스·DB로 가는 선을 'LIVE에서만' 선으로 보여 줌
+    var ghost = [];
+    if (!/\.live\./.test(S.scen)) {
+      var lv = D.flow.scenarios.filter(function (x) { return x.scenario_id === S.scen.replace(/\.(fixture|mock)\./, ".live."); })[0];
+      if (lv) lv.edge_ids.forEach(function (id) { var e = D.edge[id], g = e && (EDGE[e.kind] || [])[1]; if (e && e.direction !== "RETURN" && (g === "ext" || g === "db") && steps.indexOf(id) < 0 && ghost.indexOf(id) < 0) ghost.push(id); });
+    }
+    steps.concat(ghost).forEach(function (id, i) {
       var e = D.edge[id]; if (!e) return;
-      var n = i + 1, isCur = n === cur, ret = e.direction === "RETURN";
+      var gh = i >= steps.length, n = gh ? 0 : i + 1, isCur = !gh && n === cur, ret = e.direction === "RETURN";
       if (ret && !S.showRet && !isCur) return;
       var av = L.vis(e.from), bv = L.vis(e.to);
       if (!av || !bv || av === bv) return;
@@ -431,7 +437,7 @@
         pts = [[a.x + a.w, ay], [vx, ay], [vx, by], [b.x + b.w, by]];
       }
       var grp = (EDGE[e.kind] || ["", "call"])[1];
-      var st = !cur ? "" : isCur ? " cur" : n < cur ? " past" : " future";
+      var st = gh ? " ghost" : !cur ? "" : isCur ? " cur" : n < cur ? " past" : " future";
       var d = pathD(pts);
       edges += '<g class="edge e-' + kind + ' g-' + grp + st + (ret ? " ret" : "") + '" data-step="' + n + '">' +
         '<path d="' + d + '" class="hit"/><path d="' + d + '" class="halo"/>' + ((grp === "ext" || grp === "db") && !ret ? (function () {
@@ -443,8 +449,7 @@
           return '<path d="' + pathD(A.slice().reverse()) + '" class="ln back" marker-end="' + mk + '"/><path d="' + pathD(B) + '" class="ln" marker-end="' + mk + '"/>';
         })() : '<path d="' + d + '" class="ln" marker-end="url(#' + (isCur ? (ret ? "ar-cur" : "ah-cur") : (ret ? "ar-" : "ah-") + grp) + ')"/>') +
         edgeBadge(grp, pts, isCur) +
-        ((grp === "ext" || grp === "db") && !ret ? (function () { var q = pts[pts.length - 1], w = String(n).length * 8 + 8; return '<g class="enum"><rect x="' + (q[0] - w - 14) + '" y="' + (q[1] - 9) + '" width="' + w + '" height="18"/><text x="' + (q[0] - w / 2 - 14) + '" y="' + (q[1] + 4) + '">' + n + '</text></g>'; })() : "") +
-        '<title>' + esc(n + ". " + (EDGE[e.kind] || [e.kind])[0] + (ret ? " (결과 돌려주기)" : "") + " · " + (e.label || "")) + '</title></g>';
+        '<title>' + esc((gh ? "LIVE에서만 · " : n + ". ") + (EDGE[e.kind] || [e.kind])[0] + (ret ? " (결과 돌려주기)" : "") + " · " + (e.label || "")) + '</title></g>';
       if (isCur) {
         var m = Math.floor((pts.length - 1) / 2), p0 = pts[m], p1 = pts[m + 1] || p0;
         var tx = (p0[0] + p1[0]) / 2 - 14, ty = (p0[1] + p1[1]) / 2 - 10;

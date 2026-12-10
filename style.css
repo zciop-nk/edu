@@ -2564,3 +2564,11 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 #flow .edge.g-ext .ln, #flow .edge.g-db .ln { stroke-dasharray: none; }
 #flow .edge.g-ext .ln.back, #flow .edge.g-db .ln.back { stroke-dasharray: 5 4; }
 #flow .edge.g-ext.ret:not(.cur), #flow .edge.g-db.ret:not(.cur) { display: none; }
+
+/* ===== v59 · LIVE에서만 부르는 선(FIXTURE·MOCK에서도 보임), 선 겹침 정리, 안내 문구 ===== */
+#flow .edge.ghost { pointer-events: none; }
+#flow .edge.ghost .ln { opacity: .55; stroke-dasharray: 2 4 !important; }
+#flow .edge.ghost .etag { display: none; }
+#flow .edge .halo { stroke: #fff; stroke-width: 6; opacity: 1; stroke-linejoin: round; }
+#step-line .sl-s, #step-line .sl-body { font-size: 13px; line-height: 20px; color: var(--ink-3); font-weight: 400; }
+#flow .edge.ghost .ln { opacity: .85; stroke-width: 1.5; }
