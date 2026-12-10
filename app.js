@@ -75,7 +75,9 @@
     out.trace.parser = JSON.stringify({ answer: answer, sources: sources, abstained: abstain }, null, 2);
     out.trace.response = JSON.stringify({ answer: answer, sources: sources, abstained: abstain, mode: "FIXTURE", model_api_calls: 0 }, null, 2);
     out.trace.answer = answer + (sources.length ? "  · 출처 " + sources.join(", ") : "  · 출처 없음 (보류)");
-    out.trace.status = "HTTP 200 · 답변 + 출처 인용 · chain lcel";
+    out.trace.status = abstain
+      ? "HTTP 200 · 보류 (근거 없음, 출처 없음) · chain lcel"
+      : "HTTP 200 · 답변 + 출처 인용 · chain lcel";
     if (sc === "body-read") {
       out.ok = false;
       out.status = "HTTP 200 수신 후 본문 읽기 실패 · 화면은 오류 상태";
@@ -88,6 +90,8 @@
 
   function traceText(node) {
     if (!node.trace || !state.run) return "";
+    // Only show values for steps that actually ran (or failed) in this scenario.
+    if (stateOf(node) === "skip") return "";
     return state.run.trace[node.trace] || "";
   }
 
