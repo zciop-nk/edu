@@ -2475,3 +2475,5 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 /* 종류 글자표는 평소엔 숨김: 지금 단계 선과 마우스를 올린 선에만 */
 .etag { display: none; }
 .edge.cur .etag, .edge:hover .etag { display: inline; }
+/* 실행 안 된 상자: 줌을 줄여도 점선 테두리가 보이게 */
+.nd.skip > .bx { stroke: var(--line-3); stroke-width: 1.25; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }

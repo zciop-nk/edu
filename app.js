@@ -331,10 +331,14 @@
       else if (S.hideSkip && !inScen(id)) hidden[id] = true;
     });
     var occs = all.filter(function (o) { return !hidden[o.occurrence_id]; });
-    var pos = {}, stack = {}, cursor = TOP;
+    var pos = {}, stack = {}, cursor = TOP, run0 = null, laneCur = {}, runMax = 0;
     function close(f) { f.bottom = Math.max(f.bottom, f.y + HEAD) + (f.hasKids ? PADB : 0); return f.bottom; }
     occs.forEach(function (o) {
-      var st = stack[o.lane] || (stack[o.lane] = []), minY = cursor;
+      // 이번에 실행 안 되는 상자가 이어지면 칸마다 따로 촘촘히 쌓는다 (다른 칸 상자 몫의 빈 줄이 생기지 않게)
+      var sk = !inScen(o.occurrence_id);
+      if (sk && run0 === null) { run0 = cursor; laneCur = {}; runMax = cursor; }
+      if (!sk && run0 !== null) { cursor = Math.max(cursor, runMax); run0 = null; }
+      var st = stack[o.lane] || (stack[o.lane] = []), minY = sk ? (laneCur[o.lane] != null ? laneCur[o.lane] : run0) : cursor;
       while (st.length && st[st.length - 1].occ.depth >= o.depth) {
         var f = st.pop(), b = close(f);
         if (st.length) st[st.length - 1].bottom = Math.max(st[st.length - 1].bottom, b);
@@ -346,8 +350,10 @@
       pos[o.occurrence_id] = p;
       st.forEach(function (a) { a.bottom = Math.max(a.bottom, p.bottom); });
       st.push(p);
-      cursor = minY + HEAD + VGAP;
+      if (sk) { laneCur[o.lane] = minY + HEAD + VGAP; runMax = Math.max(runMax, laneCur[o.lane]); cursor = Math.max(cursor, run0); }
+      else cursor = minY + HEAD + VGAP;
     });
+    if (run0 !== null) cursor = Math.max(cursor, runMax);
     var H = cursor;
     Object.keys(stack).forEach(function (ln) {
       var st = stack[ln];
@@ -452,14 +458,15 @@
         (sym.kind === "DECISION" ? " dec" : "") + (sym.kind === "EXTERNAL_SERVICE" ? " ext" : "") + (S.diff && (S.diff[id] || (folded && (function f(x) { return (T.kids[x] || []).some(function (k) { return S.diff[k] || f(k); }); })(id))) ? " df" : "");
       var num = first[id], bw = num ? (num > 9 ? 26 : 20) : 0, PX = 12;
       var fw = folded ? 84 : 60, fx = p.x + p.w - 12 - fw, fy = p.y + 11;
-      var name = fitText(o.label, p.w - PX * 2 - (nk ? fw + 8 : 0), p.hasKids ? 700 : 600, 14);
+      var name = fitText(o.label, p.w - PX * 2, p.hasKids ? 700 : 600, 14);
+      var kd = fitText((KIND[sym.kind] || sym.kind || "") + (run ? "" : " · 실행 안 됨"), p.w - PX * 2 - (num ? bw + 8 : 0) - (nk ? fw + 8 : 0), 500, 12);
       var foldBtn = nk ? '<g class="fold' + (folded ? " is-folded" : "") + '" data-fold="' + id + '" role="button" tabindex="0" aria-label="' + (folded ? "안쪽 상자 " + hc + "개 펼치기" : "안쪽 상자 접기") + '"><rect x="' + fx + '" y="' + fy + '" width="' + fw + '" height="22"/>' +
         '<path class="tri" d="' + (folded ? "M" + (fx + 11) + " " + (fy + 6.5) + "l5 4.5-5 4.5z" : "M" + (fx + 9.5) + " " + (fy + 8.5) + "h9l-4.5 5z") + '"/>' +
         '<text x="' + (fx + 25) + '" y="' + (fy + 15.5) + '">' + (folded ? "펼치기 " + hc : "접기") + '</text></g>' : "";
       return '<g class="' + cls + '" data-occ="' + id + '" tabindex="0" role="button" aria-label="' + esc(o.label) + '">' +
         '<rect class="bx" x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + h + '"/>' +
         (num ? '<g class="badge"><rect x="' + (p.x + PX) + '" y="' + (p.y + 12) + '" width="' + bw + '" height="20"/><text x="' + (p.x + PX + bw / 2) + '" y="' + (p.y + 26.3) + '" text-anchor="middle">' + num + '</text></g>' : "") +
-        '<text x="' + (p.x + PX + (num ? bw + 8 : 0)) + '" y="' + (p.y + 26.3) + '" class="kd">' + esc(KIND[sym.kind] || sym.kind || "") + (run ? "" : " · 이번엔 실행 안 됨") + '</text>' +
+        '<text x="' + (p.x + PX + (num ? bw + 8 : 0)) + '" y="' + (p.y + 26.3) + '" class="kd">' + esc(kd) + '</text>' +
         '<text x="' + (p.x + PX) + '" y="' + (p.y + 48) + '" class="nm">' + esc(name) + '</text>' +
         foldBtn + '</g>';
     }).join("");
