@@ -1894,7 +1894,7 @@ body.cls .ex-seg { display: none; }
 .sx-note.hold { background: #FDF5E8; border-left: 3px solid var(--hold); }
 .sx-note.err { background: #FBEDEC; border-left: 3px solid var(--fail); }
 .sx-note u { align-self: flex-start; margin-top: 4px; padding: 2px 8px; border: 1px solid var(--fail); text-decoration: none; font-weight: 700; color: var(--fail); background: #fff; }
-.hl { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sx-hl { outline: 2px solid var(--ink); outline-offset: 2px; }
 .sx-now { position: absolute; right: -2px; top: -22px; padding: 0 6px; background: var(--focus); color: #fff; font-style: normal; font-size: 12px; font-weight: 700; line-height: 20px; white-space: nowrap; }
 .sx-real p { margin: 0 0 8px; font-size: 13px; line-height: 1.7; color: #3A3A38; }
 .sx-where { padding: 8px 12px; background: #fff; border-left: 3px solid var(--focus); color: var(--ink) !important; font-weight: 600; }
@@ -1964,3 +1964,30 @@ body.cls .ex-seg { display: none; }
 /* 용어 사전: 검색 줄을 제목 아래 고정 띠로 (위 16 · 아래 12 여백, 좌우 끝까지, 아래 구분선) */
 .m-gloss .modal-in { padding-top: 16px; }
 .gl-top { top: -16px; margin: -16px -24px 16px; padding: 16px 24px 12px; border-bottom: 1px solid var(--line); box-shadow: 0 4px 8px -6px rgba(0,0,0,.12); }
+
+/* ===== v42 · 색 체계 정리 =====
+   선택·현재·포커스 = 먹색(ink) 하나. 파랑은 'HTTP 선' 같은 데이터 의미에만.
+   지나온 단계 = 옅은 회색, 강조 배경 = #F1F1EE. */
+:root { --focus: #1A1A1A; --sel-bg: #F1F1EE; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+[tabindex="-1"]:focus { outline: none; }
+.box.sel rect, .nd.sel .bx { fill: var(--sel-bg); }
+.nd.sel .bx { fill: #F5F5F3; }
+.this-step { border-color: var(--ink); background: #FAFAF9; }
+.tb[aria-pressed="true"], .tb[aria-expanded="true"] { background: #fff; color: var(--ink); }
+.tb[aria-expanded="true"] b { background: var(--ink); color: #fff; }
+.mp-compose { border-color: var(--ink); }
+.mp-send { background: var(--ink); }
+.tl-seg i, .tl-seg.done i { background: #D3D3CE; }
+.resume { background: #F5F5F3; border-color: #E4E4E0; }
+.sl-row.done .sl-n { background: #E4E4E0; color: #3A3A38; }
+.sl-row.on { background: var(--sel-bg); }
+.sx-now { background: var(--ink); }
+.sx-where { border-left-color: var(--ink); }
+
+/* 재생 막대 줄 아래 선 제거 (구간 카드 위에 붙어 보이던 선) */
+#dock .pane-head { border-bottom: 0 !important; }
+
+/* 용어 사전: 이동한 카드는 잠깐 옅은 배경으로만 표시 */
+@keyframes glhl { 0% { background-color: #F1F1EE; } 100% { background-color: #fff; } }
+.gl-card.hl, .gl-cmp.hl { animation: glhl 1.6s ease-out; box-shadow: none; }

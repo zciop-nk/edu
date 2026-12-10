@@ -870,7 +870,7 @@
   };
   function screenPanel() {
     var s = screenState(), st = stages(), g = st.stg.filter(function (x) { return S.step >= x.a && S.step <= x.b; })[0];
-    var hl = function (k) { return s.on === k ? " hl" : ""; };
+    var hl = function (k) { return s.on === k ? " sx-hl" : ""; };
     var tag = function (k) { return s.on === k ? '<i class="sx-now">지금 이 부분</i>' : ""; };
     var typed = s.phase !== "idle";
     var status = "", body = "";
@@ -1042,7 +1042,7 @@
     var stepBtn = function (k) { return '<button type="button" class="ms-step" data-step="' + k + '">' + k + '</button>'; };
     if (n === 1) {
       html = '질문이 화면 → 서버 → 외부 서비스를 거쳐 답이 되기까지, <b>구간 카드 ' + stages().stg.length + '개</b> 순서대로 ▶ 재생(2×)으로 끝까지 따라가 보세요. ' + tipChip("fe-be", "A·B·C 칸 차이") + '';
-      acts = onMain ? '<span class="ms-prog bar"><span>' + (S.step || 0) + ' / ' + N + '단계</span><i><b style="width:' + Math.round((S.step || 0) / N * 100) + '%"></b></i></span>' : "";
+      acts = "";
     } else if (n === 2) {
       html = '<b>MOCK</b>은 응답 모양만, <b>FIXTURE</b>는 가짜 데이터로 체인을 끝까지 돌려요. 비교에서 한쪽에만 있는 상자를 눌러 보세요. ' + tipChip("modes", "세 모드 한눈에") + '';
       acts = '<button type="button" class="btn sm" data-ms-act="cmp">' + (S.cmp ? "모드 비교 닫기" : "모드 비교 열기") + '</button>';
