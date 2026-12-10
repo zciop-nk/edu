@@ -954,3 +954,40 @@ details.dgroup[open] { padding-bottom: 12px; }
 .gbar { overflow-x: clip; }
 .chapters { overflow-x: auto; overscroll-behavior-x: contain; }
 .tb { white-space: nowrap; flex: none; }
+
+/* ===== v15 ===== */
+/* 상단 바가 늘 맨 위 (스크롤해도 시나리오 버튼이 위로 올라오지 않게) */
+.tier1 { z-index: 50; }
+.tier2 { z-index: auto; }
+
+/* 손 커서 (펼친 손 · 쥔 손) */
+.flow-wrap.tool-hand, .flow-wrap.tool-hand .nd, .flow-wrap.tool-hand .edge .hit, .flow-wrap.tool-hand .fold, .flow-wrap.tool-hand .tag { cursor: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22 viewBox=%220 0 32 32%22%3E%3Cg fill=%22#fff%22 stroke=%22#fff%22 stroke-width=%225.5%22 stroke-linejoin=%22round%22%3E%3Crect x=%2210.5%22 y=%226%22 width=%224%22 height=%2212%22 rx=%222%22/%3E%3Crect x=%2214.5%22 y=%224%22 width=%224%22 height=%2214%22 rx=%222%22/%3E%3Crect x=%2218.5%22 y=%225%22 width=%224%22 height=%2213%22 rx=%222%22/%3E%3Crect x=%2222.5%22 y=%228%22 width=%223.6%22 height=%2210%22 rx=%221.8%22/%3E%3Crect x=%2210%22 y=%2213%22 width=%2216.1%22 height=%2214%22 rx=%225%22/%3E%3Crect x=%226.6%22 y=%2212.5%22 width=%224%22 height=%2211%22 rx=%222%22 transform=%22rotate%28-32 8.6 23.5%29%22/%3E%3C/g%3E%3Cg fill=%22#1A1A1A%22 stroke=%22#1A1A1A%22 stroke-width=%223%22 stroke-linejoin=%22round%22%3E%3Crect x=%2210.5%22 y=%226%22 width=%224%22 height=%2212%22 rx=%222%22/%3E%3Crect x=%2214.5%22 y=%224%22 width=%224%22 height=%2214%22 rx=%222%22/%3E%3Crect x=%2218.5%22 y=%225%22 width=%224%22 height=%2213%22 rx=%222%22/%3E%3Crect x=%2222.5%22 y=%228%22 width=%223.6%22 height=%2210%22 rx=%221.8%22/%3E%3Crect x=%2210%22 y=%2213%22 width=%2216.1%22 height=%2214%22 rx=%225%22/%3E%3Crect x=%226.6%22 y=%2212.5%22 width=%224%22 height=%2211%22 rx=%222%22 transform=%22rotate%28-32 8.6 23.5%29%22/%3E%3C/g%3E%3Cg fill=%22#fff%22%3E%3Crect x=%2210.5%22 y=%226%22 width=%224%22 height=%2212%22 rx=%222%22/%3E%3Crect x=%2214.5%22 y=%224%22 width=%224%22 height=%2214%22 rx=%222%22/%3E%3Crect x=%2218.5%22 y=%225%22 width=%224%22 height=%2213%22 rx=%222%22/%3E%3Crect x=%2222.5%22 y=%228%22 width=%223.6%22 height=%2210%22 rx=%221.8%22/%3E%3Crect x=%2210%22 y=%2213%22 width=%2216.1%22 height=%2214%22 rx=%225%22/%3E%3Crect x=%226.6%22 y=%2212.5%22 width=%224%22 height=%2211%22 rx=%222%22 transform=%22rotate%28-32 8.6 23.5%29%22/%3E%3C/g%3E%3Cg stroke=%22#1A1A1A%22 stroke-width=%221.2%22 stroke-linecap=%22round%22%3E%3Cpath d=%22M14.5 8.5V15.5%22/%3E%3Cpath d=%22M18.5 8.5V15.5%22/%3E%3Cpath d=%22M22.5 10V15.5%22/%3E%3C/g%3E%3C/svg%3E") 16 16, grab; }
+.flow-wrap.dragging, .flow-wrap.dragging * { cursor: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22 viewBox=%220 0 32 32%22%3E%3Cg fill=%22#fff%22 stroke=%22#fff%22 stroke-width=%225.5%22 stroke-linejoin=%22round%22%3E%3Crect x=%2210.5%22 y=%2210.5%22 width=%224%22 height=%227%22 rx=%222%22/%3E%3Crect x=%2214.5%22 y=%2210%22 width=%224%22 height=%227.5%22 rx=%222%22/%3E%3Crect x=%2218.5%22 y=%2210.5%22 width=%224%22 height=%227%22 rx=%222%22/%3E%3Crect x=%2222.5%22 y=%2211.5%22 width=%223.6%22 height=%226%22 rx=%221.8%22/%3E%3Crect x=%2210%22 y=%2213%22 width=%2216.1%22 height=%2213%22 rx=%225%22/%3E%3Crect x=%226.5%22 y=%2215.5%22 width=%228%22 height=%224%22 rx=%222%22/%3E%3C/g%3E%3Cg fill=%22#1A1A1A%22 stroke=%22#1A1A1A%22 stroke-width=%223%22 stroke-linejoin=%22round%22%3E%3Crect x=%2210.5%22 y=%2210.5%22 width=%224%22 height=%227%22 rx=%222%22/%3E%3Crect x=%2214.5%22 y=%2210%22 width=%224%22 height=%227.5%22 rx=%222%22/%3E%3Crect x=%2218.5%22 y=%2210.5%22 width=%224%22 height=%227%22 rx=%222%22/%3E%3Crect x=%2222.5%22 y=%2211.5%22 width=%223.6%22 height=%226%22 rx=%221.8%22/%3E%3Crect x=%2210%22 y=%2213%22 width=%2216.1%22 height=%2213%22 rx=%225%22/%3E%3Crect x=%226.5%22 y=%2215.5%22 width=%228%22 height=%224%22 rx=%222%22/%3E%3C/g%3E%3Cg fill=%22#fff%22%3E%3Crect x=%2210.5%22 y=%2210.5%22 width=%224%22 height=%227%22 rx=%222%22/%3E%3Crect x=%2214.5%22 y=%2210%22 width=%224%22 height=%227.5%22 rx=%222%22/%3E%3Crect x=%2218.5%22 y=%2210.5%22 width=%224%22 height=%227%22 rx=%222%22/%3E%3Crect x=%2222.5%22 y=%2211.5%22 width=%223.6%22 height=%226%22 rx=%221.8%22/%3E%3Crect x=%2210%22 y=%2213%22 width=%2216.1%22 height=%2213%22 rx=%225%22/%3E%3Crect x=%226.5%22 y=%2215.5%22 width=%228%22 height=%224%22 rx=%222%22/%3E%3C/g%3E%3Cg stroke=%22#1A1A1A%22 stroke-width=%221.2%22 stroke-linecap=%22round%22%3E%3Cpath d=%22M14.5 12V15%22/%3E%3Cpath d=%22M18.5 12V15%22/%3E%3Cpath d=%22M22.5 13V15%22/%3E%3C/g%3E%3C/svg%3E") 16 16, grabbing !important; }
+
+/* 접기 버튼 */
+.fold rect { fill: #fff; stroke: #D3D3CE; }
+.fold:hover rect, .fold:focus-visible rect { fill: #F3F3F1; stroke: #8A8A85; }
+.fold .tri { fill: #4A4A47; }
+.fold text { font-size: 12px; font-weight: 600; fill: #3A3A38; }
+.fold .chev { display: none; }
+
+/* 아직 안 지난 선도 색은 보이게 (예전 20%는 회색처럼 보였음) */
+.edge.future { opacity: .42; }
+.edge.past { opacity: .8; }
+
+/* 구간 카드 */
+.timeline { margin: 4px 0 8px; }
+.stg { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0 0 6px; overflow-x: auto; scroll-behavior: smooth; }
+.stg li { flex: 1 1 0; min-width: 120px; max-width: 220px; }
+.stg-b { display: flex; flex-direction: column; gap: 4px; width: 100%; height: 100%; min-height: 56px; padding: 8px 10px; border: 1px solid #DADAD5; background: #fff; text-align: left; cursor: pointer; color: var(--ink); }
+.stg-b:hover { border-color: #8A8A85; background: #FAFAF8; }
+.stg-top { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #5F5F5A; font-variant-numeric: tabular-nums; }
+.stg-top .lh-k { display: inline-grid; place-items: center; width: 16px; height: 16px; background: #1F1F1E; color: #fff; font-size: 11px; font-weight: 700; }
+.stg-top svg { margin-left: auto; color: #1F7A45; }
+.stg-nm { font-size: 13px; font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; }
+.stg-b.done { background: #F7F7F5; }
+.stg-b.done .stg-nm { color: #4A4A47; font-weight: 500; }
+.stg-b.on { background: #1F1F1E; border-color: #1F1F1E; color: #fff; }
+.stg-b.on .stg-top { color: #CFCFCA; }
+.stg-b.on .lh-k { background: #fff; color: #1F1F1E; }
+.lesson-strip { display: none !important; }
