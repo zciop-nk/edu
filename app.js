@@ -452,6 +452,7 @@
       var br = branchInfo();
       $("step-line").innerHTML = '<span class="sl-n">' + cur + '</span><span class="sl-body"><span class="sl-s" title="' + esc(stepSentence(curEdge).replace(/<[^>]+>/g, "")) + '">' + (br && br.at === cur ? '<i class="br-tag">갈림길</i>' : "") + stepSentence(curEdge) + '</span>' +
         '<span class="sl-m">' + stepMeta(curEdge) + '</span></span>';
+      glossify($("step-line").querySelectorAll(".sl-s"), 2);
     } else {
       $("step-line").innerHTML = '<span class="sl-body"><span class="sl-s muted">상자 왼쪽 위 숫자가 실행 순서예요. ▶ 재생이나 → 키로 한 단계씩 따라가고, 상자를 누르면 설명이 열려요.</span></span>';
     }
@@ -587,19 +588,19 @@
     var mp = mainPipe(), sc = scen(), N = sc.edge_ids.length, onMain = S.pipe === mp, html = "", acts = "";
     var stepBtn = function (k) { return '<button type="button" class="ms-step" data-step="' + k + '">' + k + '</button>'; };
     if (n === 1) {
-      html = '질문을 보내고 화면에 답이 뜨기까지를 처음부터 끝까지 따라가 봐요. 흐름도 위 <b>구간 카드 ' + stages().stg.length + '개</b>가 그 순서예요. ▶ 재생(속도는 2×로 맞춰 뒀어요)이나 → 키로 마지막 단계까지 가면 완료돼요.';
+      html = '질문이 화면 → 서버 → 외부 서비스를 거쳐 답이 되기까지, <b>구간 카드 ' + stages().stg.length + '개</b> 순서대로 ▶ 재생(2×)으로 끝까지 따라가 보세요. ' + tipChip("fe-be", "A·B·C 칸 차이") + '';
       acts = onMain ? '<span class="ms-prog">' + (S.step || 0) + ' / ' + N + '단계</span>' : "";
     } else if (n === 2) {
-      html = '<b>MOCK</b>은 검색·모델 없이 화면과 API 계약만 확인하고, <b>FIXTURE</b>는 합성 근거와 가짜 모델로 LCEL 체인을 끝까지 실행해요. 비교 표에서 한쪽에만 있는 상자를 눌러 보세요.';
+      html = '<b>MOCK</b>은 응답 모양만, <b>FIXTURE</b>는 가짜 데이터로 체인을 끝까지 돌려요. 비교에서 한쪽에만 있는 상자를 눌러 보세요. ' + tipChip("modes", "세 모드 한눈에") + '';
       acts = '<button type="button" class="btn sm" data-ms-act="cmp">' + (S.cmp ? "모드 비교 닫기" : "모드 비교 열기") + '</button>';
     } else if (n === 3) {
       var core = coreBlock(), occs = D.flow.occurrences.filter(function (o) { return o.pipeline_id === S.pipe && blocksOfOcc(o).indexOf(core.block_id) !== -1; })
         .sort(function (a, b) { return a.order - b.order; });
-      html = '오늘 새로 배우는 <b>' + esc(core.label) + '</b> 블록이 쓰이는 상자 ' + occs.length + '개가 흐름도에서 주황 테두리로 강조돼요. 하나를 눌러 무엇을 받고 무엇을 내보내는지 확인해 보세요.';
+      html = '오늘 핵심 <b>' + esc(core.label) + '</b>가 쓰이는 상자 ' + occs.length + '개가 주황 테두리예요. 하나를 눌러 받는 것 → 내보내는 것을 보세요. ' + tipChip("lc-lg", "LangChain vs LangGraph") + '';
       acts = occs.slice(0, 8).map(function (o) { return '<button type="button" class="ms-occ" data-occ="' + o.occurrence_id + '">' + esc(shortName(o.label)) + '</button>'; }).join("");
     } else if (n === 4) {
       if (S.mode !== "LIVE" || !onMain) {
-        html = 'LIVE는 실제 Embedding · Supabase · LLM을 부르는 경로를 코드 기준으로 보여 줘요(이 사이트가 실제로 부르지는 않아요).';
+        html = 'LIVE는 실제 Embedding · Supabase · LLM을 부르는 경로예요(이 사이트가 실제로 부르지는 않아요). ' + tipChip("embed-chat", "임베딩 vs 채팅 모델") + '';
         acts = '<button type="button" class="btn sm primary" data-ms-act="live">LIVE로 바꾸기</button>';
       } else {
         var g = extGroups();
@@ -607,11 +608,11 @@
         acts = g.map(function (x) { return '<span class="ms-ext"><b>' + esc(x.k) + '</b>' + x.steps.map(stepBtn).join("") + '</span>'; }).join("");
       }
     } else if (n === 5) {
-      html = '상자를 누르면 오른쪽 설명의 <b>코드·검증</b> 탭에서 GitHub 코드를 열 수 있어요. 강의 시점 커밋에 고정된 링크라 그때 코드 그대로 열려요. 함수 3개의 코드를 열어 보세요.';
+      html = '상자를 누르고 <b>코드·검증</b> 탭에서 강의 시점 GitHub 코드를 3개 열어 보세요.';
       acts = '<span class="ms-prog">' + Math.min(3, m.code.length) + ' / 3개</span>';
     } else if (n === 6) {
       var seen = seenAll(), br = branchInfo(), isErr = outcome(sc).grp !== "정상" && onMain;
-      html = '오류는 정상 답변과 <b>어디서 갈라지는지</b>를 보면 이해가 빨라요. 아래 순서대로 해 보세요.';
+      html = '오류는 정상 답변과 <b>어디서 갈라지는지</b>를 보면 이해가 빨라요. ' + tipChip("status", "HTTP 상태 코드") + '';
       acts = '<ol class="ms-steps"><li class="' + (isErr ? "ok" : "") + '"><span>① 오류·보류 시나리오 고르기</span><span class="ms-row">' + errScens().map(function (x) {
         var oc = outcome(x), on = x.scenario_id === S.scen, ok = seen[S.ch + "|" + x.scenario_id];
         return '<button type="button" class="ms-scen' + (on ? " on" : "") + '" data-ms-scen="' + x.scenario_id + '"' + (on ? ' aria-current="true"' : "") + ' title="' + esc(x.description || x.label) + '">' +
@@ -622,7 +623,8 @@
     }
     return '<p class="ms-text">' + html + '</p>' + (acts ? '<div class="ms-acts">' + acts + '</div>' : "");
   }
-  function renderMissions() {
+  function renderMissions() { renderMissions0(); glossify($("missions").querySelectorAll(".ms-text"), 3); }
+  function renderMissions0() {
     var el = $("missions");
     if (WIN || !D) { el.hidden = true; return; }
     var m = msGet(), list = missionList(), cur = list.filter(function (x) { return x.n === m.cur; })[0] || list[0];
@@ -1104,7 +1106,14 @@
         '<p>' + esc(m.text).replace(/\n/g, "<br>") + '</p></article>';
     }).join("") + '<button type="button" class="memo-add sm" data-memo-add="' + occId + '">＋ 메모 하나 더</button></section>';
   }
-  function renderDetail() {
+  function renderDetail() { renderDetail0(); glossify($("detail").querySelectorAll(".sum-1, .io div, .note-here, .desc, .ts-s, .facts dd, .gl-easy"), 6); }
+  function blockEasy(b) {
+    var id = GLA[b.label] || GLA[(b.label || "").split(/[\s/(·]/)[0]], g = id && GLI[id]; if (!g) return "";
+    var c = g.vs && GLC.filter(function (y) { return y.id === g.vs; })[0];
+    return '<p class="gl-easy" data-nogl><span class="gl-i" aria-hidden="true">i</span><span><b>쉽게 말해</b> ' + esc(g.s) + '</span></p>' +
+      (c ? '<p class="gl-easy-f">' + tipChip(c.id, c.t + " 비교") + '</p>' : "");
+  }
+  function renderDetail0() {
     var box = $("detail"), s = scen();
     var open = !!(S.block || S.node || S.cmp), was = !$("drawer").hidden;
     $("explorer").classList.toggle("has-drawer", open);
@@ -1118,7 +1127,7 @@
         .sort(function (x, y) { return x.order - y.order; });
       box.innerHTML = '<p class="kicker">Building Block · ' + esc(LEARN[b.learning_state] || b.learning_state) + '</p>' +
         '<h3>' + esc(b.label) + ' <span class="muted">' + esc(b.sublabel) + '</span></h3>' +
-        '<div class="bb-top">' + roleTag(b) + '</div>' + blockFoot(b) +
+        '<div class="bb-top">' + roleTag(b) + '</div>' + blockFoot(b) + blockEasy(b) +
         (en ? '<p class="desc">' + esc(en.why) + '</p>' : "") +
         group("구현 내용", '<p class="desc">' + esc(b.implementation_note) + '</p>') +
         group("이 경로에서 맞물리는 상자 (" + occs.length + "개)", occs.length ? '<ul class="plain">' + occs.map(function (o) {
@@ -1310,6 +1319,125 @@
       '<dt>그대로</dt><dd>' + c.unchanged_count + '개</dd></dl>' +
       '<p class="meta">다음 챕터가 공개되면 이 창에서 이전 챕터와 달라진 함수·연결을 보여 줍니다.</p>');
   }
+  // ---------- 용어 사전 · i 표시 ----------
+  var GL = window.GLOSS || [], GLC = window.GLOSS_CMP || [], GLG = window.GLOSS_GROUPS || [], GLI = {}, GLA = {}, GLRE = null;
+  GL.forEach(function (g) { GLI[g.id] = g; g.a.forEach(function (a) { GLA[a] = g.id; }); });
+  try {
+    GLRE = new RegExp(Object.keys(GLA).sort(function (a, b) { return b.length - a.length; }).map(function (k) {
+      var e = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return /^[A-Za-z]/.test(k) ? "(?<![A-Za-z0-9_])" + e + "(?![A-Za-z0-9_])" : "(?<![가-힣])" + e;
+    }).join("|"), "g");
+  } catch (e) { GLRE = null; }
+  function tipChip(cid, label) { return '<button type="button" class="tipchip" data-gloss-open="cmp-' + cid + '"><b>TIP</b>' + esc(label) + '</button>'; }
+  // 글 속 용어에 점선 밑줄 + i 표시. 같은 묶음 안에서는 용어마다 한 번만, 최대 max개
+  function glossify(roots, max) {
+    if (!GLRE || !roots) return;
+    var used = {}, n = 0; max = max || 4;
+    Array.prototype.forEach.call(roots.length !== undefined ? roots : [roots], function (root) {
+      var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: function (t) {
+        return t.parentNode.closest("a,button,code,kbd,input,textarea,svg,.gt,h3,.kicker,[data-nogl]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; } });
+      var nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
+      nodes.forEach(function (t) {
+        if (n >= max) return;
+        var s = t.nodeValue, hits = [], m; GLRE.lastIndex = 0;
+        while (n < max && (m = GLRE.exec(s))) { var id = GLA[m[0]]; if (used[id]) continue; used[id] = 1; n++; hits.push([m.index, m[0], id]); }
+        if (!hits.length) return;
+        var fr = document.createDocumentFragment(), last = 0;
+        hits.forEach(function (h) {
+          fr.appendChild(document.createTextNode(s.slice(last, h[0])));
+          var b = document.createElement("button"); b.type = "button"; b.className = "gt"; b.dataset.gt = h[2]; b.textContent = h[1];
+          b.setAttribute("aria-label", h[1] + " — 뜻 보기"); fr.appendChild(b); last = h[0] + h[1].length;
+        });
+        fr.appendChild(document.createTextNode(s.slice(last)));
+        t.parentNode.replaceChild(fr, t);
+      });
+    });
+  }
+  var gpT = null, gpPin = false, gpFor = null;
+  function gpHide() { clearTimeout(gpT); $("gpop").hidden = true; gpPin = false; gpFor = null; }
+  function gpShow(el, pin) {
+    var g = GLI[el.dataset.gt]; if (!g) return;
+    var p = $("gpop"), c = g.vs && GLC.filter(function (x) { return x.id === g.vs; })[0];
+    gpFor = el; gpPin = !!pin; clearTimeout(gpT);
+    p.innerHTML = '<div class="gp-h"><b>' + esc(g.t) + '</b><span>' + esc(g.en) + '</span><button type="button" class="ic" data-gp-x aria-label="용어 설명 닫기">✕</button></div>' +
+      '<p class="gp-s">' + esc(g.s) + '</p>' + (g.d ? '<p class="gp-d">' + esc(g.d) + '</p>' : "") +
+      (g.ex ? '<p class="gp-ex"><span>이 강의에서</span>' + esc(g.ex) + '</p>' : "") +
+      '<div class="gp-f">' + (c ? tipChip(c.id, c.t + " 비교") : "") + '<button type="button" class="text-btn" data-gloss-open="' + g.id + '">용어 사전에서 보기 →</button></div>';
+    p.hidden = false;
+    var r = el.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
+    var top = r.bottom + 8; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 8);
+    p.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; p.style.top = top + "px";
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target.closest(".gt");
+    if (t) { ev.preventDefault(); if (gpFor === t && gpPin) gpHide(); else gpShow(t, true); return; }
+    var o = ev.target.closest("[data-gloss-open]");
+    if (o) { gpHide(); if ($("modal").open && $("modal").classList.contains("m-gloss")) glJump(o.dataset.glossOpen); else glossModal(o.dataset.glossOpen); return; }
+    if (ev.target.closest("[data-gp-x]") || !ev.target.closest("#gpop")) { if (!$("gpop").hidden) gpHide(); }
+  });
+  document.addEventListener("mouseover", function (ev) {
+    if (gpPin || matchMedia("(hover: none)").matches) return;
+    var t = ev.target.closest(".gt");
+    if (t) { clearTimeout(gpT); gpT = setTimeout(function () { gpShow(t, false); }, 250); return; }
+    if (ev.target.closest("#gpop")) { clearTimeout(gpT); return; }
+    if (!$("gpop").hidden || gpT) { clearTimeout(gpT); gpT = setTimeout(function () { if (!gpPin) gpHide(); }, 200); }
+  });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && !$("gpop").hidden) { gpHide(); ev.stopPropagation(); } }, true);
+  addEventListener("scroll", function () { if (!$("gpop").hidden && !gpPin) gpHide(); }, true);
+
+  function glWhere(g) {
+    if (!D || ["ai", "lc", "next"].indexOf(g.g) === -1) return "";
+    var hit = D.flow.occurrences.filter(function (o) {
+      var sy = D.sym[o.symbol_id] || {}, txt = o.label + " " + (sy.description || "") + " " + (o.note || "");
+      return o.pipeline_id === S.pipe && g.a.some(function (a) { return txt.indexOf(a) !== -1; });
+    });
+    var inLabel = function (o) { return g.a.some(function (a) { return o.label.indexOf(a) !== -1; }) ? 0 : 1; };
+    hit.sort(function (a, b) { return inLabel(a) - inLabel(b) || a.order - b.order; });
+    if (!hit.length) return "";
+    return '<div class="gl-where"><span>흐름도에서 보기</span>' + hit.slice(0, 3).map(function (o) {
+      return '<button type="button" class="chip-btn" data-act="occ" data-occ="' + o.occurrence_id + '">' + esc(shortName(o.label)) + '</button>'; }).join("") +
+      (hit.length > 3 ? '<small class="muted">외 ' + (hit.length - 3) + '곳</small>' : "") + '</div>';
+  }
+  function glossModal(focus) {
+    var card = function (x) {
+      var c = x.vs && GLC.filter(function (y) { return y.id === x.vs; })[0];
+      return '<article class="gl-card" id="gl-' + x.id + '" data-gl-text="' + esc((x.t + " " + x.en + " " + x.a.join(" ") + " " + x.s + " " + (x.d || "")).toLowerCase()) + '">' +
+        '<h5>' + esc(x.t) + ' <small>' + esc(x.en) + '</small></h5><p>' + esc(x.s) + '</p>' + (x.d ? '<p class="gl-d">' + esc(x.d) + '</p>' : "") +
+        (x.ex ? '<p class="gp-ex"><span>이 강의에서</span>' + esc(x.ex) + '</p>' : "") + glWhere(x) +
+        (c ? '<div class="gl-also">' + tipChip(c.id, c.t + " 비교") + '</div>' : "") + '</article>';
+    };
+    var table = function (c) {
+      return '<div class="gl-cmp" id="cmp-' + c.id + '" data-gl-text="' + esc((c.t + " " + c.tip + " " + c.rows.map(function (r) { return r.join(" "); }).join(" ")).toLowerCase()) + '">' +
+        '<h5>' + esc(c.t) + '</h5><p class="gl-tip"><b>TIP</b>' + esc(c.tip) + '</p><div class="gl-tw"><table><thead><tr>' + c.cols.map(function (h) { return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
+        '</tr></thead><tbody>' + c.rows.map(function (r) { return '<tr>' + r.map(function (v, i) { return i ? '<td>' + esc(v) + '</td>' : '<th scope="row">' + esc(v) + '</th>'; }).join("") + '</tr>'; }).join("") + '</tbody></table></div></div>';
+    };
+    modal('<p class="kicker">개발을 처음 배우는 사람을 위한</p><h2>용어 사전</h2>' +
+      '<div class="gl-top"><input type="search" id="gl-q" placeholder="찾을 용어 (예: 임베딩, invoke, 503)" aria-label="용어 찾기" autocomplete="off">' +
+      '<nav class="gl-nav" aria-label="분류로 이동"><button type="button" data-gl-jump="gl-cmp">헷갈리는 짝 비교</button>' +
+      GLG.map(function (g) { return '<button type="button" data-gl-jump="gl-' + g[0] + '">' + esc(g[1]) + '</button>'; }).join("") + '</nav></div>' +
+      '<p class="gl-how">화면 곳곳의 <span class="gt gt-demo" aria-hidden="true">점선 밑줄</span> 단어를 누르면 뜻이 바로 떠요. 여기서는 전체를 모아 봐요.</p>' +
+      '<section class="gl-sec" id="gl-cmp"><h4>헷갈리기 쉬운 짝 비교</h4>' + GLC.map(table).join("") + '</section>' +
+      GLG.map(function (g) { return '<section class="gl-sec" id="gl-' + g[0] + '"><h4>' + esc(g[1]) + '</h4><div class="gl-list">' + GL.filter(function (x) { return x.g === g[0]; }).map(card).join("") + '</div></section>'; }).join("") +
+      '<p class="muted gl-empty" id="gl-empty" hidden>찾는 용어가 없어요. 다른 표기(영문·한글)로 찾아보세요.</p>');
+    $("modal").classList.add("m-gloss");
+    if (focus) setTimeout(function () { glJump(focus); }, 30); else setTimeout(function () { $("gl-q").focus(); }, 30);
+  }
+  function glJump(id) {
+    var el = document.getElementById(id.indexOf("cmp-") === 0 || id.indexOf("gl-") === 0 ? id : "gl-" + id); if (!el) return;
+    if ($("gl-q") && $("gl-q").value) { $("gl-q").value = ""; glFilter(""); }
+    el.scrollIntoView({ block: "start" }); el.classList.remove("hl"); void el.offsetWidth; el.classList.add("hl");
+  }
+  function glFilter(q) {
+    q = q.trim().toLowerCase(); var any = false;
+    document.querySelectorAll("#modal-body [data-gl-text]").forEach(function (el) { var ok = !q || el.dataset.glText.indexOf(q) !== -1; el.hidden = !ok; if (ok) any = true; });
+    document.querySelectorAll("#modal-body .gl-sec").forEach(function (s) { s.hidden = !s.querySelector("[data-gl-text]:not([hidden])"); });
+    $("gl-empty").hidden = any;
+  }
+  $("modal-body").addEventListener("input", function (ev) { if (ev.target.id === "gl-q") glFilter(ev.target.value); });
+  $("modal-body").addEventListener("click", function (ev) { var j = ev.target.closest("[data-gl-jump]"); if (j) glJump(j.dataset.glJump); });
+  $("modal").addEventListener("close", function () { $("modal").classList.remove("m-gloss"); });
+  $("open-gloss").addEventListener("click", function () { glossModal(); });
+
   // ---------- 알림 · 되돌리기 ----------
   var toastT = null, UNDO = null;
   function toast(html, ms) {
@@ -1376,6 +1504,7 @@
       '<li><b>학습 미션</b> 튜터님 권장 학습 순서 6단계입니다. 미션을 누르면 화면이 그 미션에 맞게 바뀌고, 무엇을 보면 되는지 알려 줘요. 다 했으면 <b>다 했으면 체크</b>를 직접 눌러 두세요(이 브라우저에만 저장). 화면이 바뀌어 보던 곳을 잃으면 아래 알림의 되돌리기를 누르세요.</li>' +
       '<li><b>조건 바꾸기</b> 경로·모드·시나리오는 평소엔 접혀 있어요. 결과 줄의 <b>경로·모드·시나리오 바꾸기</b>로 펼칩니다.</li>' +
       '<li><b>모드 비교</b> 모드 옆 버튼(또는 미션 ②)으로 오른쪽 패널에서 두 모드의 기본 시나리오를 나란히 봅니다. 한쪽에서만 실행되는 상자는 흐름도에 파란 점선으로 표시돼요.</li>' +
+      '<li><b>용어 사전 · i 표시</b> 점선 밑줄과 <b>i</b>가 붙은 단어를 누르면 뜻이 바로 떠요. <b>TIP</b> 버튼은 헷갈리기 쉬운 짝(LangChain vs LangGraph, MOCK·FIXTURE·LIVE 등)을 표로 비교해 줘요. 상단 <b>용어 사전</b>에서 전부 모아 볼 수 있어요.</li>' +
       '<li><b>찾기</b> / 키를 누르면 함수·상자 이름이나 오류(503, 422, 근거 없음)로 찾아 바로 갑니다.</li>' +
       '<li><b>복습 노트</b> 도구 막대 ⋯ 메뉴에서 내 메모를 챕터별 마크다운(.md)으로 받을 수 있어요.</li>' +
       '<li><b>전체 화면</b> 도구 막대의 전체 화면(F)으로 흐름도와 설명만 크게 봅니다. 설명 패널 왼쪽 경계를 끌면 폭이 바뀌어요.</li>' +
@@ -1505,6 +1634,7 @@
   $("tb-menu").addEventListener("click", function (ev) {
     var a = ev.target.closest("[data-menu]"); if (!a) return;
     $("tb-menu").hidden = true;
+    if (a.dataset.menu === "gloss") { glossModal(); return; }
     if (a.dataset.menu === "export") {
       var blob = new Blob([JSON.stringify({ app: "architecture-explorer", kind: "memos", version: 2, memos: memosAll() }, null, 2)], { type: "application/json" });
       var url = URL.createObjectURL(blob), link = document.createElement("a");
