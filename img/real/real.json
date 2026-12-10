@@ -1,1 +1,5 @@
-{}
+{
+  "input": [{ "src": "img/real/input-gemini.png", "service": "Google Gemini", "note": "질문 입력 첫 화면", "license": "퍼블릭 도메인", "url": "https://commons.wikimedia.org/wiki/File:Google_Gemini_screenshot.png" }],
+  "ok": [{ "src": "img/real/ok-perplexity.webp", "service": "Perplexity", "note": "출처 카드와 출처 번호가 붙은 답변", "license": "퍼블릭 도메인", "url": "https://commons.wikimedia.org/wiki/File:Perplexity_AI_What_is_Vilnius_screenshot.webp" }],
+  "5xx": [{ "src": "img/real/5xx-wikimedia-503.png", "service": "Wikimedia", "note": "서버가 바쁠 때 뜬 503 오류 페이지", "license": "CC BY-SA 4.0", "author": "Roshu Bangal", "url": "https://commons.wikimedia.org/wiki/File:Wikimedia_Server_Error_503.png" }]
+}

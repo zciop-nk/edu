@@ -899,7 +899,8 @@
   function realShots(key) {
     var shots = (REAL && REAL[key]) || [], links = REAL_LINKS[key] || [];
     return (shots.length ? '<div class="sx-shots">' + shots.map(function (x) {
-        return '<figure class="sx-shot"><a href="' + esc(x.src) + '" target="_blank" rel="noopener"><img src="' + esc(x.src) + '" alt="' + esc((x.service || "") + " " + (x.note || "")) + '" loading="lazy"></a><figcaption><b>' + esc(x.service || "") + '</b>' + esc(x.note || "") + (x.date ? ' · ' + esc(x.date) + ' 캡처' : "") + '</figcaption></figure>'; }).join("") + '</div>' : "") +
+        return '<figure class="sx-shot"><a href="' + esc(x.src) + '" target="_blank" rel="noopener"><img src="' + esc(x.src) + '" alt="' + esc((x.service || "") + " " + (x.note || "")) + '" loading="lazy"></a><figcaption><b>' + esc(x.service || "") + '</b>' + esc(x.note || "") + (x.date ? ' · ' + esc(x.date) + ' 캡처' : "") +
+          (x.license ? '<small>' + (x.author ? esc(x.author) + ' · ' : "") + esc(x.license) + (x.url ? ' · <a href="' + esc(x.url) + '" target="_blank" rel="noopener">위키미디어 공용 원본</a>' : "") + '</small>' : "") + '</figcaption></figure>'; }).join("") + '</div>' : "") +
       (links.length ? '<p class="sx-links">직접 열어 보기 ' + links.map(function (l) { return '<a href="' + l[1] + '" target="_blank" rel="noopener">' + l[0] + ' ↗</a>'; }).join("") + '</p>' : "");
   }
   function renderExplain() {

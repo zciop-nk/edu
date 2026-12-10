@@ -1941,3 +1941,6 @@ body.cls .ex-seg { display: none; }
 .sx-shot figcaption b { margin-right: 4px; color: var(--ink); }
 .sx-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px !important; color: #6B6B66 !important; }
 .sx-links a { font-weight: 700; color: var(--ink); text-underline-offset: 3px; }
+.sx-shot figcaption small { display: block; margin-top: 2px; font-size: 12px; color: #6B6B66; }
+.sx-shot figcaption small a { color: #3A3A38; }
+.sx-shots { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
