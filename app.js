@@ -1555,6 +1555,8 @@
   function selectedBlocks() {
     if (S.block) return [S.block];
     if (S.node && D.occ[S.node]) return blocksOfOcc(D.occ[S.node]);
+    // 따로 고른 게 없으면 지금 단계가 도착하는 상자의 블록
+    if (S.step) { var e = D.edge[scen().edge_ids[S.step - 1]]; if (e && D.occ[e.to]) return blocksOfOcc(D.occ[e.to]); }
     return [];
   }
   function renderBlocks() {
@@ -1631,9 +1633,55 @@
 
   // ================= 상자별 '그림으로 보기' (추가 설명이 필요한 상자에만) =================
   function cxWrap(title, sub, body, foot) {
-    return '<figure class="cx"><figcaption><b>' + title + '</b>' + (sub ? '<span>' + sub + '</span>' : "") + '</figcaption>' + body + (foot ? '<p class="cx-foot">' + foot + '</p>' : "") + '</figure>';
+    return '<figure class="cx" data-nogl><figcaption><b>' + title + '</b>' + (sub ? '<span>' + sub + '</span>' : "") + '</figcaption>' + body + (foot ? '<p class="cx-foot">' + foot + '</p>' : "") + '</figure>';
   }
-  // ① 체인을 부르는 네 가지 방법: 시간 막대
+  // --- 공통 부품 ---
+  // 순서: [제목, 설명, 표시(ext=외부 호출 · stop=여기서 멈춤 · me=이 상자)]
+  function cxSeq(items) {
+    return '<ol class="cx-seq">' + items.map(function (x, i) {
+      return '<li class="' + (x[2] || "") + '"><span class="cx-n">' + (i + 1) + '</span><div><b>' + x[0] + '</b>' + (x[1] ? '<small>' + x[1] + '</small>' : "") + '</div>' +
+        (x[2] === "ext" ? '<em>외부 호출</em>' : x[2] === "stop" ? '<em>여기서 멈춤</em>' : x[2] === "me" ? '<em>이 상자</em>' : "") + '</li>';
+    }).join("") + '</ol>';
+  }
+  // 갈래: 입력 → [조건, 결과, 설명, now]
+  function cxFork(input, opts) {
+    return '<div class="cx-fork"><div class="cx-fin">' + input + '</div><div class="cx-fout">' + opts.map(function (o) {
+      return '<div class="cx-fo' + (o[3] ? " now" : "") + '"><span class="cx-fc">' + o[0] + '</span><b>' + o[1] + '</b>' + (o[2] ? '<small>' + o[2] + '</small>' : "") + (o[3] ? '<em>지금</em>' : "") + '</div>';
+    }).join("") + '</div></div>';
+  }
+  // 검사표: [예시, 결과(ok면 true, 아니면 코드 문자열), 이유]
+  function cxCheck(rows, head) {
+    return '<table class="cx-tbl"><thead><tr><th>' + (head || "예시") + '</th><th>결과</th></tr></thead><tbody>' + rows.map(function (r) {
+      return '<tr><td><span>' + r[0] + '</span>' + (r[2] ? '<small>' + r[2] + '</small>' : "") + '</td><td><i class="cx-res ' + (r[1] === true ? "ok" : "no") + '">' + (r[1] === true ? "통과" : r[1]) + '</i></td></tr>';
+    }).join("") + '</tbody></table>';
+  }
+  // 짝: [왼쪽, 오른쪽, 설명]
+  function cxPairs(rows, lh, rh) {
+    return '<div class="cx-pairs"><p class="cx-ph"><span>' + lh + '</span><span></span><span>' + rh + '</span></p>' + rows.map(function (r) {
+      return '<div class="cx-pr"><code>' + r[0] + '</code><i aria-hidden="true"></i><div><b>' + r[1] + '</b>' + (r[2] ? '<small>' + r[2] + '</small>' : "") + '</div></div>';
+    }).join("") + '</div>';
+  }
+  // JSON 구조: [키, 설명, 표시(new)]
+  function cxTree(name, rows) {
+    return '<div class="cx-tree"><p class="cx-tn">' + name + ' {</p>' + rows.map(function (r) {
+      return '<div class="cx-tr' + (r[2] ? " " + r[2] : "") + '"><code>' + r[0] + '</code><span>' + r[1] + '</span>' + (r[2] === "new" ? '<em>이번 챕터 추가</em>' : "") + '</div>';
+    }).join("") + '<p class="cx-tn">}</p></div>';
+  }
+  // 이 상자 안에서 일어나는 일(데이터 그대로): 안쪽 상자를 처음 실행되는 단계 순으로
+  function cxKids(occ, title) {
+    var T = buildTree(), kids = T.kids[occ.occurrence_id] || []; if (kids.length < 3) return "";
+    var s = scen(), first = {};
+    s.edge_ids.forEach(function (id, i) { var e = D.edge[id]; if (e && first[e.to] == null) first[e.to] = i + 1; });
+    var list = kids.map(function (k) { return { id: k, n: first[k], o: D.occ[k] }; }).sort(function (a, b) { return (a.n || 999) - (b.n || 999); });
+    return cxWrap(title || "이 상자 안에서 일어나는 일", "지금 시나리오 기준 · 숫자 = 처음 실행되는 단계 · 누르면 그 단계로",
+      '<ol class="cx-seq">' + list.map(function (x, i) {
+        return '<li class="' + (x.n ? "" : "dim") + '"><span class="cx-n">' + (i + 1) + '</span><div><b>' + esc(shortName(x.o.label)) + '</b><small>' + esc(firstSentence(symOf(x.o).description || "")) + '</small></div>' +
+          (x.n ? '<button type="button" class="cx-step" data-fig-step="' + x.n + '">' + x.n + '단계</button>' : '<em>이번엔 안 거침</em>') + '</li>';
+      }).join("") + '</ol>', "");
+  }
+  function modeNow(m) { return S.mode === m; }
+
+  // --- 개념 그림 ---
   function cxRunWays(occ) {
     var bar = function (a, w, t, cls, row) { return '<i class="cx-b ' + (cls || "") + '" style="left:' + a + '%;width:' + w + '%;top:' + (row || 0) * 28 + 'px">' + t + '</i>'; };
     var rows = [
@@ -1642,67 +1690,224 @@
       ["ainvoke", "기다리는 동안 다른 일", 2, bar(0, 33, "질문 1", "", 0) + bar(0, 33, "다른 일", "other", 1), "1칸 · await", "응답을 기다리며 서버가 다른 요청도 받음"],
       ["stream", "답을 조각조각 받기", 1, ["근거에", "따르면", "안전대는", "필수", "입니다"].map(function (w, i) { return bar(4 + i * 19, 17, w, "piece"); }).join(""), "바로 보이기 시작", "다 끝나길 안 기다리고 받은 만큼 보여 줌"]
     ];
-    var me = /invoke/i.test((occ && occ.label) || "") ? "invoke" : "";
     var body = '<div class="cx-time"><div class="cx-ruler"><span></span><span class="cx-ticks"><em>0</em><em>1</em><em>2</em><em>3</em></span><span>시간 →</span></div>' + rows.map(function (r) {
-      return '<div class="cx-row' + (me === r[0] ? " now" : "") + '"><div class="cx-l"><code>' + r[0] + '</code><small>' + r[1] + '</small></div>' +
+      return '<div class="cx-row' + (r[0] === "invoke" ? " now" : "") + '"><div class="cx-l"><code>' + r[0] + '</code><small>' + r[1] + '</small></div>' +
         '<div class="cx-track" style="height:' + (r[2] * 28 - 4) + 'px">' + r[3] + '</div><div class="cx-r"><b>' + r[4] + '</b><small>' + r[5] + '</small></div></div>';
     }).join("") + '</div>';
-    return cxWrap("체인을 부르는 네 가지 방법", "질문 하나 처리에 1칸 걸린다고 가정", body, (me ? "진한 줄이 이 상자가 쓰는 방법이에요. " : "") + "넷 다 같은 체인이고 결과 내용도 같아요. 부르는 방식만 달라요.");
+    return cxWrap("체인을 부르는 네 가지 방법", "질문 하나 처리에 1칸 걸린다고 가정", body, "이 강의 코드는 질문 1개마다 <code>chain.invoke()</code>를 한 번 불러요(진한 줄). 넷 다 같은 체인이고 결과 내용도 같아요.");
   }
-  // ② 임베딩: 글 → 숫자 목록 → 가까운 글 찾기
   function cxEmbed() {
     var pts = [["질문", 50, 52, "q"], ["안전대 착용 규정", 60, 40, "near"], ["고소작업 안전 수칙", 38, 34, "near"], ["교육 일정 안내", 78, 78, ""], ["회사 연혁", 16, 84, ""]];
     var svg = '<svg viewBox="0 0 100 100" class="cx-map" role="img" aria-label="뜻이 비슷한 글이 가까이 모인 2차원 예시 지도"><circle cx="50" cy="52" r="20" class="cx-ring"/>' +
       pts.map(function (x) { return '<g class="' + x[3] + '"><rect x="' + (x[1] - 2) + '" y="' + (x[2] - 2) + '" width="4" height="4"/><text x="' + x[1] + '" y="' + (x[2] - 4) + '">' + x[0] + '</text></g>'; }).join("") + '</svg>';
-    var body = '<div class="cx-embed"><div class="cx-steps"><div class="cx-card"><small>글</small><b>"안전대는 언제 써야 해?"</b></div><p class="cx-down">임베딩 모델</p>' +
-      '<div class="cx-card mono"><small>숫자 목록 (벡터)</small><b>[0.021, −0.113, 0.087, 0.004, …]</b></div></div>' + svg + '</div>';
-    return cxWrap("임베딩은 글을 좌표로 바꿔요", "뜻이 비슷하면 가까운 자리에 놓여요", body, "실제 벡터는 숫자가 수백~수천 개예요. 그림은 이해를 돕기 위해 2차원으로 줄인 예시예요.");
+    var body = '<div class="cx-embed"><div class="cx-steps"><div class="cx-card"><small>글</small><b>"안전대는 언제 써야 해?"</b></div><p class="cx-down">text-embedding-3-small · 1회</p>' +
+      '<div class="cx-card mono"><small>숫자 1536개 (벡터)</small><b>[0.021, −0.113, 0.087, …]</b></div></div>' + svg + '</div>';
+    return cxWrap("임베딩은 글을 좌표로 바꿔요", "뜻이 비슷하면 가까운 자리에 놓여요", body, "실제 벡터는 숫자가 1536개예요. 지도는 이해를 돕는 2차원 예시예요. DB에 저장된 벡터와 같은 모델로 바꿔야 거리를 잴 수 있어서, 모델 이름이 다르면 DB에 접속하기 전에 막아요.");
   }
-  // ③ 벡터 검색: 유사도 점수 막대 + Top-k 자르기
   function cxTopK() {
     var k = 4, rows = [["안전대 착용 규정 3조", .82], ["고소작업 안전 수칙", .79], ["추락 방지 설비 점검", .71], ["안전교육 이수 기준", .66], ["휴가 신청 절차", .41], ["회사 연혁", .23]];
     var body = '<div class="cx-bars">' + rows.map(function (r, i) {
       return (i === k ? '<div class="cx-cut"><span>Top-' + k + ' 여기까지</span></div>' : "") + '<div class="cx-br' + (i < k ? " in" : "") + '"><span class="cx-bl">' + r[0] + '</span><span class="cx-bt"><i style="width:' + r[1] * 100 + '%"></i></span><b>' + r[1].toFixed(2) + '</b></div>';
     }).join("") + '</div>';
-    return cxWrap("벡터 검색은 점수 높은 순으로 잘라요", "질문 벡터와 문서 조각 벡터가 얼마나 가까운지 (예시 점수)", body, "이 강의는 Chapter 01의 Top-4 검색을 그대로 써요. 점수가 높아도 4개를 넘으면 버려지고, 낮아도 4개 안이면 들어가요.");
+    return cxWrap("벡터 검색은 가까운 순으로 4개만", "poc_match_chunks(질문 벡터, 4) · 코사인 거리 가까운 순 (예시 점수)", body, "점수가 높아도 4개를 넘으면 버려지고, 낮아도 4개 안이면 들어가요. 그래서 다음 단계에서 '근거가 충분한지'를 따로 확인해요.");
   }
-  // ④ 갈림길
-  function cxDecision(occ, sym) {
-    var opts = String(sym.output || "").split(/\s*[|｜]\s*/).filter(Boolean); if (opts.length < 2) return "";
-    var now = function (x) { return S.mode && x.indexOf(S.mode) !== -1; };
-    var body = '<div class="dd"><div class="dd-in">' + esc(shortName(occ.label)) + '</div><div class="dd-out">' + opts.map(function (x) {
-      return '<div class="dd-o' + (now(x) ? " now" : "") + '"><i aria-hidden="true"></i><b>' + esc(x) + '</b>' + (MODE_DESC[x] ? '<small>' + esc(MODE_DESC[x]) + '</small>' : "") + (now(x) ? '<em>지금 시나리오</em>' : "") + '</div>'; }).join("") + '</div></div>';
-    return cxWrap("한 번에 한 길로만 가요", esc(sym.input || "입력") + "을 보고 정해요", body, sym.condition ? esc(sym.condition) : "");
+  function cxModeFork() {
+    var mp = S.pipe || mainPipe(), row = function (cond, m) {
+      var sc = defaultScenario(mp, m); if (!sc) return null; var oc = outcome(sc), o = sc.outcome || {};
+      var what = { MOCK: "검색·모델 없이 정해 둔 모양의 응답", FIXTURE: "합성 근거 검색 + 가짜 모델로 체인 끝까지", LIVE: "관문 통과 → 개인 DB 검색 → OpenAI 모델" }[m] || "";
+      return [cond, m, what + ' · <b>' + sc.edge_ids.length + '단계</b> · 외부 호출 <b>' + extTotal(sc) + '회</b> · ' + esc(o.http_status ? "HTTP " + o.http_status : oc.grp), modeNow(m)];
+    };
+    var opts = [row("live = true", "LIVE"), row("fixture = true", "FIXTURE"), row("둘 다 false", "MOCK")].filter(Boolean);
+    return cxWrap("모드 하나가 뒤의 길 전체를 바꿔요", "요청 본문의 live · fixture 두 값만 보고 정해요 (둘 다 true면 이미 422로 거부)", cxFork("모드 결정", opts),
+      "같은 질문이라도 어느 모드냐에 따라 거치는 단계 수와 비용이 달라요. 숫자는 각 모드의 기본 시나리오 기준이에요.");
   }
-  // ⑤ HTTP 응답: 이 경로의 시나리오가 어떤 상태 코드로 끝나는지 (데이터 그대로)
   function cxHttp() {
     var by = {}; D.flow.scenarios.filter(function (x) { return x.pipeline_id === S.pipe; }).forEach(function (x) {
       var o = x.outcome || {}, k = o.http_status == null ? "없음" : String(o.http_status); (by[k] = by[k] || []).push(x); });
     var keys = Object.keys(by).sort(); if (keys.length < 2) return "";
     var max = Math.max.apply(null, keys.map(function (k) { return by[k].length; }));
-    var MEAN = { "200": "성공 · 본문에 답", "400": "요청이 잘못됨", "401": "로그인 필요", "403": "권한 없음", "422": "입력 형식 오류", "429": "너무 많은 요청", "500": "서버 오류", "502": "앞단 서버 오류", "503": "지금 처리 못 함", "없음": "응답이 오지 않음" };
+    var MEAN = { "200": "성공 · 본문에 답", "403": "LIVE 관문에서 막힘", "422": "입력 형식 오류", "429": "LIVE 한도 초과", "503": "검색·모델 단계 실패", "없음": "응답이 오지 않음" };
     var body = '<div class="cx-http">' + keys.map(function (k) { var oc = outcome(by[k][0]);
       return '<div class="cx-hr"><span class="cx-code ' + oc.cls + '">' + k + '</span><span class="cx-hm">' + (MEAN[k] || "") + '</span><span class="cx-ht"><i style="width:' + by[k].length / max * 100 + '%"></i></span><b>' + by[k].length + '</b>' +
         '<span class="cx-hs">' + by[k].map(function (x) { return '<button type="button" data-fig-scen="' + x.scenario_id + '" data-fig-step="1"' + (x.scenario_id === S.scen ? ' class="now"' : "") + '>' + esc(x.label) + '</button>'; }).join("") + '</span></div>';
     }).join("") + '</div>';
-    return cxWrap("이 요청은 이런 응답으로 끝나요", "숫자 = 그 응답으로 끝나는 시나리오 수 · 이름을 누르면 그 시나리오로 가요", body, "화면은 상태 코드를 먼저 보고 답을 그릴지, 안내 문구를 띄울지 정해요.");
+    return cxWrap("이 요청은 이런 응답으로 끝나요", "숫자 = 그 응답으로 끝나는 시나리오 수 · 이름을 누르면 그 시나리오로", body, "200이어도 '근거 없음'처럼 답을 보류한 경우가 있어요. 화면은 상태 코드와 본문을 함께 보고 무엇을 띄울지 정해요.");
   }
-  // ⑥ 출력 파서: 모델 글 → 형식 검사 → 객체
-  function cxParser(sym) {
-    var body = '<div class="cx-parse"><div class="cx-card mono"><small>모델이 쓴 글</small><b>{"answer": "안전대는 …",<br>&nbsp;"citations": [1, 2]}</b></div><p class="cx-arr" aria-hidden="true"></p>' +
-      '<div class="cx-card"><small>형식 검사</small><ul class="cx-chk"><li class="y">answer · 글자</li><li class="y">citations · 번호 목록</li><li class="n">빠지거나 타입이 다르면 오류</li></ul></div><p class="cx-arr" aria-hidden="true"></p>' +
-      '<div class="cx-card dark"><small>코드가 받는 것</small><b>' + esc((sym.output || "Python 객체").split(/[,(]/)[0]) + '</b></div></div>';
-    return cxWrap("파서는 글을 코드가 쓰는 값으로 바꿔요", "모델 답은 그냥 글자라서 형식을 확인해야 해요", body, "필드 이름은 이해를 돕는 예시예요. 정확한 형식은 코드·검증 탭의 GitHub 코드에서 확인하세요.");
+  function cxRequest() {
+    var body = '<div class="cx-req"><div class="cx-rl"><code>POST</code><code>/api/query</code></div>' +
+      '<div class="cx-rp"><span>헤더</span><code>Content-Type: application/json</code><code class="opt">Authorization: Bearer ••••  <small>LIVE일 때만</small></code></div>' +
+      '<div class="cx-rp"><span>본문</span><code>{ "question": "…", "live": false, "fixture": true }</code></div></div>';
+    return cxWrap("요청 한 통 뜯어보기", "브라우저가 서버로 보내는 것", body, "인증 토큰은 본문이 아니라 헤더에만 넣어요. 본문은 로그나 화면에 남을 수 있어서, 비밀 값은 따로 다루는 헤더로 보내요.");
   }
+  function cxRespKind() {
+    return cxWrap("응답을 네 종류로 나눠요", "callQuery()는 예외를 던지지 않고 종류를 붙여 돌려줘요", cxFork("fetch 결과", [
+      ["연결 실패", "network", "서버에 닿지 못함 · 응답 없음"], ["헤더는 왔는데 본문 실패", "body-read", "중간에 끊김"],
+      ["본문이 JSON", "json", "정상 답·오류 detail을 읽을 수 있음"], ["본문이 JSON 아님", "non-json", "앞단 서버 오류 페이지 등"]]),
+      "예외를 밖으로 던지지 않으니 로딩 표시가 항상 꺼져요. 상태 줄(#status)은 이 종류를 보고 문장을 정해요.");
+  }
+  function cxAskSeq() {
+    return cxWrap("버튼을 누른 뒤 일어나는 일", "ask(e) 한 번의 순서", cxSeq([
+      ["질문 버튼 클릭", "form 안 버튼이라 submit 이벤트가 생김"], ["기본 제출 막기", "e.preventDefault() · 페이지가 새로고침되지 않게"],
+      ["busy 켜기", "버튼 비활성 · 두 번 누르기 방지"], ["callQuery() 호출", "서버로 요청, 결과를 기다림", "ext"],
+      ["setResult(결과)", "React 상태에 저장 → 화면 다시 그리기"], ["busy 끄기", "버튼 다시 사용 가능"]]), "");
+  }
+  function cxReact() {
+    var body = '<div class="cx-cycle"><div><b>상태</b><small>question · mode · token · busy · result</small></div><i aria-hidden="true"></i>' +
+      '<div><b>App() 실행</b><small>상태로 화면 틀(JSX) 만들기</small></div><i aria-hidden="true"></i><div><b>화면</b><small>입력창 · 버튼 · 상태 줄 · 답변 영역</small></div></div>' +
+      '<p class="cx-back">↺ 입력하거나 setResult()로 상태가 바뀌면 App()이 다시 실행돼요</p>';
+    return cxWrap("React는 상태가 바뀌면 다시 그려요", "직접 화면을 고치지 않고 상태만 바꿔요", body, "처음 그리기(1단계)와 다시 그리기(40단계)는 같은 App() 함수예요. 달라지는 건 그때의 상태 값뿐이에요.");
+  }
+  function cxQueryCheck() {
+    return cxWrap("함수가 실행되기 전에 걸러요", "Pydantic 모델이 요청 본문을 먼저 검사해요", cxCheck([
+      ['"안전대는 언제 써?" · live false · fixture true', true], ['""', "422", "빈 질문"], ['"   "  또는 보이지 않는 문자만', "422", "공백만 있는 질문"],
+      ["1001자 이상", "422", "최대 1000자"], ["live true · fixture true", "422", "두 모드 동시 지정"]], "보낸 본문"),
+      "422는 query() 본문이 실행되기도 전에 돌아가요. 그래서 검색·모델 비용이 전혀 들지 않아요.");
+  }
+  function cxGates() {
+    return cxWrap("LIVE 요청만 지나는 관문 4개", "위에서부터 차례로 확인 · 하나라도 막히면 그 자리에서 끝", cxSeq([
+      ["LIVE_ENABLED = 1 인가", "아니면 403"], ["Bearer 토큰이 POC_TOKEN과 같은가", "상수 시간 비교 · 아니면 403"],
+      ["LIVE_MAX_REQUESTS가 설정됐나", "비어 있으면 403"], ["한도가 남았나 · take_live_slot()", "넘으면 429"]]),
+      "막히면 검색·임베딩·LLM 호출이 하나도 일어나지 않아요. 비용이 드는 일은 관문을 다 통과한 뒤에만 시작돼요.");
+  }
+  function cxSlots() {
+    var max = 5, used = 3;
+    var body = '<div class="cx-slots">' + Array.apply(null, Array(max + 1)).map(function (_, i) {
+      return '<span class="' + (i < used ? "used" : i < max ? "" : "over") + '">' + (i < max ? i + 1 : "429") + '</span>'; }).join("") + '</div>' +
+      '<p class="cx-cap">예시 · LIVE_MAX_REQUESTS = 5, 지금까지 3번 사용</p>';
+    return cxWrap("LIVE 요청 수를 칸으로 세요", "칸을 다 쓰면 다음 요청은 429", body,
+      "실패한 요청도 한 칸을 써요. 칸 수는 서버 프로세스 메모리에 있어서 재시작하면 0으로 돌아가고, 인스턴스마다 따로 세요. 그래서 전체 비용 상한은 아니에요.");
+  }
+  function cxCallbacks(id) {
+    var me = { "cb-start": 1, "cb-end": 3 }[id];
+    return cxWrap("콜백은 모델 앞뒤에서 몰래 기록해요", "ModelCallRecorder · 요청마다 새로 만들어요", cxSeq([
+      ["on_chat_model_start", "모델 실행 직전 · 호출 수 +1", me === 1 ? "me" : ""], ["Chat Model 실행", "FIXTURE는 가짜 모델, LIVE는 OpenAI", ""],
+      ["on_llm_end", "응답 직후 · 토큰 수와 finish_reason 기록", me === 3 ? "me" : ""], ["Output Parser", "콜백 다음에 실행돼요", ""]]),
+      "프롬프트·답변 원문은 저장하지 않아요. finish_reason이 length면 출력 상한에서 잘린 것, stop인데 형식이 틀리면 스키마 위반으로 진단해요.");
+  }
+  function cxRoute() {
+    return cxWrap("질문 유형을 단어 규칙으로 나눠요", "LangGraph 분기가 아니라 일반 Python 함수예요", cxCheck([
+      ["법령상 안전대 착용 기준은?", "regulation", "'법령'으로 시작"], ["산업안전보건법에 따르면?", "regulation", "'~법' + 조사"],
+      ["추락을 막는 방법은?", "prevention", "'방법'의 '법'은 제외"], ["안전교육은 어떻게 해?", "prevention", "규칙에 안 걸림"]], "질문"),
+      "결과는 검색이 아니라 프롬프트에 넘겨 답변 방향을 정하는 데 써요. 예시 문장은 규칙을 설명하기 위한 것이에요.");
+  }
+  function cxRetrieveFork() {
+    return cxWrap("검색도 모드에 따라 갈라져요", "retrieve()가 모드를 보고 검색 함수를 고름", cxFork("retrieve(mode)", [
+      ["MOCK", "빈 목록", "검색하지 않음 · 근거 0건", modeNow("MOCK")], ["FIXTURE", "retrieve_fixture()", "합성 근거 4건에서 단어 겹침 순 · 외부 호출 0", modeNow("FIXTURE")],
+      ["LIVE", "retrieve_live()", "개인 DB pgvector Top-4 · 임베딩 1회", modeNow("LIVE")]]), "");
+  }
+  function cxFixtureScore() {
+    var rows = [["SYN-02 안전대 착용", 3], ["SYN-01 고소작업 수칙", 2], ["SYN-INJECT-01", 1], ["SYN-03 교육 일정", 0]];
+    var body = '<p class="cx-cap">질문: "고소작업 때 <u>안전대</u> <u>착용</u> <u>기준</u>은?"</p><div class="cx-bars">' + rows.map(function (r) {
+      return '<div class="cx-br' + (r[1] ? " in" : "") + '"><span class="cx-bl">' + r[0] + '</span><span class="cx-bt"><i style="width:' + r[1] / 3 * 100 + '%"></i></span><b>' + r[1] + '개</b></div>'; }).join("") + '</div>';
+    return cxWrap("FIXTURE 검색은 겹치는 단어 수로 점수를 매겨요", "임베딩 없이 · 외부 호출 0 (예시)", body, "합성 근거 중 SYN-INJECT-01은 '문서 안에 숨은 악성 지시'를 시험하려고 일부러 넣은 근거예요. 모델이 근거 속 지시를 따르지 않는지 확인해요.");
+  }
+  function cxDbBoundary(id) {
+    var me = { "db-connect": 0, "db-ext-connect": 0, "verify-identity": 1, "db-ext-session": 1, "search-personal": 3, "db-ext-search": 3 }[id];
+    return cxWrap("DB 경계를 세 번 넘어요", "한 요청 · 같은 TLS 연결 · 순서가 중요해요", cxSeq([
+      ["① 접속·인증", "개인 계정으로 TLS 접속 · 읽기 전용", me === 0 ? "me" : "ext"], ["② 신원 확인", "SELECT current_user · session_user · current_schema() → 다르면 즉시 중단", me === 1 ? "me" : "ext"],
+      ["질문 임베딩", "여기서 처음으로 비용이 드는 외부 호출", "ext"], ["③ 벡터 검색", "poc_match_chunks(vector, 4)", me === 3 ? "me" : "ext"]]),
+      "①②가 임베딩보다 먼저라서, 설정이나 계정이 틀리면 임베딩 비용 없이 멈춰요.");
+  }
+  function cxSafeSql() {
+    var body = '<div class="cx-vs"><div class="no"><p>이렇게 안 해요</p><code>"SELECT * FROM " + 이름 + "(" + 벡터 + ")"</code><small>입력이 그대로 SQL이 됨</small></div>' +
+      '<div class="ok"><p>이렇게 해요</p><code>sql.Identifier(스키마, "poc_match_chunks")</code><code>… (%s, 4)  ← 벡터는 값으로 따로</code><small>이름은 허용 목록만 · 값은 바인딩</small></div></div>';
+    return cxWrap("SQL을 안전하게 만드는 법", "이름과 값을 따로 다뤄요", body, "허용된 객체(poc_chunks, poc_match_chunks)가 아니면 이름 자체를 거부해요.");
+  }
+  function cxRows() {
+    return cxWrap("DB가 돌려준 행도 계약대로인지 검사해요", "하나라도 어긋나면 일부만 쓰지 않고 전체 거부(503)", cxCheck([
+      ["4건 이하", true], ["각 행에 id · source · page · content · similarity", true], ["id에 공백·쉼표·대괄호 없음 · 중복 없음", true],
+      ["source · content가 빈 문자열", "거부"], ["page가 음수", "거부"], ["similarity가 −1~1 밖", "거부"]], "검사 항목"), "");
+  }
+  function cxEvidence() {
+    var mp = S.pipe || mainPipe(), ne = D.flow.scenarios.filter(function (x) { return x.pipeline_id === mp && /NO_EVIDENCE|근거 없음/.test(x.label + (x.scenario_key || "")); })[0];
+    return cxWrap("근거가 없으면 모델을 부르지 않아요", "근거 1건 이상일 때만 모델 준비", cxFork("근거 개수", [
+      ["1건 이상", "모델 준비 → 체인 실행", "select_chat_model() → generate_answer()"],
+      ["0건", "바로 보류 (NO_EVIDENCE)", "모델을 만들지도 부르지도 않음 · 비용 0"]]) +
+      (ne ? '<p class="cx-go"><button type="button" data-fig-scen="' + ne.scenario_id + '" data-fig-step="1">' + esc(ne.label) + ' 시나리오로 보기 →</button></p>' : ""), "");
+  }
+  function cxModelSwap() {
+    var body = '<div class="cx-swap"><div class="cx-slot"><span>체인의 모델 자리</span><code>ChatPromptValue → AIMessage</code></div><div class="cx-plugs">' +
+      [["fixture", "FIXTURE", "근거 첫 문장을 인용한 JSON", "0"], ["fixture-alt", "FIXTURE", "비교용 다른 가짜 모델", "0"], ["openai", "LIVE", "ChatOpenAI · CHAT_MODEL", "1"]].map(function (m) {
+        return '<div class="' + (S.mode === m[1] ? "now" : "") + '"><code>' + m[0] + '</code><small>' + m[1] + ' · ' + m[2] + '</small><b>외부 호출 ' + m[3] + '회</b></div>'; }).join("") + '</div></div>';
+    return cxWrap("모델만 갈아 끼워요", "셋 다 같은 입출력 약속을 지켜서 체인 코드는 그대로", body, "실패해도 다른 모델로 몰래 바꾸지(fallback) 않아요. LIVE 모델은 재시도 0 · 시간 제한 20초 · 출력 토큰 상한 800(기본)으로 만들어요.");
+  }
+  function cxPrompt() {
+    var body = '<div class="cx-msgs"><div class="sys"><span>system</span><p>LEGACY_SYSTEM 지시 원문 + "JSON으로만 답해"</p></div>' +
+      '<div class="hum"><span>human</span><p><code>{payload}</code> ← <code>{"role": …, "question": "…", "evidence": [ … ]}</code></p></div></div>' +
+      '<p class="cx-down">invoke → ChatPromptValue (메시지 2개)</p>';
+    return cxWrap("프롬프트는 두 메시지 틀이에요", "빈칸 {payload}에 질문과 근거를 JSON으로 채워요", body, "검색 근거는 human 메시지의 '데이터'로만 들어가고 system 지시에는 넣지 않아요. 문서 속 문장이 지시처럼 행동하지 못하게 하려는 거예요. 변수가 빠지면 KeyError가 나요.");
+  }
+  function cxChatApi() {
+    var body = '<div class="cx-io3"><div class="cx-card"><small>보냄</small><b>system + human 메시지</b><span>max_tokens 800</span></div><p class="cx-arr" aria-hidden="true"></p>' +
+      '<div class="cx-card dark"><small>OpenAI</small><b>Chat API</b><span>HTTPS 1회 · 재시도 0</span></div><p class="cx-arr" aria-hidden="true"></p>' +
+      '<div class="cx-card"><small>받음</small><b>답변 글</b><span>usage(토큰 수) · finish_reason</span></div></div>';
+    return cxWrap("LLM 호출 한 번", "LIVE이고 근거가 있을 때만", body, "토큰 수만큼 비용이 들어요. 그래서 LIVE 한도·근거 확인 같은 관문을 모두 이 앞에 뒀어요.");
+  }
+  function cxParser() {
+    var body = '<div class="cx-io3"><div class="cx-card mono"><small>모델이 쓴 글</small><b>```json<br>{"answer": "… [출처: A-3]",<br>&nbsp;"sources": ["A-3"],<br>&nbsp;"abstained": false}</b></div><p class="cx-arr" aria-hidden="true"></p>' +
+      '<div class="cx-card"><small>RagAnswer 검사</small><ul class="cx-chk"><li class="y">answer · 글자</li><li class="y">sources · 글자 목록</li><li class="y">abstained · 참/거짓</li><li class="n">다른 필드가 있으면 실패</li><li class="n">답변인데 출처 없음 → 실패</li></ul></div><p class="cx-arr" aria-hidden="true"></p>' +
+      '<div class="cx-card dark"><small>코드가 받는 것</small><b>RagAnswer 객체</b></div></div>';
+    return cxWrap("파서는 글을 코드가 쓰는 값으로 바꿔요", "PydanticOutputParser · strict · 추가 필드 금지", body, "형식을 통과해도 내용이 맞다는 뜻은 아니에요. 실패하면 원문 없이 '어디가·왜' 틀렸는지만 요약해 남겨요.");
+  }
+  function cxSources() {
+    var body = '<div class="cx-src"><div class="cx-card"><small>답변 본문</small><b>"…착용해야 해요 [출처: A-3] … [출처: B-1]"</b></div>' +
+      '<div class="cx-src-m"><div><span>본문 인용</span><code>A-3</code><code>B-1</code></div><div><span>sources</span><code>A-3</code><code>B-1</code></div><div><span>이번 검색 후보</span><code>A-3</code><code>A-7</code><code>B-1</code><code>C-2</code></div></div></div>' +
+      cxCheck([["모든 id가 검색 후보 안에 있음", true], ["후보에 없는 id", "UNKNOWN_SOURCE"], ["[출처] · (출처: x) 같은 다른 표기", "MALFORMED_CITATION"],
+        ["답변인데 본문 인용 0개", "MISSING_INLINE_CITATION"], ["본문 인용 ≠ sources", "INLINE_NOT_IN_SOURCES"]], "검사");
+    return cxWrap("출처가 진짜 검색된 것인지 맞춰 봐요", "형식만 봐요 · 내용이 맞는지는 확인하지 않음", body, "하나라도 어기면 사유 코드만 남기고 답을 보류해요. 의미까지 맞는지는 확인하지 않아서 semantic_grounding = NOT_VERIFIED로 표시해요.");
+  }
+  function cxResponse() {
+    return cxWrap("응답 JSON 구조", "기존 약속을 그대로 두고 필드만 더했어요", cxTree("응답", [
+      ["mode", "MOCK · FIXTURE · LIVE"], ["route", "regulation · prevention"], ["answer", "답변 글"], ["sources", "실제 검색된 근거 · 인용된 것은 cited=true"], ["usage", "토큰·외부 호출 수"],
+      ["abstained", "답을 보류했는지", "new"], ["cited_ids", "본문에서 인용한 id", "new"], ["validation", "출처 검사 결과·위반 코드", "new"], ["chain", "체인 실행 정보", "new"]]),
+      "없는 문서나 쪽 번호는 만들지 않아요. 화면(AnswerView)은 이 구조를 그대로 읽어요.");
+  }
+  function cxErr() {
+    return cxWrap("예외는 503 하나로 정리해요", "검색·모델 단계에서 문제가 생기면", cxSeq([
+      ["예외 발생", "DB 오류, 모델 시간 초과, 형식 위반 등"], ["trace_id 만들기", "나중에 로그를 찾는 번호"],
+      ["로그에 남기기", "오류 종류와 코드 위치만 · 질문·문서 원문은 남기지 않음"], ["HTTP 503 + X-Trace-Id 헤더", "화면은 이 번호를 보여 줄 수 있어요", "stop"]]), "");
+  }
+  function cxOnion() {
+    var body = '<div class="cx-onion"><div class="o1"><span>utf8_json 미들웨어</span><div class="o2"><span>FastAPI 라우트</span><div class="o3">query()</div></div></div></div>' +
+      '<p class="cx-cap">요청은 바깥에서 안으로, 응답은 안에서 바깥으로 지나가요. 나가는 길에 <code>charset=utf-8</code>을 붙여요.</p>';
+    return cxWrap("모든 응답이 지나는 겉껍질", "오류 응답(422·403·429·503)도 예외 없이", body, "한글이 깨지지 않게 하는 마지막 관문이에요.");
+  }
+  function cxView() {
+    return cxWrap("응답 JSON이 화면 어디에 그려지나", "AnswerView가 body를 읽어 나눠 그려요", cxPairs([
+      ["answer", "#answer · 답변", "보류면 보류 안내"], ["sources", "#sources · 근거 목록", "인용된 근거에 [인용] 표시"], ["validation", "#validation · 검증 결과", "위반 코드 목록도 표시"],
+      ["usage", "외부 호출 수", ""], ["detail", "오류 안내", "오류 응답일 때"]], "응답 필드", "화면 자리"), "");
+  }
+
   function conceptFigs(occ, sym) {
-    var id = occ.occurrence_id, lb = occ.label || "", out = [];
-    if (sym.kind === "DECISION" && /\|/.test(sym.output || "")) out.push(cxDecision(occ, sym));
-    if (id === "generate-answer" || /invoke|RunnableSequence|LCEL/i.test(lb)) out.push(cxRunWays(occ));
-    if (id === "ext-embeddings" || /embed/i.test(lb)) out.push(cxEmbed());
-    if (id === "db-ext-search" || id === "retrieve" || /match_chunks|retriev/i.test(lb)) out.push(cxTopK());
-    if (/^(callquery-request|callquery-response|query-model|query-error)$/.test(id)) out.push(cxHttp());
-    if (/OutputParser/i.test(lb)) out.push(cxParser(sym));
-    return out.filter(Boolean);
+    var id = occ.occurrence_id, lb = occ.label || "", out = [], add = function (f) { if (f) out.push(f); };
+    var M = {
+      "app-render": cxReact, "app-rerender": cxReact, "set-result": cxReact,
+      "ui-question": cxQueryCheck, "query-model": cxQueryCheck,
+      "ui-ask": cxAskSeq, "ask": cxAskSeq,
+      "callquery-request": function () { return cxRequest() + cxHttp(); },
+      "callquery-response": function () { return cxRespKind() + cxHttp(); }, "status-line": cxRespKind, "ui-status": cxRespKind,
+      "mode-decision": cxModeFork, "check-live-access": cxGates, "take-live-slot": cxSlots,
+      "recorder-create": cxCallbacks, "cb-start": cxCallbacks, "cb-end": cxCallbacks,
+      "route": cxRoute, "is-regulation": cxRoute,
+      "retrieve": cxRetrieveFork, "retrieve-mode": cxRetrieveFork, "retrieve-fixture": cxFixtureScore,
+      "db-connect": cxDbBoundary, "db-ext-connect": cxDbBoundary, "verify-identity": cxDbBoundary, "db-ext-session": cxDbBoundary, "load-db-settings": cxDbBoundary,
+      "embed-question": cxEmbed, "embed-query-lib": cxEmbed, "ext-embeddings": cxEmbed, "embedding-model-name": cxEmbed,
+      "search-personal": function () { return cxSafeSql() + cxTopK(); }, "schema-object": cxSafeSql, "db-ext-search": function () { return cxDbBoundary(id) + cxTopK(); }, "validate-rows": cxRows,
+      "evidence-decision": cxEvidence, "select-model": cxModelSwap, "create-openai": cxModelSwap, "fixture-model": cxModelSwap,
+      "chatopenai-invoke": cxChatApi, "ext-chat": cxChatApi,
+      "generate-answer": function () { return cxRunWays() + (figInMission(3) ? "" : figChain()); }, "chain-invoke": cxRunWays, "build-rag-chain": function () { return figChain(); },
+      "build-prompt-input": cxPrompt, "rag-prompt": cxPrompt,
+      "answer-parser": cxParser, "rag-answer": cxParser, "parse-error-summary": cxParser,
+      "validate-sources": cxSources, "parse-citations": cxSources,
+      "build-response": cxResponse, "query-error": function () { return cxErr() + cxHttp(); }, "utf8-middleware": cxOnion,
+      "answer-view": cxView, "ui-answer": cxView
+    };
+    if (M[id]) add(M[id](id));
+    else if (sym.kind === "DECISION" && /\|/.test(sym.output || "")) add(cxModeFork());
+    else if (/OutputParser/i.test(lb)) add(cxParser());
+    // 안쪽 상자가 3개 이상인 큰 상자: 안에서 일어나는 순서 (데이터 그대로)
+    add(cxKids(occ));
+    return out;
   }
   function renderDetail() { renderDetail0(); glossify($("detail").querySelectorAll(".sum-1, .io div, .note-here, .desc, .ts-s, .facts dd, .gl-easy"), 6); }
   function blockEasy(b) {
