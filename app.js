@@ -120,14 +120,14 @@
 
   // 관여 수준 — 튜터님 데이터에서 계산 (학습 상태 + 이번 챕터 코드 수)
   function engagement(b) {
-    if (b.learning_state === "CURRENT") return { lv: "핵심", cls: "core", why: "이번 챕터에서 새로 배우는 블록입니다." };
     var cur = 0, other = 0;
     D.fmap.symbols.forEach(function (s) {
       if ((s.block_ids || []).indexOf(b.block_id) === -1) return;
       if (s.chapter_role === "CURRENT") cur++; else other++;
     });
-    if (cur) return { lv: "연결", cls: "link", why: "새로 배우지는 않지만, 이번 챕터 코드 " + cur + "개가 이 블록에 있습니다." };
-    if (other) return { lv: "참고", cls: "ref", why: "선택 실습이나 이전 챕터 인계로만 등장합니다." };
+    if (b.learning_state === "CURRENT") return { lv: "오늘 핵심", cls: "core", n: cur, why: "이번 챕터에서 새로 배우는 블록입니다." };
+    if (cur) return { lv: "함께 사용", cls: "link", n: cur, why: "새로 배우지는 않지만 오늘 코드가 이 블록 위에서 돌아갑니다. 이번 챕터 코드 " + cur + "개." };
+    if (other) return { lv: "참고", cls: "ref", n: 0, why: "선택 실습이나 이전 챕터 인계로만 등장합니다." };
     return null;
   }
   function execState(b) {
@@ -208,7 +208,7 @@
   // 같은 칸 안에서 부르는 함수는 선 대신 "상자 안의 상자"로 보여 준다(튜터님 depth 그대로).
   // 선은 칸을 넘을 때, 형제끼리 값을 넘길 때, 결과를 돌려줄 때(점선)만 그린다.
   var LANE_W = { BROWSER: 390, BACKEND: 450, EXTERNAL: 230 }, GAP = 60;
-  var HEAD = 34, PADB = 8, VGAP = 10, TOP = 50, LEFT = 12, IND = 16;
+  var HEAD = 40, PADB = 12, VGAP = 12, TOP = 54, LEFT = 12, IND = 20;
   var layoutCache = null, treeCache = null;
 
   function laneX() {
@@ -325,7 +325,7 @@
         kind = "up"; var ux = b.x + IND / 2; // 안쪽 → 바깥으로 결과 돌려주기: 왼쪽 갈고리
         pts = [[a.x, ay], [ux, ay], [ux, b.y + HEAD]];
       } else {
-        kind = "side"; var vx = Math.max(a.x + a.w, b.x + b.w) + 6 + (ret ? 4 : 0); // 형제끼리 값 넘기기
+        kind = "side"; var vx = Math.max(a.x + a.w, b.x + b.w) + 9 + (ret ? 4 : 0); // 형제끼리 값 넘기기
         pts = [[a.x + a.w, ay], [vx, ay], [vx, by], [b.x + b.w, by]];
       }
       var grp = (EDGE[e.kind] || ["", "call"])[1];
@@ -355,13 +355,13 @@
       var num = first[id], bw = num ? (num > 9 ? 24 : 18) : 0;
       var max = Math.floor((p.w - 20 - (nk ? 72 : 0)) / 7.2);
       var name = o.label.length > max ? o.label.slice(0, max - 1) + "…" : o.label;
-      var foldBtn = nk ? '<g class="fold" data-fold="' + id + '" role="button" tabindex="0" aria-label="' + (folded ? "안쪽 펼치기" : "안쪽 접기") + '"><rect x="' + (p.x + p.w - 68) + '" y="' + (p.y + 8) + '" width="60" height="18"/>' +
-        '<text x="' + (p.x + p.w - 38) + '" y="' + (p.y + 21) + '" text-anchor="middle">' + (folded ? "▸ 안쪽 " + hc : "▾ 접기") + '</text></g>' : "";
+      var foldBtn = nk ? '<g class="fold" data-fold="' + id + '" role="button" tabindex="0" aria-label="' + (folded ? "안쪽 펼치기" : "안쪽 접기") + '"><rect x="' + (p.x + p.w - 70) + '" y="' + (p.y + 11) + '" width="60" height="18"/>' +
+        '<text x="' + (p.x + p.w - 40) + '" y="' + (p.y + 24) + '" text-anchor="middle">' + (folded ? "▸ 안쪽 " + hc : "▾ 접기") + '</text></g>' : "";
       return '<g class="' + cls + '" data-occ="' + id + '" tabindex="0" role="button" aria-label="' + esc(o.label) + '">' +
         '<rect class="bx" x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + h + '"/>' +
-        (num ? '<g class="badge"><rect x="' + p.x + '" y="' + p.y + '" width="' + bw + '" height="15"/><text x="' + (p.x + bw / 2) + '" y="' + (p.y + 11.5) + '" text-anchor="middle">' + num + '</text></g>' : "") +
-        '<text x="' + (p.x + 6 + bw) + '" y="' + (p.y + 12) + '" class="kd">' + esc(KIND[sym.kind] || sym.kind || "") + (run ? "" : " · 이번엔 실행 안 됨") + '</text>' +
-        '<text x="' + (p.x + 8) + '" y="' + (p.y + 28) + '" class="nm">' + esc(name) + '</text>' +
+        (num ? '<g class="badge"><rect x="' + (p.x + 7) + '" y="' + (p.y + 6) + '" width="' + bw + '" height="14"/><text x="' + (p.x + 7 + bw / 2) + '" y="' + (p.y + 16.5) + '" text-anchor="middle">' + num + '</text></g>' : "") +
+        '<text x="' + (p.x + 12 + bw) + '" y="' + (p.y + 17) + '" class="kd">' + esc(KIND[sym.kind] || sym.kind || "") + (run ? "" : " · 이번엔 실행 안 됨") + '</text>' +
+        '<text x="' + (p.x + 10) + '" y="' + (p.y + 33) + '" class="nm">' + esc(name) + '</text>' +
         foldBtn + '<title>' + esc(o.label + (o.note ? " — " + o.note : "")) + '</title></g>';
     }).join("");
 
@@ -382,7 +382,7 @@
       $("step-line").innerHTML = '<b>' + cur + '.</b> ' + esc(f ? f.label : curEdge.from) + (rt ? " ⇠ " : " → ") + esc(t ? t.label : curEdge.to) +
         ' <span class="muted">· ' + esc((EDGE[curEdge.kind] || [curEdge.kind])[0]) + (rt ? " (결과 돌려주기)" : "") + (curEdge.label ? " · " + esc(curEdge.label) : "") + '</span>';
     } else {
-      $("step-line").innerHTML = '<span class="muted">상자 왼쪽 위 숫자가 실행 순서입니다. ▶ 재생이나 → 키로 한 단계씩 따라가고, 상자를 누르면 자세한 설명이 열립니다.</span>';
+      $("step-line").innerHTML = '<span class="muted">상자 왼쪽 위 숫자가 실행 순서입니다. ▶ 재생이나 → 키로 한 단계씩 따라가고, 상자를 누르면 자세한 설명이 열립니다. 빈 곳을 끌면 이동, ' + (/Mac/.test(navigator.platform) ? "⌘" : "Ctrl") + ' + 휠로 확대합니다.</span>';
     }
     $("p-play").textContent = S.playing ? "❚❚ 정지" : "▶ 재생";
   }
@@ -408,23 +408,36 @@
     $("block-strip").innerHTML = '<span class="bs-l">이번 챕터 블록</span>' + mine.map(function (x) {
       var b = x.b, on = sel.indexOf(b.block_id) !== -1;
       return '<button type="button" class="bchip l-' + b.learning_state + (on ? " on" : "") + '" data-block="' + b.block_id + '" aria-pressed="' + (S.block === b.block_id) + '" title="' + esc(x.en.why) + '">' +
-        '<span class="eng e-' + x.en.cls + '">' + x.en.lv + '</span>' + esc(b.label) + '</button>';
+        '<span class="tg tg-' + x.en.cls + '">' + x.en.lv + '</span>' + esc(b.label) + '</button>';
     }).join("") + '<button type="button" class="ghost bs-all" id="blocks-all" aria-pressed="' + (S.blockView === "all") + '">' +
       (S.blockView === "all" ? "← 실행 흐름으로 돌아가기" : "전체 블록 보기 (" + D.blocks.blocks.length + ")") + '</button>';
 
     $("blocks").innerHTML = TIER.map(function (t) {
       var items = D.blocks.blocks.filter(function (b) { return b.tier === t[0]; });
-      return '<div class="bg-row"><div class="bg-name">' + t[1] + '</div><div class="bg-items">' + items.map(function (b) {
-        var en = engagement(b), im = IMPL[b.implementation_state] || [b.implementation_state, "off"], ex = execState(b);
-        return '<button type="button" class="bb l-' + b.learning_state + (sel.indexOf(b.block_id) !== -1 ? " on" : "") + '" data-block="' + b.block_id + '" aria-pressed="' + (S.block === b.block_id) + '">' +
-          (en ? '<span class="eng e-' + en.cls + '">' + en.lv + '</span>' : "") +
-          '<strong>' + esc(b.label) + '</strong><span class="sub">' + esc(b.sublabel) + '</span>' +
-          '<span class="note">' + esc(b.implementation_note) + '</span>' +
-          '<span class="st"><i class="chip ' + im[1] + '">' + im[0] + '</i><i class="chip ' + ex[1] + '">' + ex[0] + '</i></span></button>';
-      }).join("") + '</div></div>';
+      return '<div class="bg-row"><div class="bg-name">' + t[1] + '</div><div class="bg-items">' + items.map(blockCard).join("") + '</div></div>';
     }).join("");
     $("flow-area").hidden = S.blockView === "all";
     $("blocks-full").hidden = S.blockView !== "all";
+  }
+
+  function roleTag(b) {
+    var en = engagement(b);
+    if (en) return '<span class="tg tg-' + en.cls + '">' + en.lv + '</span>';
+    return b.learning_state === "PREVIOUS" ? '<span class="tg tg-prev">이전 학습</span>' : '<span class="tg tg-fut">후속 학습</span>';
+  }
+  var METER = { IMPLEMENTED: [2, "구현됨"], PARTIAL: [1, "부분 구현"], NOT_IMPLEMENTED: [0, "미구현"] };
+  var EXEC = { ok: ["tg-run", "● 이번 실행에 쓰임"], warn: ["tg-cond", "◐ 조건에 따라 쓰임"], off: ["tg-off", "○ 이번엔 안 쓰임"] };
+  function blockFoot(b) {
+    var en = engagement(b), m = METER[b.implementation_state] || [0, b.implementation_state], ex = EXEC[execState(b)[1]];
+    return '<span class="bb-foot"><span class="meter m-' + m[0] + '" title="구현 상태"><i></i><i></i></span><span class="ml">' + m[1] + '</span>' +
+      '<span class="tg ' + ex[0] + '">' + ex[1] + '</span>' + (en && en.n ? '<span class="cnt">코드 ' + en.n + '개</span>' : "") + '</span>';
+  }
+  function blockCard(b) {
+    var sel = selectedBlocks();
+    return '<button type="button" class="bb l-' + b.learning_state + (sel.indexOf(b.block_id) !== -1 ? " on" : "") + '" data-block="' + b.block_id + '" aria-pressed="' + (S.block === b.block_id) + '">' +
+      '<span class="bb-top">' + roleTag(b) + '</span>' +
+      '<strong>' + esc(b.label) + '</strong><span class="sub">' + esc(b.sublabel) + '</span>' +
+      '<span class="note">' + esc(b.implementation_note) + '</span>' + blockFoot(b) + '</button>';
   }
 
   // ---------- 상세 서랍 (튜터님 상세 항목 전부, 묶음 이름만 쉬운 말로) ----------
@@ -451,8 +464,7 @@
         .sort(function (x, y) { return x.order - y.order; });
       box.innerHTML = '<p class="kicker">Building Block · ' + esc(LEARN[b.learning_state] || b.learning_state) + '</p>' +
         '<h3>' + esc(b.label) + ' <span class="muted">' + esc(b.sublabel) + '</span></h3>' +
-        '<div class="chips">' + (en ? '<i class="chip eng-c e-' + en.cls + '">관여: ' + en.lv + '</i>' : "") +
-        '<i class="chip ' + im[1] + '">' + im[0] + '</i><i class="chip ' + ex[1] + '">' + ex[0] + '</i></div>' +
+        '<div class="bb-top">' + roleTag(b) + '</div>' + blockFoot(b) +
         (en ? '<p class="desc">' + esc(en.why) + '</p>' : "") +
         group("구현 내용", '<p class="desc">' + esc(b.implementation_note) + '</p>') +
         group("이 경로에서 맞물리는 상자 (" + occs.length + "개)", occs.length ? '<ul class="plain">' + occs.map(function (o) {
@@ -492,7 +504,7 @@
       '<div class="chips"><i class="chip">' + esc((KIND[sym.kind] || sym.kind) + " (" + sym.kind + ")") + '</i>' +
       (run ? '<i class="chip ok">이번 시나리오에서 실행</i>' : '<i class="chip off">이번 시나리오에서 실행 안 됨</i>') +
       (sym.chapter_role ? '<i class="chip">' + esc(ROLE[sym.chapter_role] || sym.chapter_role) + '</i>' : "") + '</div>' +
-      group("이게 뭐예요", '<dl class="facts">' + row("이름", '<code>' + esc(sym.name || sym.display_name) + '</code>') +
+      group("이게 뭐예요", '<dl class="facts">' + row("이름", /[가-힣]/.test(sym.name || sym.display_name || "") ? esc(sym.name || sym.display_name) : '<code>' + esc(sym.name || sym.display_name) + '</code>') +
         row("주요 기능", esc(sym.description)) + row("이 자리에서", esc(occ.note)) + '</dl>') +
       group("언제·어디서 실행돼요", '<dl class="facts">' + row("실행 위치", esc(laneLabel(sym.location || occ.lane))) +
         row("실행 조건", esc(sym.condition)) + row("실행 모드", esc(sym.modes || (occ.executed_in_modes || []).join(" · "))) + '</dl>') +
@@ -523,8 +535,9 @@
       '<li><i class="eline g-call ret"></i>점선 = 결과 돌려주기</li>' +
       EDGE_GROUPS.filter(function (g) { return g[0] !== "call"; }).map(function (g) { return '<li><i class="eline g-' + g[0] + '"></i>' + g[1] + '</li>'; }).join("") +
       '<li><i class="lbox skip"></i>이번 시나리오에서 실행 안 됨</li>';
-    $("block-legend").innerHTML = '<li><i class="lb l-PREVIOUS"></i>이전 학습</li><li><i class="lb l-CURRENT"></i>오늘 학습</li><li><i class="lb l-FUTURE"></i>후속 학습</li>' +
-      '<li class="sep">관여: <span class="eng e-core">핵심</span> 새로 배움 · <span class="eng e-link">연결</span> 이번 챕터 코드 있음 · <span class="eng e-ref">참고</span> 선택·인계만</li>';
+    $("block-legend").innerHTML = '<li><span class="tg tg-core">오늘 핵심</span> 새로 배움</li><li><span class="tg tg-link">함께 사용</span> 오늘 코드가 이 블록 위에서 돌아감</li>' +
+      '<li><span class="tg tg-ref">참고</span> 선택 실습·이전 인계만</li><li><span class="tg tg-prev">이전 학습</span></li><li><span class="tg tg-fut">후속 학습</span></li>' +
+      '<li class="sep"><span class="meter m-2"><i></i><i></i></span> 구현됨 · <span class="meter m-1"><i></i><i></i></span> 부분 구현 · <span class="meter m-0"><i></i><i></i></span> 미구현 — 튜터님 완료 코드 기준</li>';
   }
 
   function renderExplorer() {
@@ -714,6 +727,32 @@
   $("z-in").addEventListener("click", function () { S.zoom = Math.min(1.6, S.zoom + 0.1); renderFlow(); });
   $("z-out").addEventListener("click", function () { S.zoom = Math.max(0.3, S.zoom - 0.1); renderFlow(); });
   $("z-fit").addEventListener("click", fit);
+  (function () {
+    var wrap = $("flow-wrap"), drag = null, moved = false;
+    wrap.addEventListener("pointerdown", function (ev) {
+      if (ev.button !== 0 || ev.target.closest("[data-fold]")) return;
+      drag = { x: ev.clientX, y: ev.clientY, l: wrap.scrollLeft, t: wrap.scrollTop }; moved = false;
+    });
+    window.addEventListener("pointermove", function (ev) {
+      if (!drag) return;
+      var dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+      if (!moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+      moved = true; wrap.classList.add("dragging");
+      wrap.scrollLeft = drag.l - dx; wrap.scrollTop = drag.t - dy;
+    });
+    window.addEventListener("pointerup", function () { drag = null; wrap.classList.remove("dragging"); });
+    // 끌고 난 뒤의 클릭은 상자 선택으로 치지 않는다
+    wrap.addEventListener("click", function (ev) { if (moved) { ev.stopPropagation(); ev.preventDefault(); moved = false; } }, true);
+    wrap.addEventListener("wheel", function (ev) {
+      if (!ev.ctrlKey && !ev.metaKey) return;      // 그냥 휠은 스크롤
+      ev.preventDefault();                          // 브라우저 화면 확대 대신 흐름도만 확대
+      var r = wrap.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+      var cx = (wrap.scrollLeft + mx) / S.zoom, cy = (wrap.scrollTop + my) / S.zoom;
+      S.zoom = Math.max(0.3, Math.min(2, S.zoom * (ev.deltaY > 0 ? 0.9 : 1.1)));
+      renderFlow();
+      wrap.scrollLeft = cx * S.zoom - mx; wrap.scrollTop = cy * S.zoom - my;
+    }, { passive: false });
+  })();
   $("hide-skip").addEventListener("change", function () { S.hideSkip = $("hide-skip").checked; renderFlow(); });
   $("show-ret").addEventListener("change", function () { S.showRet = $("show-ret").checked; renderFlow(); });
   $("fold-all").addEventListener("click", function () {
