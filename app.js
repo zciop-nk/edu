@@ -434,7 +434,14 @@
       var st = !cur ? "" : isCur ? " cur" : n < cur ? " past" : " future";
       var d = pathD(pts);
       edges += '<g class="edge e-' + kind + ' g-' + grp + st + (ret ? " ret" : "") + '" data-step="' + n + '">' +
-        '<path d="' + d + '" class="hit"/><path d="' + d + '" class="halo"/><path d="' + d + '" class="ln" marker-end="url(#' + (isCur ? (ret ? "ar-cur" : "ah-cur") : (ret ? "ar-" : "ah-") + grp) + ')"/>' +
+        '<path d="' + d + '" class="hit"/><path d="' + d + '" class="halo"/>' + ((grp === "ext" || grp === "db") && !ret ? (function () {
+          // 왕복 한 줄: 가는 쪽(뒤 절반) 실선 →, 돌아오는 쪽(앞 절반) 점선 ←
+          var L = 0, i, seg = []; for (i = 1; i < pts.length; i++) { var l = Math.abs(pts[i][0] - pts[i-1][0]) + Math.abs(pts[i][1] - pts[i-1][1]); seg.push(l); L += l; }
+          var h = L / 2, A = [pts[0]], B = [], acc = 0;
+          for (i = 1; i < pts.length; i++) { if (!B.length && acc + seg[i-1] >= h) { var t = (h - acc) / (seg[i-1] || 1), mp = [pts[i-1][0] + (pts[i][0] - pts[i-1][0]) * t, pts[i-1][1] + (pts[i][1] - pts[i-1][1]) * t]; A.push(mp); B.push(mp); B.push(pts[i]); } else if (B.length) B.push(pts[i]); else A.push(pts[i]); acc += seg[i-1]; }
+          var mk = "url(#" + (isCur ? "ah-cur" : "ah-" + grp) + ")";
+          return '<path d="' + pathD(A.slice().reverse()) + '" class="ln back" marker-end="' + mk + '"/><path d="' + pathD(B) + '" class="ln" marker-end="' + mk + '"/>';
+        })() : '<path d="' + d + '" class="ln" marker-end="url(#' + (isCur ? (ret ? "ar-cur" : "ah-cur") : (ret ? "ar-" : "ah-") + grp) + ')"/>') +
         edgeBadge(grp, pts, isCur) +
         ((grp === "ext" || grp === "db") && !ret ? (function () { var q = pts[pts.length - 1], w = String(n).length * 8 + 8; return '<g class="enum"><rect x="' + (q[0] - w - 14) + '" y="' + (q[1] - 9) + '" width="' + w + '" height="18"/><text x="' + (q[0] - w / 2 - 14) + '" y="' + (q[1] + 4) + '">' + n + '</text></g>'; })() : "") +
         '<title>' + esc(n + ". " + (EDGE[e.kind] || [e.kind])[0] + (ret ? " (결과 돌려주기)" : "") + " · " + (e.label || "")) + '</title></g>';

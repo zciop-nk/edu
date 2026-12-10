@@ -2559,3 +2559,8 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 #flow .edge.g-ext { color: var(--e-ext); } #flow .edge.g-db { color: var(--e-db, #2E7D4F); }
 #flow .edge.g-ext .halo, #flow .edge.g-db .halo { stroke: #fff; stroke-width: 5; opacity: 1; }
 #flow .edge.cur .enum rect { fill: currentColor; } #flow .edge.cur .enum text { fill: #fff; }
+
+/* ===== v58 · 외부 서비스·DB 왕복을 한 줄로: 가는 쪽 실선 →, 돌아오는 쪽 점선 ← ===== */
+#flow .edge.g-ext .ln, #flow .edge.g-db .ln { stroke-dasharray: none; }
+#flow .edge.g-ext .ln.back, #flow .edge.g-db .ln.back { stroke-dasharray: 5 4; }
+#flow .edge.g-ext.ret:not(.cur), #flow .edge.g-db.ret:not(.cur) { display: none; }
