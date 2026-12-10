@@ -1352,3 +1352,13 @@ body.fs .flow-foot .legend { display: none !important; }
 .tier2 .seg button, .tier2 .dd-btn, .tier2 .cmp-btn { height: 40px; min-height: 40px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
 .tier2 #modes button { flex-direction: column; justify-content: center; align-items: flex-start; gap: 0; line-height: 1.25; }
 .tier2 .field { align-items: center; }
+/* 높이 3단계: 큰 컨트롤 40 · 일반 버튼 32 · 작은 칩 28 */
+.btn, .ghost, .ic, .chip-btn:not(#open-verify) { min-height: 32px; box-sizing: border-box; }
+.btn.sm, .ms-occ, .ms-scen, .ms-ext, .ms-prog, .cmp-list button, .block-strip .bchip, .text-btn, #open-verify, .flow-foot .view-opts .ghost { height: 28px; min-height: 28px; box-sizing: border-box; }
+.player .ic, .speed, .vtoggle button, .quiz-btn { height: 32px; box-sizing: border-box; }
+/* 폰: 블록 줄은 한 줄로 밀어 보기 */
+@media (max-width: 820px) {
+  .block-strip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .block-strip::-webkit-scrollbar { display: none; }
+  .block-strip > * { flex: none; }
+}

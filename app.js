@@ -465,11 +465,11 @@
   // ---------- 단계를 문장으로 (조사는 마지막 글자 받침으로 고른다) ----------
   function lastCh(w) { return String(w).replace(/[\s)\]}'"`.,·…]+$/, ""); }
   function batchim(w) {
-    w = lastCh(w); var c = w.charCodeAt(w.length - 1);
+    w = lastCh(String(w).replace(/\([^()]*\)\s*$/, "")); var c = w.charCodeAt(w.length - 1);
     if (c >= 0xAC00 && c <= 0xD7A3) return (c - 0xAC00) % 28 !== 0;
     var ch = w.slice(-1).toLowerCase();
     if (/[0-9]/.test(ch)) return "013678".indexOf(ch) !== -1;
-    return /ng$/i.test(w) || "lmn".indexOf(ch) !== -1;
+    return /ng$/i.test(w) || "lmnpkbt".indexOf(ch) !== -1;
   }
   function rieul(w) { w = lastCh(w); var c = w.charCodeAt(w.length - 1); return (c >= 0xAC00 && c <= 0xD7A3) ? (c - 0xAC00) % 28 === 8 : /l$/i.test(w); }
   function nmJ(x, a, b) { return '<b>' + esc(x) + '</b>' + (batchim(x) ? a : b); }
