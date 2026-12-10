@@ -1171,7 +1171,6 @@
         row("Building Block", (sym.block_ids || []).map(function (id) {
           var bb = D.blk[id]; return '<button type="button" class="chip-btn" data-block="' + id + '">' + esc(bb ? bb.label : id) + '</button>';
         }).join(" ")) + '</dl>';
-    if (S.dtab === "code" && src.url) msCode(occ.symbol_id);
     if (S.dtab === "code") html +=
       (src.url ? '<a class="btn src" href="' + esc(src.url) + '" target="_blank" rel="noopener">GitHub 코드 보기 ↗</a><p class="meta">고정 커밋 링크라 강의 시점 코드 그대로 열립니다.<br><code>' + esc((src.path || "") + (src.start_line ? " L" + src.start_line + "–" + src.end_line : "")) + '</code></p>' : (src.status ? '<p class="meta">소스: ' + esc(src.status) + '</p>' : '<p class="muted">연결된 코드가 없어요</p>')) +
       (ver.status ? '<div class="label">검증</div><p class="meta"><i class="chip ' + (verOk ? "ok" : "warn") + '">' + esc(ver.status) + '</i> ' + esc(ver.note || "") + '</p>' : "");
@@ -1303,8 +1302,8 @@
   }
   // 강의 중 들은 함수 이름으로 상자 찾기 (/ 키)
   function findModal() {
-    modal('<p class="kicker">상자 찾기 · / 키</p><h2 id="modal-title">함수·상자 이름으로 찾기</h2>' +
-      '<input id="occ-q" class="find-q" type="search" placeholder="예: retrieve, generate_answer, Embedding" autocomplete="off" aria-label="찾을 이름"><ul class="plain find-res" id="occ-res"></ul>');
+    modal('<p class="kicker">상자 찾기 · / 키</p><h2 id="modal-title">함수 이름이나 오류로 찾기</h2>' +
+      '<input id="occ-q" class="find-q" type="search" placeholder="예: retrieve, Embedding, 503, 근거 없음" autocomplete="off" aria-label="찾을 이름"><ul class="plain find-res" id="occ-res"></ul>');
     $("occ-q").addEventListener("input", findRender); findRender(); $("occ-q").focus();
   }
   function findRender() {
@@ -1312,10 +1311,13 @@
     D.flow.pipelines.forEach(function (p) { pl[p.pipeline_id] = p.label; });
     var list = D.flow.occurrences.filter(function (o) { return q && (o.label.toLowerCase().indexOf(q) !== -1 || (symOf(o).name || "").toLowerCase().indexOf(q) !== -1); })
       .sort(function (a, b) { return (a.pipeline_id === S.pipe ? 0 : 1) - (b.pipeline_id === S.pipe ? 0 : 1) || a.order - b.order; }).slice(0, 20);
-    $("occ-res").innerHTML = !q ? '<li class="muted">강의에서 들은 함수나 상자 이름을 입력하세요</li>' : list.length ? list.map(function (o) {
+    var scs = !q ? [] : D.flow.scenarios.filter(function (x) { var o = x.outcome || {}; return (x.label + " " + (o.result || "") + " " + (o.http_status || "") + " " + outcome(x).grp).toLowerCase().indexOf(q) !== -1; }).slice(0, 8);
+    var scHtml = scs.map(function (x) { var oc = outcome(x);
+      return '<li><button type="button" class="linkbtn" data-act="scen" data-scen="' + x.scenario_id + '"><i class="oc ' + oc.cls + '" aria-hidden="true"></i>시나리오 · ' + esc(x.label) + ' <small class="muted">' + esc(x.modes.join("·") + " · " + x.edge_ids.length + "단계") + '</small></button></li>'; }).join("");
+    $("occ-res").innerHTML = scHtml + (!q ? '<li class="muted">강의에서 들은 함수나 상자 이름을 입력하세요</li>' : list.length ? list.map(function (o) {
       return '<li><button type="button" class="linkbtn" data-act="occ" data-occ="' + o.occurrence_id + '"><span class="dot ' + (o.pipeline_id === S.pipe && inScen(o.occurrence_id) ? "run" : "") + '"></span>' + esc(o.label) +
         ' <small class="muted">' + esc(laneLabel(o.lane)) + (o.pipeline_id !== S.pipe ? " · " + esc(pl[o.pipeline_id] || o.pipeline_id) : "") + '</small></button></li>';
-    }).join("") : '<li class="muted">찾는 상자가 없어요</li>';
+    }).join("") : (scHtml ? "" : '<li class="muted">찾는 상자나 시나리오가 없어요</li>'));
   }
   $("modal-body").addEventListener("keydown", function (ev) {
     if (ev.target.id === "occ-q" && ev.key === "Enter") { var b = $("occ-res").querySelector("[data-act]"); if (b) b.click(); }
@@ -1410,6 +1412,7 @@
     if (a.dataset.act === "explore") openChapter(a.dataset.ch, { block: a.dataset.block });
     if (a.dataset.act === "focus") { S.focus = a.dataset.ch; KMapView.render(); writeHash(); }
     if (a.dataset.act === "changes") changesModal();
+    if (a.dataset.act === "scen") { var sc = D.flow.scenarios.filter(function (x) { return x.scenario_id === a.dataset.scen; })[0]; if (sc) goTo(sc.pipeline_id, sc.modes.indexOf(S.mode) !== -1 ? S.mode : sc.modes[0], sc.scenario_id); }
     if (a.dataset.act === "occ") { S.blockView = "focus"; gotoOcc(a.dataset.occ); ensureDocked(); }
     if (a.dataset.act === "coach") setTimeout(startCoach, 100);
   });
