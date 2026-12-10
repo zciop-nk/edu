@@ -40,6 +40,14 @@
 .study-index{font-size:12px;font-variant-numeric:tabular-nums;font-weight:700;color:var(--meta)}
 .study-guide-text{display:grid;gap:4px}
 .study-prompt{width:100%;min-width:0;min-height:144px;resize:vertical;border:1px solid var(--rule2);padding:12px;background:var(--sunken);color:var(--ink);font:inherit;line-height:24px;letter-spacing:inherit}
-body.win-blocks .study-entry,body.win-blocks .study-quick,body.class-mode .study-entry,body.class-mode .study-quick{display:none}
+body.win-blocks .study-entry,body.win-blocks .study-quick,body.cls .study-entry,body.cls .study-quick{display:none}
 #missions{scroll-margin-top:160px}
 @media(max-width:760px){.study-entry{padding:12px;gap:8px}.study-line{width:100%}.study-btn,.study-link{min-height:44px}.study-dialog{width:calc(100% - 16px);max-height:calc(100dvh - 16px)}.study-head,.study-foot{padding:12px 16px;gap:8px}.study-content{padding:16px;gap:16px}.study-section+.study-section{padding-top:16px}.study-flow,.study-io{grid-template-columns:1fr}.study-title{font-size:18px;line-height:24px}}
+
+/* Shared outer spacing alignment; diagram geometry, semantic strokes and split logic are unchanged. */
+#explorer .pane-head{gap:8px 16px;padding-bottom:12px;margin-bottom:4px}
+.gbar .tier{column-gap:16px;padding-inline:16px}
+#explorer .drawer-head{gap:8px}
+#explorer .sl-wrap{gap:12px}
+body.fs .study-entry,body.cls .study-quick{display:none}
+@media(max-width:760px){.gbar .tier{column-gap:8px;padding-inline:12px}}

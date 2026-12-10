@@ -5,3 +5,5 @@ test("grounded prompt",()=>{const p=s.prompt(fixture(),"catchup");a.match(p,/Cha
 test("mode metrics",()=>a.deepEqual(s.modeRows(fixture()),[{mode:"FIXTURE",steps:1,calls:0,result:"답변"}]));
 test("source allowlist",()=>{a.equal(s.source({source:{status:"NOT_PUBLIC",url:"https://example.com"}}),"");a.equal(s.source({source:{status:"PUBLIC_VERIFIED",url:"javascript:alert(1)"}}),"");});
 test("validate context",()=>{a.equal(s.valid(null),false);a.equal(s.valid(fixture()),true);});
+
+test("missing source metadata is safe",()=>{a.equal(s.source({description:"no source"}),"");a.doesNotThrow(()=>s.prompt(fixture(),"easy"));});

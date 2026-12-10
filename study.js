@@ -16,7 +16,7 @@ function modeRows(c){
 }
 function source(s){
  var u=s&&s.source&&s.source.url;
- return s&&s.source.status==="PUBLIC_VERIFIED"&&typeof u==="string"&&/^https:\/\/github\.com\/GilbertMoon\/ai-agent-practice\/blob\/[a-f0-9]{40}\//i.test(u)?u:"";
+ return s&&s.source&&s.source.status==="PUBLIC_VERIFIED"&&typeof u==="string"&&/^https:\/\/github\.com\/GilbertMoon\/ai-agent-practice\/blob\/[a-f0-9]{40}\//i.test(u)?u:"";
 }
 var intents={
  easy:["더 쉽게","초보자가 이해할 수 있는 쉬운 말과 작은 예제로 설명해 줘. 전문 용어도 함께 알려 줘."],
@@ -68,7 +68,7 @@ function flow(p,c,x){
  add(s,"p","study-meta","공식 연결을 보여 줍니다. 실제 API나 DB는 호출하지 않아요.");
 }
 function guide(p,c){
- var s=section(p,"튜터님 권장 순서"),done=(c.missionState||{}).done||{},next=c.missions.find(function(m){return !done[m.n];});
+ var s=section(p,"튜터님 권장 순서"),done=((typeof c.missionState==="function"?c.missionState():c.missionState)||{}).done||{},next=c.missions.find(function(m){return !done[m.n];});
  add(s,"p","","결석했거나 처음 배우는 경우 전체 흐름부터 시작해요. 기존 미션과 확인 질문으로 연결됩니다.");
  var rows=add(s,"ol","study-list");
  c.missions.forEach(function(m,i){var li=add(rows,"li","study-guide-row");add(li,"span","study-index",String(i+1).padStart(2,"0"));var t=add(li,"div","study-guide-text");add(t,"strong","",m.t);add(t,"span","study-meta",done[m.n]?"완료 표시함":"아직 완료 표시 없음");btn(li,"열기",function(){close();c.mission(m.n);});});

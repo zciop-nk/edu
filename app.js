@@ -114,10 +114,10 @@
         window.EduStudy.update(S.view === "explorer" && D && scen() ? {
           chapter: S.ch, release: D.release, pipeline: pipeline(), mode: S.mode, scenario: scen(), step: S.step,
           node: S.node, block: S.block, occurrences: D.occ, symbols: D.sym, edges: D.edge, blocks: D.blk,
-          scenarios: D.flow.scenarios, missions: missionList(), missionState: msGet(),
+          scenarios: D.flow.scenarios, missions: missionList(), missionState: msGet,
           navigate: function (n) { stop(); setStep(n); },
           pause: function () { if (S.playing) { stop(); renderFlow(); } },
-          easy: function () { S.explain = "easy"; renderExplain(); sizeCanvas(); },
+          easy: function () { if (S.listView) setListView(false); S.explain = "easy"; try { localStorage.setItem("edu-explain", "easy"); } catch (e) {} renderExplain(); sizeCanvas(); ensureDocked(); },
           mission: function (n) { applyMission(n); $("missions").scrollIntoView({block:"start"}); },
           selectBlock: function (id) { selectBlock(id, false, true); }
         } : null);
