@@ -1231,7 +1231,12 @@
   });
   $("st-more").addEventListener("click", function () { S.more = !S.more; renderTier3(); sizeCanvas(); });
   $("timeline").addEventListener("click", function (ev) { var b = ev.target.closest("[data-step]"); if (b) { stop(); setStep(Number(b.dataset.step)); } });
-  $("p-speed").addEventListener("change", function () { S.speed = Number($("p-speed").value) || 1; if (S.playing) { stop(); togglePlay(); } });
+  $("p-speed").addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-speed]"); if (!b) return;
+    S.speed = Number(b.dataset.speed) || 1;
+    Array.prototype.forEach.call($("p-speed").children, function (x) { x.setAttribute("aria-checked", x === b); });
+    if (S.playing) { stop(); togglePlay(); }
+  });
   function setLesson(k) { S.lesson = k && S.lesson !== k ? k : null; renderFlow(); renderDetail(); }
   $("lesson-strip").addEventListener("click", function (ev) { var b = ev.target.closest("[data-lesson]"); if (b) setLesson(b.dataset.lesson); });
 

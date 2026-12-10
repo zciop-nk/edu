@@ -6,7 +6,7 @@
 <title>Architecture Explorer · Advanced RAG</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="description" content="Architecture Explorer — Advanced RAG 강의 탐색기. 튜터님 Architecture Explorer의 공개 데이터를 그대로 불러와 실행 흐름, 빌딩블록, 검증 상태를 보여 주고, 강의 지식지도로 챕터 사이 연결을 보여 준다. 외부 서비스 호출 없음.">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 
@@ -71,7 +71,7 @@
           <button type="button" class="ic" id="p-prev" title="이전 단계" aria-label="이전 단계">◀</button>
           <button type="button" class="ic wide" id="p-play">▶ 재생</button>
           <button type="button" class="ic" id="p-next" title="다음 단계" aria-label="다음 단계">▶</button>
-          <label class="speed"><span class="visually">재생 속도</span><select id="p-speed" title="재생 속도"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+          <div class="speed" id="p-speed" role="radiogroup" aria-label="재생 속도"><button type="button" role="radio" aria-checked="false" data-speed="0.5">0.5×</button><button type="button" role="radio" aria-checked="true" data-speed="1">1×</button><button type="button" role="radio" aria-checked="false" data-speed="2">2×</button></div>
           <span class="step-count" id="p-count"></span>
           <button type="button" class="ghost quiz-btn" id="p-quiz" aria-pressed="false" title="다음 단계에 일할 상자를 먼저 골라 보고 정답을 확인해요">다음 단계 맞히기</button>
         </div>
@@ -171,7 +171,7 @@
   <a href="https://github.com/zciop-nk/edu" target="_blank" rel="noopener">이 페이지 저장소</a>
 </footer>
 
-<script src="kmap.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="kmap.js?v=18"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
