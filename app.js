@@ -1553,7 +1553,7 @@
     if (WIN) {
       var on = S.node && D.occ[S.node] ? D.occ[S.node].label : S.block && D.blk[S.block] ? D.blk[S.block].label : "";
       $("win-bar").innerHTML = '<div><p class="kicker">메인 창과 연결됨 · ' + esc(S.ch.toUpperCase()) + ' · ' + esc((pipeline() || {}).label || S.pipe) + ' · ' + esc(S.mode) + '</p>' +
-        '<h1>강의안 Building Block 전체</h1></div><p class="muted">' + (on ? '메인 창에서 고른 것: <b>' + esc(on) + '</b> — 관련 블록이 파란 테두리로 표시됩니다.' :
+        '<h1>강의안 Building Block 전체</h1></div><p class="muted">' + (on ? '메인 창에서 고른 것: <b>' + esc(on) + '</b> — 관련 블록이 진한 테두리로 표시돼요.' :
         '블록을 누르면 메인 창 흐름도에서 그 블록의 상자들이 강조되고 설명이 열립니다.') + '</p>';
     }
 
@@ -2391,7 +2391,7 @@
     if (ev.target.closest("#bs-toggle")) { S.bsOpen = !S.bsOpen; try { localStorage.setItem("edu-bs-open", S.bsOpen ? "1" : ""); } catch (e) {} renderBlocks(); sizeCanvas(); return; }
     if (ev.target.closest("#blocks-all")) { S.blockView = S.blockView === "all" ? "focus" : "all"; renderBlocks(); if (S.blockView === "focus") { renderFlow(); sizeCanvas(); } return; }
     if (ev.target.closest("#blocks-win")) {
-      var w = window.open(location.pathname + "?win=blocks" + location.hash, "edu-blocks", "popup,width=1120,height=880");
+      var w = window.open(location.pathname + "?win=blocks" + location.hash, "edu-blocks", "popup,left=0,top=0,width=" + Math.max(1120, (screen.availWidth || 1440) - 16) + ",height=" + Math.max(720, (screen.availHeight || 900) - 40));
       if (w) w.focus(); setTimeout(syncOut, 600); return;
     }
     var b = ev.target.closest("[data-block]"); if (b) selectBlock(b.dataset.block, true);
