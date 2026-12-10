@@ -36,7 +36,24 @@
 
   // ---------- 상태 ----------
   var S = { chapters: [], ch: "ch02", view: "explorer", pipe: null, mode: null, scen: null, step: 0, fold: {}, showRet: true, blockView: "focus",
-    node: null, block: null, zoom: 1, hideSkip: false, playing: false, more: false, focus: "ch02", mapSel: null };
+    node: null, block: null, zoom: 1, tx: 40, ty: 46, tool: "select", hideSkip: false, playing: false, more: false, focus: "ch02", mapSel: null };
+  // 블록 전용 새 창(?win=blocks)인지, 두 창을 잇는 채널
+  var WIN = /(?:^|[?&])win=blocks(?:&|$)/.test(location.search) ? "blocks" : null;
+  var chan = ("BroadcastChannel" in window) ? new BroadcastChannel("edu-explorer") : null;
+  function syncOut() {
+    if (!chan || WIN || !D) return;
+    chan.postMessage({ type: "state", ch: S.ch, pipe: S.pipe, mode: S.mode, scen: S.scen, node: S.node, block: S.block });
+  }
+  // 내 메모: 이 브라우저(localStorage)에만 저장, 어디로도 보내지 않음
+  var NOTE_KEY = "edu-notes-v1";
+  function notesAll() { try { return JSON.parse(localStorage.getItem(NOTE_KEY)) || {}; } catch (e) { return {}; } }
+  function notesOf() { return notesAll()[S.ch] || {}; }
+  function noteGet(id) { var n = notesOf()[id]; return n ? n.text : ""; }
+  function noteSet(id, text) {
+    var a = notesAll(), c = a[S.ch] = a[S.ch] || {};
+    if (text.trim()) c[id] = { text: text, t: Date.now() }; else delete c[id];
+    try { localStorage.setItem(NOTE_KEY, JSON.stringify(a)); } catch (e) {}
+  }
   var D = null;            // 현재 챕터 데이터
   var cache = {};
   var timer = null;
@@ -59,6 +76,7 @@
     } else { h.focus = S.focus; }
     var s = Object.keys(h).map(function (k) { return k + "=" + encodeURIComponent(h[k]); }).join("&");
     history.replaceState(null, "", "#" + s);
+    syncOut();
   }
 
   // ---------- 불러오기 ----------
@@ -207,8 +225,8 @@
   // ---------- 실행 흐름 (중첩 노드) ----------
   // 같은 칸 안에서 부르는 함수는 선 대신 "상자 안의 상자"로 보여 준다(튜터님 depth 그대로).
   // 선은 칸을 넘을 때, 형제끼리 값을 넘길 때, 결과를 돌려줄 때(점선)만 그린다.
-  var LANE_W = { BROWSER: 390, BACKEND: 450, EXTERNAL: 230 }, GAP = 60;
-  var HEAD = 40, PADB = 12, VGAP = 12, TOP = 54, LEFT = 12, IND = 20;
+  var LANE_W = { BROWSER: 390, BACKEND: 450, EXTERNAL: 230 }, GAP = 80;
+  var HEAD = 40, PADB = 12, VGAP = 12, TOP = 14, LEFT = 12, IND = 20, HEADS = 46;
   var layoutCache = null, treeCache = null;
 
   function laneX() {
@@ -297,14 +315,20 @@
     steps.forEach(function (id) { var e = D.edge[id]; if (e && e.kind === "ERROR") errTargets[e.to] = 1; });
 
     var lanes = D.flow.lanes.map(function (ln) {
-      var x = L.LX[ln.lane_id];
-      return '<rect x="' + x + '" y="0" width="' + (LANE_W[ln.lane_id] || 300) + '" height="' + L.H + '" class="lane-bg"/>' +
-        '<rect x="' + x + '" y="0" width="' + (LANE_W[ln.lane_id] || 300) + '" height="38" class="lane-h lh-' + ln.lane_id + '"/>' +
-        '<rect x="' + x + '" y="0" width="4" height="38" class="lane-k lk-' + ln.lane_id + '"/>' +
-        '<text x="' + (x + 14) + '" y="24" class="lane-t">' + esc(ln.label) + '</text>';
+      return '<rect x="' + L.LX[ln.lane_id] + '" y="0" width="' + (LANE_W[ln.lane_id] || 300) + '" height="' + L.H + '" class="lane-bg"/>';
+    }).join("");
+    $("lane-heads").innerHTML = D.flow.lanes.map(function (ln) {
+      var m = /^([A-Z])\.\s*(.*)$/.exec(ln.label) || [null, "", ln.label];
+      return '<div class="lane-head" data-lane="' + ln.lane_id + '">' + (m[1] ? '<b class="lh-k">' + m[1] + '</b>' : "") + '<span>' + esc(m[2]) + '</span></div>';
     }).join("");
 
-    var edges = "", curTag = "", k = 0;
+    var edges = "", curTag = "", tracks = {}, ports = {};
+    function port(id) { var n = ports[id] = (ports[id] || 0) + 1; return [0, -7, 7, -12, 12][(n - 1) % 5]; }
+    function track(key, y1, y2) {
+      var lo = Math.min(y1, y2), hi = Math.max(y1, y2), t = tracks[key] = tracks[key] || [];
+      for (var i = 0; i < t.length; i++) if (!t[i].some(function (v) { return !(hi + 8 < v[0] || lo - 8 > v[1]); })) { t[i].push([lo, hi]); return i; }
+      t.push([[lo, hi]]); return t.length - 1;
+    }
     steps.forEach(function (id, i) {
       var e = D.edge[id]; if (!e) return;
       var n = i + 1, isCur = n === cur, ret = e.direction === "RETURN";
@@ -313,9 +337,9 @@
       if (!av || !bv || av === bv) return;
       var a = L.pos[av], b = L.pos[bv], pts, kind, ay = a.y + HEAD / 2, by = b.y + HEAD / 2;
       if (a.lane !== b.lane) {
-        kind = "cross"; k++;
-        var right = b.x > a.x, off = ((k % 3) - 1) * 6;
-        var mx = right ? L.LX[a.lane] + LANE_W[a.lane] + GAP / 2 + off : L.LX[b.lane] + LANE_W[b.lane] + GAP / 2 + off;
+        kind = "cross"; ay += port(av); by += port(bv);
+        var right = b.x > a.x, gx = right ? L.LX[a.lane] + LANE_W[a.lane] : L.LX[b.lane] + LANE_W[b.lane];
+        var mx = gx + 12 + (track("g" + gx, ay, by) % 9) * 7;
         pts = right ? [[a.x + a.w, ay], [mx, ay], [mx, by], [b.x, by]] : [[a.x, ay], [mx, ay], [mx, by], [b.x + b.w, by]];
       } else if (isAnc(av, bv)) {
         if (!isCur) return; // 안쪽 상자 부르기는 중첩으로 이미 보인다. 지금 단계일 때만 짧게.
@@ -325,14 +349,15 @@
         kind = "up"; var ux = b.x + IND / 2; // 안쪽 → 바깥으로 결과 돌려주기: 왼쪽 갈고리
         pts = [[a.x, ay], [ux, ay], [ux, b.y + HEAD]];
       } else {
-        kind = "side"; var vx = Math.max(a.x + a.w, b.x + b.w) + 9 + (ret ? 4 : 0); // 형제끼리 값 넘기기
+        kind = "side"; ay += port(av); by += port(bv); // 형제끼리 값 넘기기
+        var vx = Math.max(a.x + a.w, b.x + b.w) + 7 + (track("s" + a.lane, ay, by) % 3) * 4;
         pts = [[a.x + a.w, ay], [vx, ay], [vx, by], [b.x + b.w, by]];
       }
       var grp = (EDGE[e.kind] || ["", "call"])[1];
       var st = !cur ? "" : isCur ? " cur" : n < cur ? " past" : " future";
       var d = pathD(pts);
       edges += '<g class="edge e-' + kind + ' g-' + grp + st + (ret ? " ret" : "") + '" data-step="' + n + '">' +
-        '<path d="' + d + '" class="hit"/><path d="' + d + '" class="ln" marker-end="url(#ah-' + grp + ')"/>' +
+        '<path d="' + d + '" class="hit"/><path d="' + d + '" class="halo"/><path d="' + d + '" class="ln" marker-end="url(#' + (isCur ? (ret ? "ar-cur" : "ah-cur") : (ret ? "ar-" : "ah-") + grp) + ')"/>' +
         '<title>' + esc(n + ". " + (EDGE[e.kind] || [e.kind])[0] + (ret ? " (결과 돌려주기)" : "") + " · " + (e.label || "")) + '</title></g>';
       if (isCur) {
         var m = Math.floor((pts.length - 1) / 2), p0 = pts[m], p1 = pts[m + 1] || p0;
@@ -353,7 +378,8 @@
         (selBlock && blocksOfOcc(o).indexOf(selBlock) !== -1 ? " hl" : "") +
         (sym.kind === "DECISION" ? " dec" : "") + (sym.kind === "EXTERNAL_SERVICE" ? " ext" : "");
       var num = first[id], bw = num ? (num > 9 ? 24 : 18) : 0;
-      var max = Math.floor((p.w - 20 - (nk ? 72 : 0)) / 7.2);
+      var hasNote = !!noteGet(id), nx = p.x + p.w - (nk ? 78 : 8) - 18;
+      var max = Math.floor((p.w - 20 - (nk ? 72 : 0) - (hasNote ? 22 : 0)) / 7.2);
       var name = o.label.length > max ? o.label.slice(0, max - 1) + "…" : o.label;
       var foldBtn = nk ? '<g class="fold" data-fold="' + id + '" role="button" tabindex="0" aria-label="' + (folded ? "안쪽 펼치기" : "안쪽 접기") + '"><rect x="' + (p.x + p.w - 70) + '" y="' + (p.y + 11) + '" width="60" height="18"/>' +
         '<text x="' + (p.x + p.w - 40) + '" y="' + (p.y + 24) + '" text-anchor="middle">' + (folded ? "▸ 안쪽 " + hc : "▾ 접기") + '</text></g>' : "";
@@ -362,15 +388,18 @@
         (num ? '<g class="badge"><rect x="' + (p.x + 7) + '" y="' + (p.y + 6) + '" width="' + bw + '" height="14"/><text x="' + (p.x + 7 + bw / 2) + '" y="' + (p.y + 16.5) + '" text-anchor="middle">' + num + '</text></g>' : "") +
         '<text x="' + (p.x + 12 + bw) + '" y="' + (p.y + 17) + '" class="kd">' + esc(KIND[sym.kind] || sym.kind || "") + (run ? "" : " · 이번엔 실행 안 됨") + '</text>' +
         '<text x="' + (p.x + 10) + '" y="' + (p.y + 33) + '" class="nm">' + esc(name) + '</text>' +
+        (hasNote ? '<g class="note-mk"><rect x="' + nx + '" y="' + (p.y + 11) + '" width="18" height="18"/><text x="' + (nx + 9) + '" y="' + (p.y + 24) + '" text-anchor="middle">✎</text></g>' : "") +
         foldBtn + '<title>' + esc(o.label + (o.note ? " — " + o.note : "")) + '</title></g>';
     }).join("");
 
-    var markers = EDGE_GROUPS.map(function (g) {
-      return '<marker id="ah-' + g[0] + '" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="mk g-' + g[0] + '"/></marker>';
+    var markers = EDGE_GROUPS.concat([["cur"]]).map(function (g) {
+      return '<marker id="ah-' + g[0] + '" viewBox="0 0 10 10" refX="9.6" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0.8L10 5L0 9.2z" class="mk g-' + g[0] + '"/></marker>' +
+        '<marker id="ar-' + g[0] + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M1.5 1.2L9 5L1.5 8.8" class="mko g-' + g[0] + '"/></marker>';
     }).join("");
 
-    $("flow").innerHTML = '<svg id="flow-svg" viewBox="0 0 ' + L.W + ' ' + L.H + '" width="' + Math.round(L.W * S.zoom) + '" height="' + Math.round(L.H * S.zoom) + '" role="img" aria-label="실제 실행 흐름">' +
+    $("flow").innerHTML = '<svg id="flow-svg" viewBox="0 0 ' + L.W + ' ' + L.H + '" width="' + L.W + '" height="' + L.H + '" role="img" aria-label="실제 실행 흐름">' +
       '<defs>' + markers + '</defs>' + lanes + boxes + edges + curTag + '</svg>';
+    applyPan();
     $("z-val").textContent = Math.round(S.zoom * 100) + "%";
     var anyFold = Object.keys(S.fold).some(function (x) { return S.fold[x]; });
     $("fold-all").textContent = anyFold ? "안쪽 모두 펼치기" : "안쪽 묶음 접기";
@@ -382,17 +411,54 @@
       $("step-line").innerHTML = '<b>' + cur + '.</b> ' + esc(f ? f.label : curEdge.from) + (rt ? " ⇠ " : " → ") + esc(t ? t.label : curEdge.to) +
         ' <span class="muted">· ' + esc((EDGE[curEdge.kind] || [curEdge.kind])[0]) + (rt ? " (결과 돌려주기)" : "") + (curEdge.label ? " · " + esc(curEdge.label) : "") + '</span>';
     } else {
-      $("step-line").innerHTML = '<span class="muted">상자 왼쪽 위 숫자가 실행 순서입니다. ▶ 재생이나 → 키로 한 단계씩 따라가고, 상자를 누르면 자세한 설명이 열립니다. 빈 곳을 끌면 이동, ' + (/Mac/.test(navigator.platform) ? "⌘" : "Ctrl") + ' + 휠로 확대합니다.</span>';
+      $("step-line").innerHTML = '<span class="muted">상자 왼쪽 위 숫자가 실행 순서입니다. ▶ 재생이나 → 키로 한 단계씩 따라가고, 상자를 누르면 자세한 설명이 열립니다.</span>';
     }
     $("p-play").textContent = S.playing ? "❚❚ 정지" : "▶ 재생";
   }
 
+  var MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
+  function wrapSize() { var w = $("flow-wrap"); return { w: w.clientWidth, h: w.clientHeight }; }
+  function clampPan() {
+    if (!layoutCache) return;
+    var sz = wrapSize(), W = layoutCache.W * S.zoom, H = layoutCache.H * S.zoom, m = 80;
+    var a = sz.w - W - m, b = m;
+    S.tx = Math.min(Math.max(a, b), Math.max(Math.min(a, b), S.tx));
+    var c = sz.h - H - 70, d = HEADS;
+    S.ty = Math.min(Math.max(c, d), Math.max(Math.min(c, d), S.ty));
+  }
+  function applyPan() {
+    clampPan();
+    $("flow").style.transform = "translate(" + S.tx + "px," + S.ty + "px) scale(" + S.zoom + ")";
+    if (layoutCache) Array.prototype.forEach.call($("lane-heads").children, function (h) {
+      var l = h.dataset.lane;
+      h.style.left = (layoutCache.LX[l] * S.zoom + S.tx) + "px";
+      h.style.width = ((LANE_W[l] || 300) * S.zoom) + "px";
+    });
+    $("z-val").textContent = Math.round(S.zoom * 100) + "%";
+  }
+  function zoomAt(mx, my, nz) {
+    nz = Math.max(0.25, Math.min(2, nz));
+    var cx = (mx - S.tx) / S.zoom, cy = (my - S.ty) / S.zoom;
+    S.zoom = nz; S.tx = mx - cx * nz; S.ty = my - cy * nz;
+    applyPan();
+  }
+  function zoomCenter(nz) { var sz = wrapSize(); zoomAt(sz.w / 2, sz.h / 2, nz); }
+  function sizeCanvas() {
+    var w = $("flow-wrap");
+    if (!w.offsetParent) return;
+    var top = w.getBoundingClientRect().top + window.scrollY, leg = $("legend").offsetHeight + 16;
+    w.style.height = Math.max(440, window.innerHeight - top - leg - 8) + "px";
+    applyPan();
+  }
   function scrollToStep() {
-    var el = document.querySelector("#flow .edge.cur") || document.querySelector("#flow .nd.step") || document.querySelector("#flow .nd.sel");
+    var el = document.querySelector("#flow .nd.step") || document.querySelector("#flow .nd.sel");
     if (!el) return;
-    var wrap = $("flow-wrap"), r = el.getBoundingClientRect(), w = wrap.getBoundingClientRect();
-    if (r.top < w.top + 30 || r.top > w.bottom - 60) wrap.scrollTop += r.top - w.top - wrap.clientHeight / 3;
-    if (r.left < w.left || r.right > w.right) wrap.scrollLeft += r.left - w.left - 40;
+    var wr = $("flow-wrap").getBoundingClientRect(), r = el.getBoundingClientRect();
+    var dr = $("drawer").hidden ? 0 : $("drawer").offsetWidth;
+    var top = wr.top + HEADS + 16, bot = wr.bottom - 70, left = wr.left + 16, right = wr.right - dr - 16;
+    if (r.top < top || r.top > bot) S.ty += top + (bot - top) / 4 - r.top;
+    if (r.left < left || r.left > right - 60) S.tx += left + (right - left) / 5 - r.left;
+    applyPan();
   }
 
   // ---------- 빌딩블록: 위쪽 칩 줄(이번 챕터 집중) + 전체 보기 ----------
@@ -410,14 +476,21 @@
       return '<button type="button" class="bchip l-' + b.learning_state + (on ? " on" : "") + '" data-block="' + b.block_id + '" aria-pressed="' + (S.block === b.block_id) + '" title="' + esc(x.en.why) + '">' +
         '<span class="tg tg-' + x.en.cls + '">' + x.en.lv + '</span>' + esc(b.label) + '</button>';
     }).join("") + '<button type="button" class="ghost bs-all" id="blocks-all" aria-pressed="' + (S.blockView === "all") + '">' +
-      (S.blockView === "all" ? "← 실행 흐름으로 돌아가기" : "전체 블록 보기 (" + D.blocks.blocks.length + ")") + '</button>';
+      (S.blockView === "all" ? "← 실행 흐름으로 돌아가기" : "전체 블록 보기 (" + D.blocks.blocks.length + ")") + '</button>' +
+      '<button type="button" class="ghost bs-win" id="blocks-win" title="블록 전체를 새 창에 띄우고, 이 창과 고른 것을 서로 맞춥니다">새 창으로 같이 보기 ↗</button>';
+    if (WIN) {
+      var on = S.node && D.occ[S.node] ? D.occ[S.node].label : S.block && D.blk[S.block] ? D.blk[S.block].label : "";
+      $("win-bar").innerHTML = '<div><p class="kicker">메인 창과 연결됨 · ' + esc(S.ch.toUpperCase()) + ' · ' + esc((pipeline() || {}).label || S.pipe) + ' · ' + esc(S.mode) + '</p>' +
+        '<h1>강의안 Building Block 전체</h1></div><p class="muted">' + (on ? '메인 창에서 고른 것: <b>' + esc(on) + '</b> — 관련 블록이 파란 테두리로 표시됩니다.' :
+        '블록을 누르면 메인 창 흐름도에서 그 블록의 상자들이 강조되고 설명이 열립니다.') + '</p>';
+    }
 
     $("blocks").innerHTML = TIER.map(function (t) {
       var items = D.blocks.blocks.filter(function (b) { return b.tier === t[0]; });
       return '<div class="bg-row"><div class="bg-name">' + t[1] + '</div><div class="bg-items">' + items.map(blockCard).join("") + '</div></div>';
     }).join("");
-    $("flow-area").hidden = S.blockView === "all";
-    $("blocks-full").hidden = S.blockView !== "all";
+    $("flow-area").hidden = S.blockView === "all" && !WIN;
+    $("blocks-full").hidden = S.blockView !== "all" && !WIN;
   }
 
   function roleTag(b) {
@@ -442,10 +515,11 @@
 
   // ---------- 상세 서랍 (튜터님 상세 항목 전부, 묶음 이름만 쉬운 말로) ----------
   function edgeBtn(e, n, side) {
-    var other = D.occ[side === "in" ? e.from : e.to], rt = e.direction === "RETURN";
-    return '<button type="button" class="linkbtn" data-step="' + n + '"><span class="num">' + n + '</span>' +
-      (side === "in" ? "← " : "→ ") + esc(other ? other.label : (side === "in" ? e.from : e.to)) +
-      ' <span class="muted">· ' + esc((EDGE[e.kind] || [e.kind])[0]) + (rt ? " · 결과 돌려주기" : "") + '</span></button>';
+    var other = D.occ[side === "in" ? e.from : e.to], rt = e.direction === "RETURN", grp = (EDGE[e.kind] || ["", "call"])[1];
+    return '<button type="button" class="steprow" data-step="' + n + '"><span class="num">' + n + '</span>' +
+      '<span class="sr-main"><span class="sr-name">' + esc(other ? other.label : (side === "in" ? e.from : e.to)) + '</span>' +
+      '<span class="sr-meta"><i class="eline g-' + grp + (rt ? " ret" : "") + '"></i>' + esc((EDGE[e.kind] || [e.kind])[0]) + (rt ? " · 결과 돌려주기" : "") + '</span></span>' +
+      '<span class="sr-go" aria-hidden="true">›</span></button>';
   }
   function group(title, body) { return body ? '<section class="dgroup"><h4>' + title + '</h4>' + body + '</section>' : ""; }
   function row(k, v) { return v ? '<dt>' + k + '</dt><dd>' + v + '</dd>' : ""; }
@@ -504,14 +578,16 @@
       '<div class="chips"><i class="chip">' + esc((KIND[sym.kind] || sym.kind) + " (" + sym.kind + ")") + '</i>' +
       (run ? '<i class="chip ok">이번 시나리오에서 실행</i>' : '<i class="chip off">이번 시나리오에서 실행 안 됨</i>') +
       (sym.chapter_role ? '<i class="chip">' + esc(ROLE[sym.chapter_role] || sym.chapter_role) + '</i>' : "") + '</div>' +
+      '<section class="mynote"><div class="mynote-h"><b>✎ 내 메모</b><span class="muted">이 브라우저에만 저장돼요</span><span class="saved" id="note-saved"></span></div>' +
+      '<textarea id="note-ta" rows="3" placeholder="이 상자에 대해 기억할 것, 질문, 강의 중 들은 설명…">' + esc(noteGet(occ.occurrence_id)) + '</textarea></section>' +
       group("이게 뭐예요", '<dl class="facts">' + row("이름", /[가-힣]/.test(sym.name || sym.display_name || "") ? esc(sym.name || sym.display_name) : '<code>' + esc(sym.name || sym.display_name) + '</code>') +
         row("주요 기능", esc(sym.description)) + row("이 자리에서", esc(occ.note)) + '</dl>') +
       group("언제·어디서 실행돼요", '<dl class="facts">' + row("실행 위치", esc(laneLabel(sym.location || occ.lane))) +
         row("실행 조건", esc(sym.condition)) + row("실행 모드", esc(sym.modes || (occ.executed_in_modes || []).join(" · "))) + '</dl>') +
       group("무엇을 받고 내보내요", (sym.input || sym.output) ? '<dl class="facts">' + row("입력", esc(sym.input)) + row("출력", esc(sym.output)) + '</dl>' : "") +
       group("앞뒤 흐름",
-        '<div class="label">이 상자로 오는 단계</div>' + (inE.length ? inE.join("") : '<p class="muted">이번 시나리오에는 없음</p>') +
-        '<div class="label">이 상자에서 가는 단계</div>' + (outE.length ? outE.join("") : '<p class="muted">이번 시나리오에는 없음</p>') +
+        '<div class="label">← 이 상자로 오는 단계</div>' + (inE.length ? '<div class="steplist">' + inE.join("") + '</div>' : '<p class="muted">이번 시나리오에는 없음</p>') +
+        '<div class="label">이 상자에서 가는 단계 →</div>' + (outE.length ? '<div class="steplist">' + outE.join("") + '</div>' : '<p class="muted">이번 시나리오에는 없음</p>') +
         (others.length ? '<div class="label">같은 함수의 다른 실행 시점</div><div class="chips">' + others.map(function (o) {
           var pl = D.flow.pipelines.filter(function (p) { return p.pipeline_id === o.pipeline_id; })[0];
           return '<button type="button" class="chip-btn" data-goto="' + o.occurrence_id + '">' + esc(o.label) + (o.pipeline_id !== S.pipe ? " · " + esc(pl ? pl.label : o.pipeline_id) : "") + '</button>';
@@ -541,8 +617,23 @@
   }
 
   function renderExplorer() {
-    renderTier2(); renderTier3(); renderFlow(); renderBlocks(); renderDetail();
-    writeHash();
+    renderTier2(); renderTier3(); renderFlow(); renderBlocks(); renderDetail(); renderNotesBtn();
+    writeHash(); sizeCanvas();
+  }
+  function renderNotesBtn() { $("notes-n").textContent = Object.keys(notesOf()).length; if (!$("notes-pop").hidden) renderNotesPop(); }
+  function renderNotesPop() {
+    var c = notesOf(), ids = Object.keys(c).sort(function (a, b) { return c[b].t - c[a].t; });
+    var chap = S.chapters.filter(function (x) { return x.chapter_id === S.ch; })[0];
+    $("notes-pop").innerHTML = '<div class="np-h"><b>내 메모</b><span class="muted">' + (chap ? "Chapter " + (chap.number < 10 ? "0" : "") + chap.number : "") + ' · 이 브라우저에만 저장</span></div>' +
+      (ids.length ? '<ul class="np-list">' + ids.map(function (id) {
+        var o = D.occ[id];
+        return '<li><button type="button" data-goto="' + id + '"><b>' + esc(o ? o.label : id) + '</b><span>' + esc(c[id].text.slice(0, 90)) + '</span></button></li>';
+      }).join("") + '</ul>' : '<p class="muted np-empty">아직 메모가 없어요. 상자를 누르면 오른쪽 패널 맨 위에 “내 메모” 칸이 있어요.</p>');
+  }
+  function gotoOcc(id) {
+    var o2 = D.occ[id]; if (!o2) return;
+    if (o2.pipeline_id !== S.pipe) setPipe(o2.pipeline_id);
+    S.blockView = "focus"; selectNode(o2.occurrence_id); scrollToStep();
   }
 
   // ---------- 상태 바꾸기 ----------
@@ -553,7 +644,7 @@
     S.scen = defaultScenario(p, S.mode).scenario_id;
     S.step = 0; S.node = null; S.block = null; stop();
     treeCache = null; defaultFold();
-    renderExplorer();
+    renderExplorer(); fit();
   }
   function setMode(m) {
     S.mode = m;
@@ -572,7 +663,7 @@
     var N = scen().edge_ids.length;
     S.step = Math.max(0, Math.min(N, n));
     if (S.step) { var e = D.edge[scen().edge_ids[S.step - 1]]; if (e) { S.node = e.to; S.block = null; reveal(e.from); reveal(e.to); } }
-    if (S.blockView === "all" && S.step) S.blockView = "focus";
+    if (S.blockView === "all" && S.step && !WIN) S.blockView = "focus";
     renderFlow(); renderBlocks(); renderDetail(); writeHash(); scrollToStep();
   }
   function stop() { S.playing = false; clearInterval(timer); }
@@ -587,9 +678,11 @@
     renderFlow();
   }
   function fit() {
-    var w = $("flow-wrap").clientWidth - 8;
-    S.zoom = Math.max(0.35, Math.min(1.4, w / layoutCache.W));
-    renderFlow();
+    if (!layoutCache) return;
+    var sz = wrapSize(); if (sz.w < 40) return;
+    S.zoom = Math.max(0.3, Math.min(1.1, (sz.w - 48) / layoutCache.W));
+    S.tx = (sz.w - layoutCache.W * S.zoom) / 2; S.ty = HEADS;
+    applyPan();
   }
 
   // ---------- 시나리오 드롭다운 ----------
@@ -601,7 +694,13 @@
   function closeDD() { $("scen-list").hidden = true; $("scen-btn").setAttribute("aria-expanded", "false"); }
 
   // ---------- 모달 ----------
-  function modal(html) { $("modal-body").innerHTML = html; if (!$("modal").open) $("modal").showModal(); }
+  function modal(html) {
+    var b = $("modal-body"), hd = $("modal-head");
+    b.innerHTML = html; hd.innerHTML = "";
+    while (b.firstElementChild && (b.firstElementChild.classList.contains("kicker") || b.firstElementChild.tagName === "H2")) hd.appendChild(b.firstElementChild);
+    if (!$("modal").open) $("modal").showModal();
+    b.scrollTop = 0;
+  }
   function verifyModal() {
     var r = D.release, groups = {};
     r.verification.forEach(function (v) { (groups[v.axis] = groups[v.axis] || []).push(v); });
@@ -654,8 +753,9 @@
     var info = S.chapters.filter(function (c) { return c.chapter_id === ch; })[0];
     if (!info) return;
     if (info.status !== "PUBLISHED") { S.focus = ch; S.ch = S.ch || ch; renderChapters(); setView("map"); return; }
+    if (ch === S.ch && D && cache[ch] === D && !opts.hash && !opts.block) { setView("explorer"); renderExplorer(); return; }
     S.ch = ch; renderChapters();
-    $("loading").hidden = false;
+    if (!cache[ch]) $("loading").hidden = false;
     loadChapter(ch).then(function (d) {
       D = d; $("loading").hidden = true;
       var h = opts.hash || {};
@@ -674,7 +774,7 @@
       renderLegends();
       setView(opts.view || "explorer");
       renderExplorer();
-      requestAnimationFrame(function () { if (!h.zoom) fit(); });
+      requestAnimationFrame(function () { sizeCanvas(); fit(); });
     }).catch(function (err) {
       $("loading").textContent = "튜터님 탐색기 데이터를 불러오지 못했습니다 (" + err.message + "). 잠시 뒤 새로고침해 주세요.";
     });
@@ -702,7 +802,7 @@
     if (a.dataset.act === "explore") openChapter(a.dataset.ch, { block: a.dataset.block });
     if (a.dataset.act === "focus") { S.focus = a.dataset.ch; KMapView.render(); writeHash(); }
   });
-  $("st-more").addEventListener("click", function () { S.more = !S.more; renderTier3(); });
+  $("st-more").addEventListener("click", function () { S.more = !S.more; renderTier3(); sizeCanvas(); });
 
   $("pipelines").addEventListener("click", function (ev) { var b = ev.target.closest("[data-pipe]"); if (b) setPipe(b.dataset.pipe); });
   $("modes").addEventListener("click", function (ev) { var b = ev.target.closest("[data-mode]"); if (b && !b.disabled) setMode(b.dataset.mode); });
@@ -724,34 +824,74 @@
   $("p-prev").addEventListener("click", function () { stop(); setStep(S.step - 1); });
   $("p-next").addEventListener("click", function () { stop(); setStep(S.step + 1); });
   $("p-play").addEventListener("click", togglePlay);
-  $("z-in").addEventListener("click", function () { S.zoom = Math.min(1.6, S.zoom + 0.1); renderFlow(); });
-  $("z-out").addEventListener("click", function () { S.zoom = Math.max(0.3, S.zoom - 0.1); renderFlow(); });
+  $("z-in").addEventListener("click", function () { zoomCenter(S.zoom * 1.2); });
+  $("z-out").addEventListener("click", function () { zoomCenter(S.zoom / 1.2); });
+  $("z-val").addEventListener("click", function () { zoomCenter(1); });
   $("z-fit").addEventListener("click", fit);
+  function setTool(t) {
+    S.tool = t;
+    $("tb-select").setAttribute("aria-pressed", t === "select");
+    $("tb-hand").setAttribute("aria-pressed", t === "hand");
+    $("flow-wrap").classList.toggle("tool-hand", t === "hand");
+  }
+  $("tb-select").addEventListener("click", function () { setTool("select"); });
+  $("tb-hand").addEventListener("click", function () { setTool("hand"); });
+  $("tb-notes").addEventListener("click", function () {
+    var p = $("notes-pop"); p.hidden = !p.hidden; $("tb-notes").setAttribute("aria-expanded", !p.hidden);
+    if (!p.hidden) renderNotesPop();
+  });
+  $("notes-pop").addEventListener("click", function (ev) {
+    var g = ev.target.closest("[data-goto]"); if (!g) return;
+    $("notes-pop").hidden = true; $("tb-notes").setAttribute("aria-expanded", "false"); gotoOcc(g.dataset.goto);
+  });
   (function () {
-    var wrap = $("flow-wrap"), drag = null, moved = false;
+    var wrap = $("flow-wrap"), drag = null, moved = false, space = false;
+    function hand() { return S.tool === "hand" || space; }
+    function ui(t) { return t.closest(".canvas-tools, .notes-pop"); }
     wrap.addEventListener("pointerdown", function (ev) {
-      if (ev.button !== 0 || ev.target.closest("[data-fold]")) return;
-      drag = { x: ev.clientX, y: ev.clientY, l: wrap.scrollLeft, t: wrap.scrollTop }; moved = false;
+      if ((ev.button !== 0 && ev.button !== 1) || ui(ev.target)) return;
+      if (!hand() && ev.button === 0 && ev.target.closest(".nd, .edge, .tag, .fold")) return; // 선택 도구: 상자 누르기
+      drag = { x: ev.clientX, y: ev.clientY, tx: S.tx, ty: S.ty, id: ev.pointerId }; moved = false;
+      if (ev.button === 1) ev.preventDefault();
     });
-    window.addEventListener("pointermove", function (ev) {
+    wrap.addEventListener("pointermove", function (ev) {
       if (!drag) return;
       var dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
-      if (!moved && Math.abs(dx) + Math.abs(dy) < 5) return;
-      moved = true; wrap.classList.add("dragging");
-      wrap.scrollLeft = drag.l - dx; wrap.scrollTop = drag.t - dy;
+      if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+      if (!moved) { moved = true; wrap.classList.add("dragging"); try { wrap.setPointerCapture(drag.id); } catch (e) {} }
+      S.tx = drag.tx + dx; S.ty = drag.ty + dy; applyPan();
     });
-    window.addEventListener("pointerup", function () { drag = null; wrap.classList.remove("dragging"); });
-    // 끌고 난 뒤의 클릭은 상자 선택으로 치지 않는다
-    wrap.addEventListener("click", function (ev) { if (moved) { ev.stopPropagation(); ev.preventDefault(); moved = false; } }, true);
+    function end() { drag = null; wrap.classList.remove("dragging"); }
+    wrap.addEventListener("pointerup", end); wrap.addEventListener("pointercancel", end);
+    // 끌고 난 뒤, 또는 손 도구일 때의 클릭은 상자 선택으로 치지 않는다
+    wrap.addEventListener("click", function (ev) {
+      if (ui(ev.target)) return;
+      if (moved || hand()) { ev.stopPropagation(); ev.preventDefault(); moved = false; }
+    }, true);
     wrap.addEventListener("wheel", function (ev) {
-      if (!ev.ctrlKey && !ev.metaKey) return;      // 그냥 휠은 스크롤
-      ev.preventDefault();                          // 브라우저 화면 확대 대신 흐름도만 확대
-      var r = wrap.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
-      var cx = (wrap.scrollLeft + mx) / S.zoom, cy = (wrap.scrollTop + my) / S.zoom;
-      S.zoom = Math.max(0.3, Math.min(2, S.zoom * (ev.deltaY > 0 ? 0.9 : 1.1)));
-      renderFlow();
-      wrap.scrollLeft = cx * S.zoom - mx; wrap.scrollTop = cy * S.zoom - my;
+      if (ev.target.closest(".notes-pop")) return;
+      ev.preventDefault(); // 캔버스 안에서는 페이지 대신 캔버스가 움직인다
+      var k = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? wrap.clientHeight : 1, dx = ev.deltaX * k, dy = ev.deltaY * k;
+      if (ev.ctrlKey || ev.metaKey) { // 브라우저 화면 확대 대신 흐름도만 확대 (트랙패드 집기 포함)
+        var r = wrap.getBoundingClientRect();
+        zoomAt(ev.clientX - r.left, ev.clientY - r.top, S.zoom * Math.exp(-dy * 0.0022)); return;
+      }
+      if (ev.shiftKey && !dx) { dx = dy; dy = 0; }
+      S.tx -= dx; S.ty -= dy; applyPan();
     }, { passive: false });
+    document.addEventListener("keydown", function (ev) {
+      if (S.view !== "explorer" || /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName) || $("modal").open) return;
+      if (ev.key === " " && !/BUTTON|A/.test(ev.target.tagName) && !ev.target.closest("[role=button]")) {
+        ev.preventDefault(); if (!space) { space = true; wrap.classList.add("tool-hand"); }
+      }
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (ev.key === "v" || ev.key === "V") setTool("select");
+      if (ev.key === "h" || ev.key === "H") setTool("hand");
+    });
+    document.addEventListener("keyup", function (ev) {
+      if (ev.key === " " && space) { space = false; wrap.classList.toggle("tool-hand", S.tool === "hand"); }
+    });
+    window.addEventListener("resize", function () { if (S.view === "explorer") sizeCanvas(); });
   })();
   $("hide-skip").addEventListener("change", function () { S.hideSkip = $("hide-skip").checked; renderFlow(); });
   $("show-ret").addEventListener("change", function () { S.showRet = $("show-ret").checked; renderFlow(); });
@@ -785,23 +925,34 @@
     if (g) { ev.preventDefault(); selectNode(g.dataset.occ); }
   });
   $("block-strip").addEventListener("click", function (ev) {
-    if (ev.target.closest("#blocks-all")) { S.blockView = S.blockView === "all" ? "focus" : "all"; renderBlocks(); if (S.blockView === "focus") renderFlow(); return; }
+    if (ev.target.closest("#blocks-all")) { S.blockView = S.blockView === "all" ? "focus" : "all"; renderBlocks(); if (S.blockView === "focus") { renderFlow(); sizeCanvas(); } return; }
+    if (ev.target.closest("#blocks-win")) {
+      var w = window.open(location.pathname + "?win=blocks" + location.hash, "edu-blocks", "popup,width=1120,height=880");
+      if (w) w.focus(); setTimeout(syncOut, 600); return;
+    }
     var b = ev.target.closest("[data-block]"); if (b) selectBlock(b.dataset.block, true);
   });
   $("blocks").addEventListener("click", function (ev) {
-    var b = ev.target.closest("[data-block]"); if (b) selectBlock(b.dataset.block, true);
+    var b = ev.target.closest("[data-block]"); if (!b) return;
+    if (WIN && chan) { chan.postMessage({ type: "block", id: b.dataset.block }); return; } // 새 창: 메인 창에서 고르게
+    selectBlock(b.dataset.block, true);
   });
   $("drawer-close").addEventListener("click", function () { S.node = null; S.block = null; renderFlow(); renderBlocks(); renderDetail(); writeHash(); });
   $("detail").addEventListener("click", function (ev) {
     var t = ev.target.closest("[data-step]"); if (t) { stop(); S.blockView = "focus"; setStep(Number(t.dataset.step)); return; }
     var gt = ev.target.closest("[data-goto]");
-    if (gt) {
-      var o2 = D.occ[gt.dataset.goto]; if (!o2) return;
-      if (o2.pipeline_id !== S.pipe) setPipe(o2.pipeline_id);
-      S.blockView = "focus"; selectNode(o2.occurrence_id); scrollToStep(); return;
-    }
+    if (gt) { gotoOcc(gt.dataset.goto); return; }
     var o = ev.target.closest("[data-occ]"); if (o) { S.blockView = "focus"; renderBlocks(); selectNode(o.dataset.occ); scrollToStep(); return; }
     var b = ev.target.closest("[data-block]"); if (b) selectBlock(b.dataset.block, false);
+  });
+  var noteTimer = null;
+  $("detail").addEventListener("input", function (ev) {
+    if (ev.target.id !== "note-ta" || !S.node) return;
+    var id = S.node, v = ev.target.value;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(function () {
+      noteSet(id, v); $("note-saved").textContent = "저장됨"; renderFlow(); renderNotesBtn();
+    }, 350);
   });
   document.addEventListener("keydown", function (ev) {
     if (/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName) || $("modal").open) return;
@@ -1049,6 +1200,22 @@
     if (h.ch) openChapter(h.ch, { hash: h });
   });
 
+  // ---------- 두 창 맞추기 ----------
+  if (chan) chan.onmessage = function (ev) {
+    var m = ev.data || {};
+    if (!WIN) {
+      if (m.type === "hello") syncOut();
+      if (m.type === "block" && D) { S.blockView = S.blockView === "all" ? "focus" : S.blockView; selectBlock(m.id, true); scrollToStep(); }
+      return;
+    }
+    if (m.type !== "state") return;
+    if (!D || m.ch !== S.ch) { openChapter(m.ch, { hash: { pipeline: m.pipe, mode: m.mode, scenario: m.scen, node: m.node, block: m.block } }); return; }
+    if (m.pipe !== S.pipe) treeCache = null;
+    S.pipe = m.pipe; S.mode = m.mode; S.scen = m.scen; S.node = m.node; S.block = m.block;
+    renderBlocks(); writeHash();
+  };
+  if (WIN) { document.body.classList.add("win-blocks"); S.blockView = "all"; document.title = "Building Block — Advanced RAG Explorer"; }
+
   // ---------- 시작 ----------
   getJSON(BASE + "chapters.json").then(function (c) {
     S.chapters = c.chapters.slice().sort(function (a, b) { return a.number - b.number; });
@@ -1059,6 +1226,7 @@
       (S.chapters.filter(function (x) { return x.status === "PUBLISHED"; }).pop() || {}).chapter_id;
     if (h.view === "map") { S.ch = h.ch || target; loadChapter(target).then(function (d) { D = d; }).catch(function () {}); $("loading").hidden = true; setView("map"); return; }
     openChapter(target, { hash: h });
+    if (WIN && chan) chan.postMessage({ type: "hello" });
   }).catch(function (err) {
     $("loading").textContent = "튜터님 탐색기 데이터를 불러오지 못했습니다 (" + err.message + "). 잠시 뒤 새로고침해 주세요.";
   });
