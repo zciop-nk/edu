@@ -1469,6 +1469,20 @@
       link.href = url; link.download = "내-메모-" + new Date().toISOString().slice(0, 10) + ".json"; document.body.appendChild(link); link.click(); link.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     }
+    if (a.dataset.menu === "md") {
+      var NL = String.fromCharCode(10), all = memosAll(), md = "# 내 메모 · Architecture Explorer" + NL + NL;
+      Object.keys(all).forEach(function (ch) {
+        var l = (all[ch] || []).filter(function (m) { return m.text; }); if (!l.length) return;
+        var dd = cache[ch];
+        md += "## " + ch.toUpperCase() + NL + NL + l.sort(function (x, y) { return x.t - y.t; }).map(function (m) {
+          var where = m.occ && dd && dd.occ[m.occ] ? dd.occ[m.occ].label : "흐름도 빈 곳";
+          return "- **" + where + "** — " + m.text.split(NL).join(" ") + " _(" + fmtTime(m.t) + ")_";
+        }).join(NL) + NL + NL;
+      });
+      var b2 = new Blob([md], { type: "text/markdown" }), u2 = URL.createObjectURL(b2), l2 = document.createElement("a");
+      l2.href = u2; l2.download = "내-메모-" + new Date().toISOString().slice(0, 10) + ".md"; document.body.appendChild(l2); l2.click(); l2.remove();
+      setTimeout(function () { URL.revokeObjectURL(u2); }, 1000);
+    }
     if (a.dataset.menu === "import") $("memo-file").click();
     if (a.dataset.menu === "coach") startCoach();
   });
