@@ -416,7 +416,7 @@
       if (a.lane !== b.lane) {
         kind = "cross"; ay += port(av); by += port(bv);
         var right = b.x > a.x, gx = right ? L.LX[a.lane] + laneW(a.lane) : L.LX[b.lane] + laneW(b.lane);
-        var mx = gx + 12 + (track("g" + gx, ay, by) % 9) * 7;
+        var mx = gx + 12 + (track("g" + gx, ay, by) % 7) * 10;
         pts = right ? [[a.x + a.w, ay], [mx, ay], [mx, by], [b.x, by]] : [[a.x, ay], [mx, ay], [mx, by], [b.x + b.w, by]];
       } else if (isAnc(av, bv)) {
         if (!isCur) return; // 안쪽 상자 부르기는 중첩으로 이미 보인다. 지금 단계일 때만 짧게.
@@ -436,6 +436,7 @@
       edges += '<g class="edge e-' + kind + ' g-' + grp + st + (ret ? " ret" : "") + '" data-step="' + n + '">' +
         '<path d="' + d + '" class="hit"/><path d="' + d + '" class="halo"/><path d="' + d + '" class="ln" marker-end="url(#' + (isCur ? (ret ? "ar-cur" : "ah-cur") : (ret ? "ar-" : "ah-") + grp) + ')"/>' +
         edgeBadge(grp, pts, isCur) +
+        ((grp === "ext" || grp === "db") && !ret ? (function () { var q = pts[pts.length - 1], w = String(n).length * 8 + 8; return '<g class="enum"><rect x="' + (q[0] - w - 14) + '" y="' + (q[1] - 9) + '" width="' + w + '" height="18"/><text x="' + (q[0] - w / 2 - 14) + '" y="' + (q[1] + 4) + '">' + n + '</text></g>'; })() : "") +
         '<title>' + esc(n + ". " + (EDGE[e.kind] || [e.kind])[0] + (ret ? " (결과 돌려주기)" : "") + " · " + (e.label || "")) + '</title></g>';
       if (isCur) {
         var m = Math.floor((pts.length - 1) / 2), p0 = pts[m], p1 = pts[m + 1] || p0;
