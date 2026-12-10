@@ -455,12 +455,35 @@
       var last = segs[segs.length - 1];
       if (last && last.k === k) last.b = i + 1; else segs.push({ k: k, a: i + 1, b: i + 1, lane: o.lane, occ: top });
     });
-    // 3단계 이상인 구간은 따로, 짧은 구간들은 같은 칸 안에서 하나로 묶는다
-    var stg = [];
+    // 튜터님 query() 설명의 순서(route → retrieve → select_chat_model → generate_answer → build_response)를
+    // 수강생이 읽기 쉬운 말로 묶는다. 모르는 함수는 코드 이름 그대로 둔다.
+    var seenServer = false, stg = [];
     segs.forEach(function (g) {
-      var big = g.b - g.a + 1 >= 3, last = stg[stg.length - 1], nm = shortName(D.occ[g.occ].label);
-      if (!big && last && !last.big && last.lane === g.lane) { last.b = g.b; if (last.names.indexOf(nm) === -1) last.names.push(nm); }
-      else stg.push({ a: g.a, b: g.b, lane: g.lane, big: big, names: [nm] });
+      var o = D.occ[g.occ], lb = o.label, nm = shortName(lb), key, title, hint;
+      if (g.lane === "BROWSER") {
+        key = seenServer ? "show" : "ask";
+        title = seenServer ? "화면에 결과 표시" : "질문 보내기";
+        hint = seenServer ? "받은 응답을 React 상태에 저장하고 화면을 다시 그려요" : "입력창·버튼에서 질문을 받아 서버로 요청을 보내요";
+      } else {
+        seenServer = true;
+        var R = [
+          [/^Query |^query\(|모드 결정|check_live_access|ModelCallRecorder/, "prep", "요청 받고 준비", "요청을 검사하고 모드(MOCK·FIXTURE·LIVE)를 정해요"],
+          [/^route\(/, "route", "질문 유형 나누기", "질문이 법령인지 예방인지 분류해요"],
+          [/^retrieve|Supabase|Embedding API/, "retrieve", "근거 문서 찾기", "질문과 관련된 근거를 검색해요"],
+          [/근거 존재 확인|select_chat_model/, "model", "모델 고르기", "근거가 있을 때만 Chat Model을 준비해요"],
+          [/^generate_answer|Chat API/, "gen", "답변 만들기", "LCEL 체인으로 답변을 만들고 출처를 검사해요"],
+          [/^build_response/, "resp", "응답 JSON 만들기", "답변·출처·사용량을 응답 형식으로 묶어요"],
+          [/utf8_json/, "send", "응답 내보내기", "JSON 응답에 UTF-8을 붙여 보내요"],
+          [/예외 처리|503/, "err", "오류 응답 만들기", "예외를 trace_id가 붙은 503으로 바꿔요"]
+        ];
+        for (var i = 0; i < R.length; i++) if (R[i][0].test(lb)) { key = R[i][1]; title = R[i][2]; hint = R[i][3]; break; }
+        if (!key) { key = "x:" + g.occ; title = nm; hint = ""; }
+      }
+      var last = stg[stg.length - 1];
+      if (last && last.key === key) {
+        last.b = g.b; if (last.lanes.indexOf(g.lane) === -1) last.lanes.push(g.lane);
+        if (last.names.indexOf(nm) === -1) last.names.push(nm);
+      } else stg.push({ key: key, a: g.a, b: g.b, lane: g.lane, lanes: [g.lane], title: title, hint: hint, names: [nm] });
     });
     stageCache = { id: sc.scenario_id, segs: segs, stg: stg };
     return stageCache;
@@ -468,13 +491,15 @@
   function renderTimeline() {
     var st = stages(), N = scen().edge_ids.length, cur = S.step;
     var letter = function (l) { var m = /^([A-Z])\./.exec(laneLabel(l)); return m ? m[1] : ""; };
+    var where = { BROWSER: "브라우저", BACKEND: "서버", EXTERNAL: "외부 서비스" };
     $("timeline").innerHTML = '<ol class="stg">' + st.stg.map(function (g, i) {
-      var on = cur >= g.a && cur <= g.b, done = cur > g.b, nm = g.names.join(" · ");
+      var on = cur >= g.a && cur <= g.b, done = cur > g.b;
       return '<li><button type="button" class="stg-b ln-' + g.lane + (on ? " on" : "") + (done ? " done" : "") + '" data-step="' + g.a + '"' + (on ? ' aria-current="step"' : "") +
-        ' title="' + esc(g.a + "–" + g.b + "단계 · " + nm) + '">' +
-        '<span class="stg-top"><b class="lh-k">' + letter(g.lane) + '</b>' + (g.a === g.b ? g.a : g.a + "–" + g.b) + '단계' +
+        ' title="' + esc((g.hint ? g.hint + "\n" : "") + "코드: " + g.names.join(", ") + "\n" + g.a + "–" + g.b + "단계") + '">' +
+        '<span class="stg-nm"><em>' + (i + 1) + '</em>' + esc(g.title) +
         (done ? '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>' : "") + '</span>' +
-        '<span class="stg-nm">' + esc(nm) + '</span></button></li>';
+        '<span class="stg-top">' +
+        g.lanes.map(function (l) { return where[l] || l; }).join("·") + ' · ' + (g.a === g.b ? g.a : g.a + "–" + g.b) + '단계</span></button></li>';
     }).join("") + '</ol>';
     $("timeline").setAttribute("aria-label", "실행 구간 " + st.stg.length + "개, 전체 " + N + "단계");
     var on = $("timeline").querySelector(".stg-b.on");
@@ -909,7 +934,7 @@
       '<li><b>순서</b> 상자 왼쪽 위 숫자가 처음 실행되는 단계입니다. ▶ 재생이나 키보드 ←/→ 로 한 단계씩 따라갑니다.</li>' +
       '<li><b>블록</b> 위쪽 줄은 이번 챕터에 관여하는 블록만 보여 줍니다. 전체 블록 보기를 누르면 16개 전체가 나옵니다. 관여 배지는 튜터님 데이터에서 계산합니다. 핵심 = 오늘 학습, 연결 = 이번 챕터 코드가 있는 블록, 참고 = 선택 실습·이전 인계만.</li>' +
       '<li><b>주소</b> 주소의 # 뒤를 복사하면 같은 화면을 다시 열 수 있습니다.</li>' +
-      '<li><b>구간 카드</b> 흐름도 위 카드는 실행을 구간(질문 입력 → route → retrieve → generate_answer …)으로 나눈 것입니다. A·B·C는 실행되는 칸이고, 누르면 그 구간 처음으로 갑니다.</li>' +
+      '<li><b>구간 카드</b> 흐름도 위 카드는 실행을 구간(질문 입력 → route → retrieve → generate_answer …)으로 나눈 것입니다. 카드 이름은 튜터님 query() 설명의 순서(route → retrieve → select_chat_model → generate_answer → build_response)를 쉬운 말로 옮긴 것이고, 마우스를 올리면 해당 코드 이름이 보입니다. 누르면 그 구간 처음으로 갑니다.</li>' +
       '<li><b>메모</b> 도구 막대의 메모(M)를 켜고 흐름도를 누르면 그 자리에 메모가 붙습니다. 이 브라우저에만 저장되고, ⋯ 메뉴에서 파일로 내보내거나 불러올 수 있습니다.</li>' +
       '<li>데이터 출처: <a href="' + BASE + '" target="_blank" rel="noopener">튜터님 Architecture Explorer</a> 공개 JSON. 이 페이지는 외부 서비스에 요청을 보내지 않습니다.</li></ul>' +
       '<div class="modal-links"><button type="button" class="btn primary" data-act="coach">처음 안내 다시 보기</button></div>');

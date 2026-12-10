@@ -991,3 +991,24 @@ details.dgroup[open] { padding-bottom: 12px; }
 .stg-b.on .stg-top { color: #CFCFCA; }
 .stg-b.on .lh-k { background: #fff; color: #1F1F1E; }
 .lesson-strip { display: none !important; }
+
+/* ===== v16 ===== */
+/* 머리 바(첫 줄)가 스크롤해도 늘 위에 있게: 감싼 header는 상자를 만들지 않는다 */
+.gbar { display: contents; }
+.tier1 { position: sticky; top: 0; z-index: 50; }
+.tier3 { border-bottom: 1px solid var(--line); }
+.drawer { top: 53px; height: calc(100vh - 53px); max-height: calc(100vh - 53px); }
+
+/* 구간 카드: 쉬운 이름이 먼저, 칸·단계는 아래 */
+.stg li { min-width: 132px; max-width: 200px; }
+.stg-b { gap: 6px; }
+.stg-nm { display: flex; align-items: baseline; gap: 6px; font-size: 14px; font-weight: 700; line-height: 1.35; -webkit-line-clamp: unset; }
+.stg-nm em { font-style: normal; font-size: 12px; font-weight: 700; color: #8A8A85; font-variant-numeric: tabular-nums; }
+.stg-nm svg { margin-left: auto; flex: none; color: #1F7A45; align-self: center; }
+.stg-top { gap: 4px; flex-wrap: wrap; }
+.stg-top .lh-k { width: 16px; height: 16px; font-size: 12px; }
+.stg-top svg { display: none; }
+.stg-b.done .stg-nm { font-weight: 600; color: #3A3A38; }
+.stg-b.on .stg-nm em { color: #CFCFCA; }
+.stg-b.on .stg-nm svg { color: #fff; }
+.stg-top { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
