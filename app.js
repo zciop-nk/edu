@@ -619,6 +619,178 @@
     } catch (e) {}
     return { lines: L, terms: T.filter(function (id) { return GLI[id]; }) };
   }
+  // ================= 한눈 그림 (인포그래픽) — 수치·이름은 모두 튜터님 데이터에서 =================
+  S.figMode = null;
+  S.figOff = (function () { try { return localStorage.getItem("edu-fig-off") === "1"; } catch (e) { return false; } })();
+  var FIG_SCALE = function (v, max) { return max ? Math.max(v ? 2 : 0, Math.round(v / max * 100)) : 0; };
+  function figWrap(title, sub, body, foot, cls) {
+    return '<figure class="fig' + (cls ? " " + cls : "") + '"><figcaption><b>' + title + '</b>' + (sub ? '<span>' + sub + '</span>' : "") + '</figcaption>' + body + (foot ? '<p class="fig-foot">' + foot + '</p>' : "") + '</figure>';
+  }
+  function edgeArg(l) { l = String(l || "").replace(/^\d단계[^:]*:\s*/, ""); var p = l.split("→"); return p[p.length - 1].trim(); }
+
+  // ① 시간 순 칸 이동: 단계가 어느 칸에서 일어나는지 순서대로 이어 붙인 막대
+  function figLanes(sc) {
+    var runs = [], N = sc.edge_ids.length;
+    sc.edge_ids.forEach(function (id, i) {
+      var e = D.edge[id], o = e && D.occ[e.direction === "RETURN" ? e.to : e.to]; var ln = o ? o.lane : "?";
+      var last = runs[runs.length - 1]; if (last && last.ln === ln) last.b = i + 1; else runs.push({ ln: ln, a: i + 1, b: i + 1 });
+    });
+    var http = sc.edge_ids.filter(function (id) { return D.edge[id] && D.edge[id].kind === "HTTP_REQUEST"; }).length;
+    var lanes = D.flow.lanes.map(function (l) { return l.lane_id; });
+    var cnt = {}; runs.forEach(function (r) { cnt[r.ln] = (cnt[r.ln] || 0) + r.b - r.a + 1; });
+    var letter = function (ln) { return (laneLabel(ln).match(/^[A-Z]/) || ["?"])[0]; };
+    var tiles = '<div class="fig-tiles"><div><b>' + N + '</b><span>전체 단계</span></div><div><b>' + http + '</b><span>화면 → 서버 요청</span></div><div><b>' + extTotal(sc) + '</b><span>외부 서비스 호출</span></div></div>';
+    var bar = '<div class="fig-run" role="img" aria-label="단계가 일어나는 칸의 순서">' + runs.map(function (r) {
+      var w = (r.b - r.a + 1) / N * 100;
+      return '<button type="button" class="fr-seg ln-' + lanes.indexOf(r.ln) + '" style="flex:' + (r.b - r.a + 1) + '" data-fig-step="' + r.a + '" title="' + esc(laneLabel(r.ln)) + ' · ' + r.a + (r.b > r.a ? "–" + r.b : "") + '단계">' + (w >= 7 ? '<b>' + letter(r.ln) + '</b><small>' + r.a + (r.b > r.a ? "–" + r.b : "") + '</small>' : "") + '</button>';
+    }).join("") + '</div>';
+    var legend = '<ul class="fig-legend">' + lanes.map(function (ln, i) { return '<li><i class="ln-' + i + '"></i>' + esc(laneLabel(ln)) + ' <b>' + (cnt[ln] || 0) + '</b>단계</li>'; }).join("") + '</ul>';
+    return figWrap("요청 한 번의 여정", "왼쪽에서 오른쪽으로 시간 순 · 칸을 누르면 그 단계로 가요", tiles + bar + legend, "", "fig-lanes");
+  }
+
+  // ② 모드별 막대 비교: 단계 · 실행 상자 · 외부 호출
+  function figModes(modes, title, sub) {
+    var mp = S.pipe || mainPipe(), sc = {}; modes.forEach(function (m) { sc[m] = defaultScenario(mp, m); });
+    modes = modes.filter(function (m) { return sc[m]; }); if (modes.length < 2) return "";
+    var M = [["단계", function (s) { return s.edge_ids.length; }], ["실행 상자", function (s) { return s.occurrence_ids.length; }], ["외부 호출", function (s) { return extTotal(s); }, "ext"]];
+    var body = '<div class="fig-bars">' + M.map(function (m) {
+      var vals = modes.map(function (md) { return m[1](sc[md]); }), max = Math.max.apply(null, vals);
+      return '<div class="fb-g"><p class="fb-h">' + m[0] + '</p>' + modes.map(function (md, i) {
+        return '<div class="fb-r' + (md === S.mode ? " now" : "") + '"><span class="fb-l">' + md + '</span><span class="fb-t"><i class="' + (m[2] || "") + '" style="width:' + FIG_SCALE(vals[i], max) + '%"></i></span><b>' + vals[i] + '</b></div>';
+      }).join("") + '</div>';
+    }).join("") + '</div>';
+    var res = '<div class="fig-res">' + modes.map(function (md) { var oc = outcome(sc[md]), o = sc[md].outcome || {};
+      return '<span><i class="oc ' + oc.cls + '" aria-hidden="true"></i>' + md + ' · ' + esc(o.http_status ? "HTTP " + o.http_status : oc.grp) + '</span>'; }).join("") + '</div>';
+    return figWrap(title || "모드별로 무엇이 달라지나", sub || "같은 질문 · 각 모드의 기본 시나리오", body + res, "진한 막대가 지금 보는 모드예요. 보라색은 외부 서비스 호출이에요.", "fig-modes");
+  }
+
+  // ④ 외부 서비스 호출: 서비스별 횟수 막대 + 어느 단계인지
+  function figExt(sc) {
+    var g = extGroupsOf(sc); if (!g.length) return "";
+    var max = Math.max.apply(null, g.map(function (x) { return x.steps.length; })), tot = g.reduce(function (t, x) { return t + x.steps.length; }, 0);
+    var body = '<div class="fig-bars one">' + g.map(function (x) {
+      return '<div class="fb-r"><span class="fb-l wide">' + esc(x.k) + '</span><span class="fb-t"><i class="ext" style="width:' + FIG_SCALE(x.steps.length, max) + '%"></i></span><b>' + x.steps.length + '</b>' +
+        '<span class="fb-steps">' + x.steps.map(function (s) { return '<button type="button" data-fig-step="' + s + '" data-fig-scen="' + sc.scenario_id + '">' + s + '</button>'; }).join("") + '</span></div>';
+    }).join("") + '</div>';
+    var others = modesFor(mainPipe()).filter(function (m) { return m !== "LIVE"; }).map(function (m) { var s = defaultScenario(mainPipe(), m); return s ? m + " " + extTotal(s) + "회" : ""; }).filter(Boolean).join(" · ");
+    return figWrap("LIVE에서 부르는 외부 서비스 " + tot + "회", "숫자 버튼은 그 호출이 일어나는 단계예요", body, others ? "비교: " + others + " — 그래서 평소 확인은 비용 없이 해요." : "", "fig-ext");
+  }
+
+  // ③ LCEL 체인: 데이터의 간선 이름 그대로 부품 사이에 흐르는 값을 보여 준다
+  function chainParts(sc) {
+    var E = sc.edge_ids.map(function (id, i) { var e = D.edge[id]; return e ? { e: e, i: i + 1 } : null; }).filter(Boolean);
+    var isL = function (id, re) { return D.occ[id] && re.test(D.occ[id].label); };
+    var pe = E.filter(function (x) { return x.e.direction === "CALL" && isL(x.e.to, /PromptTemplate/); })[0]; if (!pe) return null;
+    var prompt = pe.e.to, input = pe.e.from;
+    var ie = E.filter(function (x) { return x.e.to === input && x.e.direction === "CALL"; })[0];
+    var inv = ie ? ie.e.from : null, ive = inv && E.filter(function (x) { return x.e.to === inv && x.e.direction === "CALL"; })[0];
+    var me = E.filter(function (x) { return x.e.from === prompt && x.e.direction === "CALL"; })[0]; if (!me) return null;
+    var model = me.e.to;
+    var re = E.filter(function (x) { return x.e.from === model && x.e.direction === "CALL" && x.e.kind === "DATA_TRANSFER"; })[0]; if (!re) return null;
+    var parser = re.e.to;
+    var oe = E.filter(function (x) { return x.e.from === parser && x.e.direction === "RETURN"; })[0];
+    var ve = E.filter(function (x) { return x.e.from === parser && x.e.direction === "CALL"; })[0];
+    return { inv: inv, ive: ive, input: input, ie: ie, prompt: prompt, pe: pe, model: model, me: me, parser: parser, re: re, oe: oe, ve: ve,
+      ext: E.filter(function (x) { return x.e.from === model && x.e.kind === "EXTERNAL_REQUEST"; }),
+      cb: E.filter(function (x) { return x.e.from === model && x.e.kind === "CALLBACK"; }) };
+  }
+  function figChain(sc0) {
+    var mp = mainPipe(), want = S.figMode || (S.mode === "LIVE" ? "LIVE" : "FIXTURE");
+    var cands = ["FIXTURE", "LIVE"].filter(function (m) { var s = defaultScenario(mp, m); return s && chainParts(s); });
+    if (!cands.length) return "";
+    if (cands.indexOf(want) === -1) want = cands[0];
+    var sc = defaultScenario(mp, want), P = chainParts(sc);
+    var card = function (id, step, role, kind) {
+      var o = D.occ[id], d = firstSentence(symOf(o).description || "");
+      return '<button type="button" class="fc-card ' + role + '" data-fig-step="' + step + '" data-fig-scen="' + sc.scenario_id + '"><span class="fc-k">' + kind + '</span><b>' + esc(shortName(o.label)) + '</b>' + (d ? '<small>' + esc(d) + '</small>' : "") + '</button>';
+    };
+    var arrow = function (txt, cls) { return '<div class="fc-arrow' + (cls ? " " + cls : "") + '"><i aria-hidden="true"></i>' + (txt ? '<code>' + esc(txt) + '</code>' : "") + '</div>'; };
+    var side = function (items) { return '<div class="fc-side">' + items + '</div>'; };
+    var extHtml = P.ext.map(function (x) { return '<button type="button" class="fc-ext" data-fig-step="' + x.i + '" data-fig-scen="' + sc.scenario_id + '"><span class="fc-k">외부 호출 · ' + x.i + '단계</span><b>' + esc(shortName(D.occ[x.e.to].label)) + '</b><small>' + esc(x.e.label || "") + '</small></button>'; }).join("");
+    var cbHtml = P.cb.map(function (x) { return '<button type="button" class="fc-cb" data-fig-step="' + x.i + '" data-fig-scen="' + sc.scenario_id + '"><span class="fc-k">기록 · ' + x.i + '단계</span><b>' + esc(edgeArg(x.e.label) || shortName(D.occ[x.e.to].label)) + '</b></button>'; }).join("");
+    var sideItems = P.ext.map(function (x) { return { i: x.i, h: '<button type="button" class="fc-ext" data-fig-step="' + x.i + '" data-fig-scen="' + sc.scenario_id + '"><span class="fc-k">외부 호출 · ' + x.i + '단계</span><b>' + esc(shortName(D.occ[x.e.to].label)) + '</b><small>' + esc(x.e.label || "") + '</small></button>' }; })
+      .concat(P.cb.map(function (x) { return { i: x.i, h: '<button type="button" class="fc-cb" data-fig-step="' + x.i + '" data-fig-scen="' + sc.scenario_id + '"><span class="fc-k">기록 · ' + x.i + '단계</span><b>' + esc(edgeArg(x.e.label) || shortName(D.occ[x.e.to].label)) + '</b></button>' }; }))
+      .sort(function (a, b) { return a.i - b.i; }).map(function (x) { return x.h; }).join("");
+    var modelSide = sideItems ? side(sideItems) : side('<p class="fc-none">외부 호출 없음<br>미리 정한 답을 돌려줘요</p>');
+    var tabs = cands.length > 1 ? '<div class="seg fig-seg" role="radiogroup" aria-label="모드">' + cands.map(function (m) { return '<button type="button" role="radio" aria-checked="' + (m === want) + '" class="' + (m === want ? "on" : "") + '" data-fig-mode="' + m + '">' + m + '</button>'; }).join("") + '</div>' : "";
+    var body = tabs +
+      '<div class="fc">' +
+        '<div class="fc-row">' + (P.inv ? card(P.inv, P.ive ? P.ive.i : P.ie.i, "io", "시작") : "") + '<div></div></div>' +
+        '<div class="fc-row">' + arrow(P.ive ? edgeArg(P.ive.e.label).replace(/^chain\.invoke/, "invoke") : "invoke()", "first") + '<div></div></div>' +
+        '<div class="fc-chain"><p class="fc-chain-h">LCEL 체인 · RunnableSequence</p>' +
+          '<div class="fc-row">' + card(P.input, P.ie.i, "prep", "입력 정리") + '<div></div></div>' +
+          '<div class="fc-row">' + arrow(edgeArg(P.ie.e.label)) + '<div></div></div>' +
+          '<div class="fc-row">' + card(P.prompt, P.pe.i, "prompt", "프롬프트") + '<div></div></div>' +
+          '<div class="fc-row">' + arrow(edgeArg(P.pe.e.label)) + '<div></div></div>' +
+          '<div class="fc-row">' + card(P.model, P.me.i, P.ext.length ? "model live" : "model", "모델") + modelSide + '</div>' +
+          '<div class="fc-row">' + arrow(edgeArg(P.re.e.label)) + '<div></div></div>' +
+          '<div class="fc-row">' + card(P.parser, P.re.i, "parser", "파서") + '<div></div></div>' +
+        '</div>' +
+        '<div class="fc-row">' + arrow(P.oe ? edgeArg(P.oe.e.label) : "") + '<div></div></div>' +
+        (P.ve ? '<div class="fc-row">' + card(P.ve.e.to, P.ve.i, "io out", "결과 검증") + '<div></div></div>' : "") +
+      '</div>';
+    return figWrap("LCEL 체인 한눈에", want + " · " + P.pe.i + "–" + P.re.i + "단계 · 상자를 누르면 그 단계로 가요", body,
+      "실선 화살표 = 값이 넘어가는 방향, 화살표 옆 글자 = 넘어가는 값의 타입 · " + (P.ext.length ? "보라색 = 실제 외부 호출, 분홍 점선 = 실행 기록(콜백)" : "FIXTURE는 모델 자리에 가짜 모델이 들어가요"), "fig-chain");
+  }
+
+  // ⑥ 오류 시나리오 갈림길 트랙: 정상 답변과 같은 길(회색) → 갈라진 뒤(색) → 끝나는 응답
+  function figTracks(onlyScen) {
+    var mp = mainPipe(), dm = D.flow.default_mode, base = defaultScenario(mp, dm); if (!base) return "";
+    var sig = function (id) { var e = D.edge[id]; return e ? e.from + ">" + e.to + ">" + e.kind + ">" + e.direction : id; };
+    var list = (onlyScen ? [onlyScen] : errScens()).map(function (x) {
+      var b0 = defaultScenario(x.pipeline_id, x.modes.indexOf(S.mode) !== -1 ? S.mode : x.modes[0]) || base, i = 0;
+      while (i < b0.edge_ids.length && i < x.edge_ids.length && sig(b0.edge_ids[i]) === sig(x.edge_ids[i])) i++;
+      return { x: x, same: i, n: x.edge_ids.length };
+    });
+    if (!list.length) return "";
+    var max = Math.max.apply(null, list.map(function (t) { return t.n; }).concat([base.edge_ids.length]));
+    var row = function (lab, sc, same, n, cls, end, cur) {
+      return '<div class="ft-r' + (cur ? " now" : "") + '"><span class="ft-l" title="' + esc(lab) + '">' + esc(lab) + '</span>' +
+        '<button type="button" class="ft-t" data-fig-step="' + Math.min(same + 1, n) + '" data-fig-scen="' + sc + '" title="' + (same < n ? (same + 1) + "단계부터 갈라져요" : "") + '">' +
+        '<i class="ft-same" style="width:' + (same / max * 100) + '%"></i><i class="ft-diff ' + cls + '" style="width:' + ((n - same) / max * 100) + '%"></i>' +
+        (same < n && same > 0 ? '<em style="left:' + (same / max * 100) + '%">' + (same + 1) + '</em>' : "") + '</button>' +
+        '<span class="ft-end"><i class="oc ' + cls + '" aria-hidden="true"></i>' + esc(end) + '</span></div>';
+    };
+    var body = '<div class="fig-tracks">' + row(base.label + " (기준)", base.scenario_id, base.edge_ids.length, base.edge_ids.length, "ok", "HTTP " + ((base.outcome || {}).http_status || 200), false) +
+      list.map(function (t) { var oc = outcome(t.x), o = t.x.outcome || {};
+        return row(t.x.label, t.x.scenario_id, t.same, t.n, oc.cls, o.http_status == null ? "응답 없음" : "HTTP " + o.http_status, t.x.scenario_id === S.scen); }).join("") + '</div>';
+    return figWrap(onlyScen ? "정상 답변과 어디서 갈라지나" : "오류·보류는 어디서 갈라지나", "회색 = 정상 답변과 같은 길 · 숫자 = 갈라지는 단계 · 막대를 누르면 그 단계로 가요", body, "", "fig-tracks-w");
+  }
+
+  // 챕터 마무리 성적표
+  function figScore(list, m) {
+    var qn = 0, qok = 0; list.forEach(function (x) { var r = (m.qz || {})[x.n]; if (r) { qn++; if (r.ok) qok++; } });
+    var memos = ((memosAll()[S.ch]) || []).filter(function (x) { return x.text; }).length;
+    return '<div class="fig-tiles score"><div><b>' + list.filter(function (x) { return m.done[x.n]; }).length + '<small>/' + list.length + '</small></b><span>미션 완료</span></div>' +
+      '<div><b>' + qok + '<small>/' + list.length + '</small></b><span>확인 질문 맞힘' + (qn < list.length ? " · " + (list.length - qn) + "개 안 풂" : "") + '</span></div>' +
+      '<div><b>' + (m.code || []).length + '</b><span>열어 본 코드</span></div><div><b>' + memos + '</b><span>남긴 메모</span></div></div>';
+  }
+
+  function msFig(n) {
+    try {
+      var mp = mainPipe(), dm = D.flow.default_mode;
+      if (n === 1) return figLanes(defaultScenario(mp, dm));
+      if (n === 2) return figModes(modesFor(mp).filter(function (x) { return /MOCK|FIXTURE|LIVE/.test(x); }), "MOCK · FIXTURE · LIVE 나란히", "같은 질문 · 각 모드의 기본 시나리오");
+      if (n === 3) return figChain();
+      if (n === 4) { var sl = defaultScenario(mp, "LIVE"); return sl ? figExt(sl) : ""; }
+      if (n === 6) return figTracks();
+    } catch (e) { return ""; }
+    return "";
+  }
+  function figInMission(n) { var m = msGet(); return !S.figOff && m.cur === n && !m.fold && !WIN; }
+  function figBox(n) {
+    var f = msFig(n); if (!f) return "";
+    return '<div class="ms-fig' + (S.figOff ? " off" : "") + '"><button type="button" class="text-btn ms-fig-t" data-fig-tog aria-expanded="' + !S.figOff + '">' + (S.figOff ? "그림으로 한눈에 보기" : "그림 접기") + '</button>' + (S.figOff ? "" : f) + '</div>';
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target.closest("[data-fig-tog],[data-fig-mode],[data-fig-step]"); if (!t || !D) return;
+    ev.stopPropagation();
+    if (t.hasAttribute("data-fig-tog")) { S.figOff = !S.figOff; try { localStorage.setItem("edu-fig-off", S.figOff ? "1" : "0"); } catch (e) {} renderMissions(); renderDetail(); renderBranch(); return; }
+    if (t.dataset.figMode) { S.figMode = t.dataset.figMode; renderMissions(); if (S.block) renderDetail(); return; }
+    var st = Number(t.dataset.figStep), sid = t.dataset.figScen;
+    if (sid && sid !== S.scen) { var x = D.flow.scenarios.filter(function (y) { return y.scenario_id === sid; })[0]; if (x) goTo(x.pipeline_id, x.modes.indexOf(S.mode) !== -1 ? S.mode : x.modes[0], x.scenario_id); }
+    stop(); setStep(st); ensureDocked();
+  }, true);
   // 미션별 확인 질문 — 숫자 맞히기가 아니라 미션이 가르치는 개념을 묻는다.
   // 오답 보기는 처음 배우는 사람이 흔히 하는 오해로 만들고, 답한 뒤에는 이유와 볼 곳을 알려 준다.
   function msQuiz(n) {
@@ -772,7 +944,7 @@
   }
   function finPanel(list, m) {
     var nc = nextChapter(), cur = S.chapters.filter(function (x) { return x.chapter_id === S.ch; })[0];
-    return '<div class="ms-fin"><div class="ms-fin-main"><p class="ms-fin-k">' + (cur ? esc(chapLabel(cur)) : "") + '</p><h3>이번 챕터 미션을 모두 마쳤어요</h3><ol class="ms-fin-list">' +
+    return '<div class="ms-fin"><div class="ms-fin-main"><p class="ms-fin-k">' + (cur ? esc(chapLabel(cur)) : "") + '</p><h3>이번 챕터 미션을 모두 마쳤어요</h3>' + figScore(list, m) + '<ol class="ms-fin-list">' +
       list.map(function (x, i) { var l = msLearn(x.n).lines[0]; return '<li><b>' + (i + 1) + '. ' + esc(x.t) + '</b>' + (l ? '<span>' + esc(l) + '</span>' : "") + '</li>'; }).join("") + '</ol>' +
       (function () { var rv = revisitList(); return rv.length ? '<div class="ms-rv"><p class="ms-learn-h">다시 볼 곳 ' + rv.length + '</p><ul class="plain">' + rv.join("") + '</ul></div>' : '<p class="ms-rv-none">틀린 맞히기나 메모가 생기면 여기에 다시 볼 곳으로 모여요.</p>'; })() + '</div>' +
       '<div class="ms-fin-side">' + (nc ? '<p class="ms-fin-next"><span>다음 챕터</span><b>' + esc(chapLabel(nc)) + '</b>' + (nc.status === "PUBLISHED" ? "" : '<small>준비 중 · 지식지도에서 미리 볼 수 있어요</small>') + '</p>' : "") +
@@ -799,7 +971,7 @@
           '<span class="ms-n">' + (ok ? CHECK : i + 1) + '</span><span class="ms-t">' + esc(x.t) + '</span></button></li>';
       }).join("") + '</ol>' +
       (fin ? finPanel(list, m) : "") +
-      (m.fold || fin ? "" : '<div class="ms-guide"><div class="ms-body"><p class="ms-k">' + (idx + 1) + '. ' + esc(cur.t) + (m.done[cur.n] ? ' <i class="ms-ok">완료</i>' : "") + '</p>' + msGuide(cur.n, m) + quizBox(cur.n, m) + (m.done[cur.n] ? learnBox(cur.n) : "") +
+      (m.fold || fin ? "" : '<div class="ms-guide"><div class="ms-body"><p class="ms-k">' + (idx + 1) + '. ' + esc(cur.t) + (m.done[cur.n] ? ' <i class="ms-ok">완료</i>' : "") + '</p>' + msGuide(cur.n, m) + figBox(cur.n) + quizBox(cur.n, m) + (m.done[cur.n] ? learnBox(cur.n) : "") +
         (m.met[cur.n] && !m.done[cur.n] ? '<p class="ms-met">해 볼 것을 다 했어요. 이해했다면 오른쪽에서 체크해 두세요.</p>' : "") + '</div>' +
         '<div class="ms-side"><button type="button" class="ms-check' + (m.done[cur.n] ? " on" : "") + (m.met[cur.n] && !m.done[cur.n] ? " met" : "") + (!m.met[cur.n] && !m.done[cur.n] ? " pre" : "") + '" data-ms-act="check" aria-pressed="' + !!m.done[cur.n] + '">' +
         '<span class="ms-box" aria-hidden="true">' + (m.done[cur.n] ? CHECK : "") + '</span>' + (m.done[cur.n] ? "다 했어요" : m.met[cur.n] ? "다 했으면 체크" : "해 보고 나서 체크") + '</button>' +
@@ -851,6 +1023,7 @@
         return '<button type="button" role="radio" aria-checked="' + on + '" class="' + (on ? "on" : "") + '" data-cmp-pair="' + p.join(",") + '">' + p[0] + ' ↔ ' + p[1] + '</button>';
       }).join("") + '</div>' : "") +
       '<button type="button" class="ic cmp-x" data-cmp-close aria-label="모드 비교 닫기">✕</button></div>' +
+      (figInMission(2) ? "" : figModes(S.cmp, S.cmp[0] + " ↔ " + S.cmp[1] + " 막대로 비교", "")) +
       '<div class="cmp-cols">' + col(S.cmp[0], A, onlyA, S.cmp[1]) + col(S.cmp[1], B, onlyB, S.cmp[0]) + '</div>';
     if (fromFlow && JSON.stringify(S.diff) !== prevDiff) renderFlow();
   }
@@ -881,7 +1054,7 @@
       '<dl class="br-cmp">' +
         (br.a ? '<div><dt>' + esc(br.base.label) + '</dt><dd>' + stepSentence(br.a) + '</dd></div>' : "") +
         (br.b ? '<div class="this"><dt>이번 시나리오</dt><dd>' + stepSentence(br.b) + '</dd></div>' : '<div class="this"><dt>이번 시나리오</dt><dd>여기서 멈춰요</dd></div>') +
-      '</dl>' + (brWhy(br) ? '<p class="br-why"><b>왜 여기서 갈라지나</b>' + esc(brWhy(br)) + '</p>' : "");
+      '</dl>' + (brWhy(br) ? '<p class="br-why"><b>왜 여기서 갈라지나</b>' + esc(brWhy(br)) + '</p>' : "") + (figInMission(6) ? "" : figTracks(scen()));
     glossify(el.querySelectorAll(".br-why"), 2);
   }
 
@@ -1313,7 +1486,7 @@
         .sort(function (x, y) { return x.order - y.order; });
       box.innerHTML = '<p class="kicker">Building Block · ' + esc(LEARN[b.learning_state] || b.learning_state) + '</p>' +
         '<h3>' + esc(b.label) + ' <span class="muted">' + esc(b.sublabel) + '</span></h3>' +
-        '<div class="bb-top">' + roleTag(b) + '</div>' + blockFoot(b) + blockEasy(b) +
+        '<div class="bb-top">' + roleTag(b) + '</div>' + blockFoot(b) + blockEasy(b) + (/LangChain|LCEL/.test(b.label) && !figInMission(3) ? figChain() : "") +
         (en ? '<p class="desc">' + esc(en.why) + '</p>' : "") +
         group("구현 내용", '<p class="desc">' + esc(b.implementation_note) + '</p>') +
         group("이 경로에서 맞물리는 상자 (" + occs.length + "개)", occs.length ? '<ul class="plain">' + occs.map(function (o) {
