@@ -6,7 +6,7 @@
 <title>Architecture Explorer · Advanced RAG</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="description" content="Architecture Explorer — Advanced RAG 강의 탐색기. 튜터님 Architecture Explorer의 공개 데이터를 그대로 불러와 실행 흐름, 빌딩블록, 검증 상태를 보여 주고, 강의 지식지도로 챕터 사이 연결을 보여 준다. 외부 서비스 호출 없음.">
-<link rel="stylesheet" href="style.css?v=29">
+<link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
 
@@ -19,6 +19,7 @@
       <button type="button" role="tab" id="view-explorer" aria-selected="true">탐색기</button>
       <button type="button" role="tab" id="view-map" aria-selected="false">지식지도</button>
     </div>
+    <button type="button" class="find-btn" id="open-find" title="함수 이름이나 오류로 찾기">찾기 <kbd>/</kbd></button>
     <button type="button" class="help-btn" id="open-help" aria-label="도움말" title="도움말">?</button>
   </div>
 
@@ -47,6 +48,7 @@
   <div class="tier tier3" id="tier3">
     <div class="status-main">
       <strong id="st-title"></strong>
+      <button type="button" class="cond-btn" id="cond-toggle" aria-controls="tier2" aria-expanded="false">경로·모드·시나리오 바꾸기<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
       <span class="chips" id="st-chips"></span>
       <button type="button" class="text-btn" id="st-more" aria-expanded="false">시나리오 설명</button>
     </div>
@@ -65,7 +67,6 @@
         <div class="block-strip lesson-strip" id="lesson-strip" aria-label="강의안에서 찾기" hidden></div>
 
     <div id="flow-area">
-      <section class="compare" id="compare" aria-label="모드 비교" hidden></section>
       <div class="branch" id="branch" hidden></div>
       <div class="dock" id="dock">
       <div class="pane-head">
@@ -141,7 +142,8 @@
 
   <aside class="pane drawer" id="drawer" aria-label="자세히" hidden>
     <div class="dw-grip" id="dw-grip" role="separator" aria-orientation="vertical" aria-label="자세히 패널 폭 조절 (←/→)" tabindex="0" title="끌어서 패널 폭 바꾸기"></div>
-    <div class="drawer-head"><span class="kicker">자세히</span><button type="button" class="ic" id="drawer-close" aria-label="닫기">✕</button></div>
+    <div class="drawer-head"><span class="kicker">자세히 <span class="dh-note">패널이 열려 있으면 단계를 넘길 때 그 단계 상자로 바뀌어요</span></span><button type="button" class="ic" id="drawer-close" aria-label="닫기">✕</button></div>
+    <section class="compare" id="compare" aria-label="모드 비교" hidden></section>
     <div id="detail" class="detail" aria-live="polite"></div>
   </aside>
 </main>
@@ -168,6 +170,7 @@
 </main>
 
 <div class="coach" id="coach" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="loading" id="loading" role="status">튜터님 탐색기 데이터를 불러오는 중…</div>
 
 <dialog id="modal" aria-labelledby="modal-title">
@@ -181,7 +184,7 @@
   <a href="https://github.com/zciop-nk/edu" target="_blank" rel="noopener">이 페이지 저장소</a>
 </footer>
 
-<script src="kmap.js?v=29"></script>
-<script src="app.js?v=29"></script>
+<script src="kmap.js?v=30"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>
