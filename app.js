@@ -231,28 +231,22 @@
       (blk ? '<div class="label">연결된 강의 블록</div><button type="button" class="linkbtn block-link" data-block="' + blk.id + '">' + esc(blk.name) + ' · ' + esc(blk.sub) + '</button>' : '');
   }
 
-  // ---------- knowledge map ----------
+  // ---------- knowledge map (HTML cards, arrows between) ----------
   function renderKmap() {
-    var pos = { c01: [24, 62], c02: [226, 62], c34: [428, 62], c56: [630, 62], c7: [630, 160] };
-    var W = 830, H = 230, bw = 178, bh = 64;
-    var edges = KEDGES.map(function (e) {
-      var a = pos[e[0]], b = pos[e[1]];
-      var x1 = a[0] + bw, y1 = a[1] + bh / 2, x2 = b[0], y2 = b[1] + bh / 2;
-      if (e[0] === "c56" && e[1] === "c7") { x1 = a[0] + bw / 2; y1 = a[1] + bh; x2 = b[0] + bw / 2; y2 = b[1]; }
-      var mx = (x1 + x2) / 2;
-      return '<path d="M' + x1 + ' ' + y1 + ' C ' + mx + ' ' + y1 + ' ' + mx + ' ' + y2 + ' ' + x2 + ' ' + y2 + '" class="edge" marker-end="url(#arr)"/>';
+    var byId = {};
+    KMAP.forEach(function (k) { byId[k.id] = k; });
+    var rows = [["c01", "c02", "c34"], ["c56", "c7"]];
+    var html = rows.map(function (ids) {
+      return '<div class="kn-row">' + ids.map(function (id, i) {
+        var k = byId[id];
+        var card = '<div class="kn-link ' + k.scope + '">' +
+          (k.scope === "today" ? '<span class="kh">지금</span>' : '') +
+          '<span class="kt">' + esc(k.title) + '</span>' +
+          '<span class="ks">' + esc(k.sub) + '</span></div>';
+        return (i > 0 ? '<span class="kn-arrow" aria-hidden="true">→</span>' : '') + card;
+      }).join("") + '</div>';
     }).join("");
-    var nodes = KMAP.map(function (k) {
-      var p = pos[k.id];
-      return '<g class="kn ' + k.scope + '" transform="translate(' + p[0] + ',' + p[1] + ')">' +
-        '<rect width="' + bw + '" height="' + bh + '" rx="10"/>' +
-        '<text x="12" y="24" class="kt">' + esc(k.title) + '</text>' +
-        '<text x="12" y="45" class="ks">' + esc(k.sub) + '</text>' +
-        (k.scope === "today" ? '<text x="' + (bw - 10) + '" y="18" text-anchor="end" class="kh">지금</text>' : '') + '</g>';
-    }).join("");
-    $("kmap").innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="강의 지식지도">' +
-      '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow"/></marker></defs>' +
-      edges + nodes + '</svg>';
+    $("kmap").innerHTML = html + '<p class="kn-note">Chapter 07 이후는 Chapter 05–06 다음에 이어집니다. 지금 위치는 먹색 2px 카드입니다.</p>';
   }
 
   // ---------- links ----------

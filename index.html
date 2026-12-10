@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chapter 02 · LangChain Model·LCEL 아키텍처 탐색기</title>
 <meta name="description" content="Chapter 02 LangChain 탐색기. 요청 한 번이 화면에서 LangChain 체인을 거쳐 다시 화면으로 돌아오는 실행 흐름을 번호 순서로 따라가고, 강의 빌딩블록과 서로 연결해서 본다. 외부 호출 0.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
 <header class="top">
   <div class="wrap">
-    <p class="eyebrow">Advanced RAG · Chapter 02 · 실행은 FIXTURE (외부 호출 0)</p>
+    <p class="brand"><i aria-hidden="true"></i>PROJECT LAB · Advanced RAG · Chapter 02</p>
     <div class="top-row">
-      <h1>LangChain Model · LCEL 아키텍처 탐색기</h1>
+      <div>
+        <p class="eyebrow">실행은 FIXTURE 기준 · 외부 호출 0</p>
+        <h1>LangChain Model · LCEL 아키텍처 탐색기</h1>
+      </div>
       <nav class="links" id="links" aria-label="참고 링크"></nav>
     </div>
   </div>
@@ -34,7 +34,7 @@
       <button class="btn" id="play" type="button">자동 재생</button>
       <button class="btn primary" id="next" type="button" aria-label="다음 단계">다음</button>
     </div>
-    <div class="ctl where">
+    <div class="where">
       <span class="count" id="step-count"></span>
       <span class="name" id="step-name"></span>
     </div>
@@ -43,10 +43,10 @@
 
 <main class="wrap layout">
 
-  <section class="col-left" aria-labelledby="h-flow">
-    <div class="block-head">
+  <section class="col-left section" aria-labelledby="h-flow">
+    <div class="section-head">
       <h2 id="h-flow">실행 흐름</h2>
-      <p class="muted">요청이 위에서 아래로, 왼쪽에서 오른쪽으로 지나갑니다. 번호는 실행 순서이고, 상자를 누르면 오른쪽에 자세히 나옵니다.</p>
+      <p>요청이 위에서 아래로, 왼쪽에서 오른쪽으로 지나갑니다. 번호는 실행 순서입니다.</p>
     </div>
     <div class="runbox">
       <div class="askrow">
@@ -60,43 +60,46 @@
     <div class="flow-card">
       <div id="flow" class="flow"></div>
     </div>
-    <p class="legend muted">
-      <i class="lg run"></i>실행 <i class="lg off"></i>이번에는 안 함 <i class="lg err"></i>실패 지점 <i class="lg hl"></i>선택한 블록과 맞물림
+    <p class="legend">
+      <span><i class="lg"></i>실행</span>
+      <span><i class="lg off"></i>이번에는 안 함</span>
+      <span><i class="lg err"></i>실패 지점</span>
+      <span><i class="lg hl"></i>선택한 블록과 맞물림</span>
     </p>
   </section>
 
   <aside class="col-right" aria-label="강의 블록과 선택한 단계">
-    <section class="panel">
-      <div class="block-head">
+    <section class="section">
+      <div class="section-head">
         <h2>강의 빌딩블록</h2>
-        <p class="muted">이전 챕터에서 이미 한 것(파랑), 지금 배우는 것(주황), 뒤 챕터(회색)입니다. 블록을 누르면 왼쪽에서 맞물리는 단계가 강조됩니다.</p>
       </div>
+      <p class="muted" style="margin:0 0 12px;font-size:12.5px">✓ 이전 챕터에서 한 것 · ● 지금 배우는 것 · 점선은 뒤 챕터입니다. 블록을 누르면 맞물리는 단계가 강조됩니다.</p>
       <div class="bg" id="blocks"></div>
     </section>
-    <section class="panel detail-wrap">
+    <section class="section">
       <div id="detail" class="detail" aria-live="polite"></div>
       <div class="meta-line">
-        <span id="scen-note" class="muted"></span>
-        <span id="run-count" class="muted"></span>
+        <span id="scen-note"></span>
+        <span id="run-count"></span>
       </div>
     </section>
   </aside>
 
 </main>
 
-<section class="wrap block" aria-labelledby="h-map">
-  <div class="block-head">
+<section class="wrap block section" aria-labelledby="h-map">
+  <div class="section-head">
     <h2 id="h-map">지식지도</h2>
-    <p class="muted">강의가 이어지는 순서입니다. 지금 위치는 주황색 카드입니다.</p>
+    <p>강의가 이어지는 순서입니다.</p>
   </div>
   <div class="kmap" id="kmap"></div>
 </section>
 
 <footer class="wrap foot">
-  <p>교육용 합성 자료입니다. 실제 PDF나 개인정보를 쓰지 않습니다. 실행 결과 기준은 mode=FIXTURE, model_api_calls=0입니다.</p>
+  교육용 합성 자료입니다. 실제 PDF나 개인정보를 쓰지 않습니다. 실행 결과 기준은 mode=FIXTURE, model_api_calls=0입니다.
 </footer>
 
-<script src="data.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="data.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
