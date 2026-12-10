@@ -2443,3 +2443,19 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .memo-add { min-height: 32px; box-sizing: border-box; }
 /* 오늘 핵심 칩(주황)은 골라도 주황 유지 + 진한 바깥선 */
 .bchip.l-CURRENT.on { background: var(--cur-strong) !important; border-color: var(--cur-strong) !important; color: #fff !important; box-shadow: none; outline: 2px solid var(--ink); outline-offset: 1px; }
+
+/* ===== v50 · 학습 미션 배치 ===== */
+/* 탭 줄과 본문을 같은 가로선 안에: 본문 회색 바탕 없애고 좌우 여백 16으로 맞춤 */
+.ms-list { margin: 12px 16px 0; border-bottom: 1px solid var(--line); }
+.ms-guide { background: transparent; margin: 0; padding: 16px 16px 12px; border: 0; }
+/* 안내 문장 → 할 일 ①②③ → 그림 → 확인 질문 : 위에서 아래로 한 줄씩 */
+.ms-body { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; }
+.ms-body > .ms-text { flex: none; margin: 0; }
+.ms-body > .ms-acts { width: 100%; margin: 0; }
+.ms-steps li { grid-template-columns: 200px minmax(0, 1fr); }
+.ms-body > .ms-fig, .ms-body > .ms-quiz { flex: none; }
+.ms-side { border-top: 1px solid var(--line); padding-top: 12px; }
+/* 설명 패널이 열리고 닫힐 때 폭이 툭 바뀌지 않고 미끄러지게 */
+@media (prefers-reduced-motion: no-preference) {
+  #explorer .pane-flow { transition: padding-right .22s ease; }
+}
