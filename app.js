@@ -36,7 +36,7 @@
 
   // ---------- 상태 ----------
   var S = { chapters: [], ch: "ch02", view: "explorer", pipe: null, mode: null, scen: null, step: 0, fold: {}, showRet: true, blockView: "focus",
-    node: null, block: null, lesson: null, speed: 1, zoom: 1, tx: 40, ty: 46, tool: "select", hideSkip: false, playing: false, more: false, focus: "ch02", mapSel: null };
+    node: null, block: null, lesson: null, speed: 1, dtab: "sum", quiz: false, quizMsg: null, quizTry: 0, score: { ok: 0, n: 0 }, listView: false, bsOpen: false, zoom: 1, tx: 40, ty: 46, tool: "select", hideSkip: false, playing: false, more: false, focus: "ch02", mapSel: null };
   // 블록 전용 새 창(?win=blocks)인지, 두 창을 잇는 채널
   var WIN = /(?:^|[?&])win=blocks(?:&|$)/.test(location.search) ? "blocks" : null;
   var chan = ("BroadcastChannel" in window) ? new BroadcastChannel("edu-explorer") : null;
@@ -70,6 +70,9 @@
   function memoDel(id) { memoSave(memosOf().filter(function (x) { return x.id !== id; })); }
 
   var D = null;            // 현재 챕터 데이터
+  var resumeReady = false, LAST = null;
+  try { LAST = JSON.parse(localStorage.getItem("edu-last-v1")); } catch (e) {}
+  try { S.bsOpen = !!localStorage.getItem("edu-bs-open"); } catch (e) {}
   var cache = {};
   var timer = null;
 
@@ -91,6 +94,10 @@
     } else { h.focus = S.focus; }
     var s = Object.keys(h).map(function (k) { return k + "=" + encodeURIComponent(h[k]); }).join("&");
     history.replaceState(null, "", "#" + s);
+    if (S.view === "explorer" && D && !WIN && resumeReady) {
+      var sc0 = scen(), p0 = pipeline();
+      try { localStorage.setItem("edu-last-v1", JSON.stringify({ h: s, label: (p0 ? p0.label : S.pipe) + " · " + S.mode + " · " + (sc0 ? sc0.label : "") + (S.step ? " · " + S.step + "단계" : ""), t: Date.now() })); } catch (e) {}
+    }
     syncOut();
   }
 
@@ -241,7 +248,16 @@
   // 같은 칸 안에서 부르는 함수는 선 대신 "상자 안의 상자"로 보여 준다(튜터님 depth 그대로).
   // 선은 칸을 넘을 때, 형제끼리 값을 넘길 때, 결과를 돌려줄 때(점선)만 그린다.
   var LANE_W = { BROWSER: 400, BACKEND: 400, EXTERNAL: 400 }, GAP = 80;
-  var HEAD = 48, PADB = 12, VGAP = 12, TOP = 14, LEFT = 12, IND = 20, HEADS = 50;
+  var HEAD = 60, PADB = 14, VGAP = 12, TOP = 16, LEFT = 12, IND = 24, HEADS = 50;
+  // 글자 폭을 실제로 재서 자른다 (글자 수로 자르면 한글·영문 폭이 달라 들쭉날쭉)
+  var mctx = document.createElement("canvas").getContext("2d");
+  function fitText(t, w, wt, sz) {
+    mctx.font = wt + " " + sz + "px SUIT, sans-serif";
+    if (mctx.measureText(t).width <= w) return t;
+    var lo = 0, hi = t.length;
+    while (lo < hi) { var m = (lo + hi + 1) >> 1; if (mctx.measureText(t.slice(0, m) + "…").width <= w) lo = m; else hi = m - 1; }
+    return t.slice(0, lo).replace(/\s+$/, "") + "…";
+  }
   var layoutCache = null, treeCache = null;
 
   function laneX() {
@@ -322,7 +338,18 @@
     });
     return first;
   }
-  function pathD(pts) { return "M" + pts.map(function (p) { return p[0] + " " + p[1]; }).join(" L"); }
+  function pathD(pts) {
+    var r = 6, d = "M" + pts[0][0] + " " + pts[0][1];
+    for (var i = 1; i < pts.length - 1; i++) {
+      var p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
+      var d1 = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), d2 = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), rr = Math.min(r, d1 / 2, d2 / 2);
+      if (rr < 0.5) { d += " L" + p1[0] + " " + p1[1]; continue; }
+      d += " L" + (p1[0] + (p0[0] - p1[0]) * rr / d1) + " " + (p1[1] + (p0[1] - p1[1]) * rr / d1) +
+        " Q" + p1[0] + " " + p1[1] + " " + (p1[0] + (p2[0] - p1[0]) * rr / d2) + " " + (p1[1] + (p2[1] - p1[1]) * rr / d2);
+    }
+    var l = pts[pts.length - 1];
+    return d + " L" + l[0] + " " + l[1];
+  }
 
   function renderFlow() {
     var L = layoutCache = layout(), s = scen(), steps = s.edge_ids, cur = S.step, T = buildTree();
@@ -365,7 +392,7 @@
         pts = [[a.x, ay], [ux, ay], [ux, b.y + HEAD]];
       } else {
         kind = "side"; ay += port(av); by += port(bv); // 형제끼리 값 넘기기
-        var vx = Math.max(a.x + a.w, b.x + b.w) + 16 + (track("s" + a.lane, ay, by) % 3) * 5;
+        var vx = Math.max(a.x + a.w, b.x + b.w) + 18 + (track("s" + a.lane, ay, by) % 3) * 6;
         pts = [[a.x + a.w, ay], [vx, ay], [vx, by], [b.x + b.w, by]];
       }
       var grp = (EDGE[e.kind] || ["", "call"])[1];
@@ -393,24 +420,23 @@
         (selBlock && blocksOfOcc(o).indexOf(selBlock) !== -1 ? " hl" : "") +
         (S.lesson && lessonTokens(sym.lesson_ref).indexOf(S.lesson) !== -1 ? " lz" : "") +
         (sym.kind === "DECISION" ? " dec" : "") + (sym.kind === "EXTERNAL_SERVICE" ? " ext" : "");
-      var num = first[id], bw = num ? (num > 9 ? 26 : 20) : 0;
-      var max = Math.floor((p.w - 24 - (nk ? (folded ? 100 : 80) : 0)) / 7.6);
-      var name = o.label.length > max ? o.label.slice(0, max - 1) + "…" : o.label;
-      var fw = folded ? 76 : 56, fx = p.x + p.w - 24 - fw, fy = p.y + 9;
+      var num = first[id], bw = num ? (num > 9 ? 26 : 20) : 0, PX = 12;
+      var fw = folded ? 84 : 60, fx = p.x + p.w - 12 - fw, fy = p.y + 11;
+      var name = fitText(o.label, p.w - PX * 2 - (nk ? fw + 8 : 0), p.hasKids ? 700 : 600, 14);
       var foldBtn = nk ? '<g class="fold' + (folded ? " is-folded" : "") + '" data-fold="' + id + '" role="button" tabindex="0" aria-label="' + (folded ? "안쪽 상자 " + hc + "개 펼치기" : "안쪽 상자 접기") + '"><rect x="' + fx + '" y="' + fy + '" width="' + fw + '" height="22"/>' +
-        '<path class="tri" d="' + (folded ? "M" + (fx + 10) + " " + (fy + 7) + "l5 4-5 4z" : "M" + (fx + 9) + " " + (fy + 9) + "h8l-4 5z") + '"/>' +
-        '<text x="' + (fx + 22) + '" y="' + (fy + 15.5) + '">' + (folded ? "펼치기 " + hc : "접기") + '</text></g>' : "";
+        '<path class="tri" d="' + (folded ? "M" + (fx + 11) + " " + (fy + 6.5) + "l5 4.5-5 4.5z" : "M" + (fx + 9.5) + " " + (fy + 8.5) + "h9l-4.5 5z") + '"/>' +
+        '<text x="' + (fx + 25) + '" y="' + (fy + 15.5) + '">' + (folded ? "펼치기 " + hc : "접기") + '</text></g>' : "";
       return '<g class="' + cls + '" data-occ="' + id + '" tabindex="0" role="button" aria-label="' + esc(o.label) + '">' +
         '<rect class="bx" x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + h + '"/>' +
-        (num ? '<g class="badge"><rect x="' + (p.x + 8) + '" y="' + (p.y + 8) + '" width="' + bw + '" height="18"/><text x="' + (p.x + 8 + bw / 2) + '" y="' + (p.y + 21.5) + '" text-anchor="middle">' + num + '</text></g>' : "") +
-        '<text x="' + (p.x + (num ? 14 + bw : 10)) + '" y="' + (p.y + 21.5) + '" class="kd">' + esc(KIND[sym.kind] || sym.kind || "") + (run ? "" : " · 이번엔 실행 안 됨") + '</text>' +
-        '<text x="' + (p.x + 10) + '" y="' + (p.y + 40) + '" class="nm">' + esc(name) + '</text>' +
+        (num ? '<g class="badge"><rect x="' + (p.x + PX) + '" y="' + (p.y + 12) + '" width="' + bw + '" height="20"/><text x="' + (p.x + PX + bw / 2) + '" y="' + (p.y + 26.3) + '" text-anchor="middle">' + num + '</text></g>' : "") +
+        '<text x="' + (p.x + PX + (num ? bw + 8 : 0)) + '" y="' + (p.y + 26.3) + '" class="kd">' + esc(KIND[sym.kind] || sym.kind || "") + (run ? "" : " · 이번엔 실행 안 됨") + '</text>' +
+        '<text x="' + (p.x + PX) + '" y="' + (p.y + 48) + '" class="nm">' + esc(name) + '</text>' +
         foldBtn + '</g>';
     }).join("");
 
     var markers = EDGE_GROUPS.concat([["cur"]]).map(function (g) {
-      return '<marker id="ah-' + g[0] + '" viewBox="0 0 10 10" refX="9.6" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0.8L10 5L0 9.2z" class="mk g-' + g[0] + '"/></marker>' +
-        '<marker id="ar-' + g[0] + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M1.5 1.2L9 5L1.5 8.8" class="mko g-' + g[0] + '"/></marker>';
+      return '<marker id="ah-' + g[0] + '" viewBox="0 0 10 10" refX="9.8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0.5 1L10 5L0.5 9L2.8 5z" class="mk g-' + g[0] + '"/></marker>' +
+        '<marker id="ar-' + g[0] + '" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.6L9 5L2 8.4" class="mko g-' + g[0] + '"/></marker>';
     }).join("");
 
     $("flow-wrap").classList.toggle("lesson-on", !!S.lesson);
@@ -426,15 +452,165 @@
     $("p-count").textContent = cur ? "단계 " + cur + " / " + n : "전체 " + n + "단계";
     if (cur && curEdge) {
       var f = D.occ[curEdge.from], t = D.occ[curEdge.to], rt = curEdge.direction === "RETURN";
-      $("step-line").innerHTML = '<b>' + cur + '.</b> ' + esc(f ? f.label : curEdge.from) + (rt ? " ⇠ " : " → ") + esc(t ? t.label : curEdge.to) +
-        ' <span class="muted">· ' + esc((EDGE[curEdge.kind] || [curEdge.kind])[0]) + (rt ? " (결과 돌려주기)" : "") + (curEdge.label ? " · " + esc(curEdge.label) : "") + '</span>';
+      var br = branchInfo();
+      $("step-line").innerHTML = '<span class="sl-n">' + cur + '</span><span class="sl-body"><span class="sl-s">' + (br && br.at === cur ? '<i class="br-tag">갈림길</i>' : "") + stepSentence(curEdge) + '</span>' +
+        '<span class="sl-m">' + stepMeta(curEdge) + '</span></span>';
     } else {
-      $("step-line").innerHTML = '<span class="muted">상자 왼쪽 위 숫자가 실행 순서입니다. ▶ 재생이나 → 키로 한 단계씩 따라가고, 상자를 누르면 자세한 설명이 열립니다.</span>';
+      $("step-line").innerHTML = '<span class="sl-body"><span class="sl-s muted">상자 왼쪽 위 숫자가 실행 순서예요. ▶ 재생이나 → 키로 한 단계씩 따라가고, 상자를 누르면 설명이 열려요.</span></span>';
     }
     $("p-play").textContent = S.playing ? "❚❚ 정지" : "▶ 재생";
+    renderBranch(); renderQuiz(); renderMinimap(); renderPath();
+    if (S.listView) renderStepList();
   }
 
   var MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
+
+  // ---------- 단계를 문장으로 (조사는 마지막 글자 받침으로 고른다) ----------
+  function lastCh(w) { return String(w).replace(/[\s)\]}'"`.,·…]+$/, ""); }
+  function batchim(w) {
+    w = lastCh(w); var c = w.charCodeAt(w.length - 1);
+    if (c >= 0xAC00 && c <= 0xD7A3) return (c - 0xAC00) % 28 !== 0;
+    var ch = w.slice(-1).toLowerCase();
+    if (/[0-9]/.test(ch)) return "013678".indexOf(ch) !== -1;
+    return /ng$/i.test(w) || "lmn".indexOf(ch) !== -1;
+  }
+  function rieul(w) { w = lastCh(w); var c = w.charCodeAt(w.length - 1); return (c >= 0xAC00 && c <= 0xD7A3) ? (c - 0xAC00) % 28 === 8 : /l$/i.test(w); }
+  function nmJ(x, a, b) { return '<b>' + esc(x) + '</b>' + (batchim(x) ? a : b); }
+  function nmRo(x) { return '<b>' + esc(x) + '</b>' + (batchim(x) && !rieul(x) ? "으로" : "로"); }
+  function stepSentence(e) {
+    var f = D.occ[e.from], t = D.occ[e.to], A = shortName(f ? f.label : e.from), B = shortName(t ? t.label : e.to), rt = e.direction === "RETURN";
+    var a = nmJ(A, "이", "가"), b = '<b>' + esc(B) + '</b>';
+    switch (e.kind) {
+      case "DIRECT_CALL": return rt ? a + " " + b + "에 결과를 돌려줘요" : a + " " + nmJ(B, "을", "를") + " 불러요";
+      case "DATA_TRANSFER": return rt ? a + " " + b + "에 결과를 돌려줘요" : a + " " + b + "에 값을 넘겨요";
+      case "CALLBACK": return a + " 콜백으로 " + nmJ(B, "을", "를") + " 불러요";
+      case "HTTP_REQUEST": return a + " " + b + "에 HTTP 요청을 보내요";
+      case "HTTP_RESPONSE": return a + " " + b + "에 HTTP 응답을 돌려줘요";
+      case "EXTERNAL_REQUEST": return a + " 외부 서비스 " + b + "에 요청을 보내요";
+      case "EXTERNAL_RESPONSE": return "외부 서비스 " + a + " " + b + "에 응답해요";
+      case "DB_CONNECT": return a + " " + b + "에 접속해요";
+      case "DB_QUERY": return a + " " + b + "에 SQL을 보내요";
+      case "DB_RESPONSE": return a + " " + b + "에 조회 결과를 돌려줘요";
+      case "CONDITIONAL": return "조건에 따라 " + '<b>' + esc(A) + '</b>에서 ' + nmRo(B) + " 넘어가요";
+      case "ERROR": return '<b>' + esc(A) + '</b>에서 오류가 나서 ' + nmRo(B) + " 넘어가요";
+      case "RENDER": return a + " " + nmJ(B, "을", "를") + " 그려요";
+      case "STATE_UPDATE": return a + " " + b + " 상태를 바꿔요";
+    }
+    return '<b>' + esc(A) + '</b> → <b>' + esc(B) + '</b>';
+  }
+  function stepMeta(e) {
+    var rt = e.direction === "RETURN", grp = (EDGE[e.kind] || ["", "call"])[1];
+    return '<i class="eline g-' + grp + (rt ? " ret" : "") + '"></i>' + esc((EDGE[e.kind] || [e.kind])[0]) +
+      (e.data ? ' · 값 <code>' + esc(e.data) + '</code>' : "") + (e.condition ? ' · 조건 <code>' + esc(e.condition) + '</code>' : "") +
+      (e.label ? ' · <span title="튜터님 표기">' + esc(e.label) + '</span>' : "");
+  }
+
+  // ---------- 추천 순서 · 끝까지 본 시나리오 (이 브라우저에만) ----------
+  var SEEN_KEY = "edu-seen-v1", GRP_ORDER = ["정상", "보류", "HTTP 오류", "네트워크 오류", "실패", "설명용"];
+  function seenAll() { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch (e) { return {}; } }
+  function markSeen() {
+    var sc = scen(); if (!sc || !S.step || S.step < sc.edge_ids.length) return;
+    var a = seenAll(), k = S.ch + "|" + sc.scenario_id; if (a[k]) return;
+    a[k] = Date.now(); try { localStorage.setItem(SEEN_KEY, JSON.stringify(a)); } catch (e) {}
+  }
+  function learnPath() {
+    var modes = modesFor(S.pipe), base = modes.indexOf(D.flow.default_mode) !== -1 ? D.flow.default_mode : modes[0], out = [];
+    function add(x, m) { if (x && !out.some(function (y) { return y.s.scenario_id === x.scenario_id; })) out.push({ s: x, m: m }); }
+    add(defaultScenario(S.pipe, base), base);
+    scenariosOf(S.pipe, base).slice().sort(function (a, b) { return GRP_ORDER.indexOf(outcome(a).grp) - GRP_ORDER.indexOf(outcome(b).grp); }).forEach(function (x) { add(x, base); });
+    modes.forEach(function (m) { if (m !== base) add(defaultScenario(S.pipe, m), m); });
+    return out;
+  }
+  function renderPath() {
+    var el = $("learn-path"), list = learnPath(), seen = seenAll();
+    if (list.length < 2 || WIN) { el.hidden = true; return; }
+    el.hidden = false;
+    var done = list.filter(function (x) { return seen[S.ch + "|" + x.s.scenario_id]; }).length;
+    el.innerHTML = '<div class="lp-h"><b>추천 순서</b><span>끝까지 본 시나리오 ' + done + ' / ' + list.length + '</span></div><ol class="lp">' + list.map(function (x, i) {
+      var on = x.s.scenario_id === S.scen, ok = seen[S.ch + "|" + x.s.scenario_id], oc = outcome(x.s);
+      return '<li><button type="button" class="lp-b' + (on ? " on" : "") + (ok ? " seen" : "") + '" data-lp-mode="' + x.m + '" data-lp-scen="' + x.s.scenario_id + '"' + (on ? ' aria-current="true"' : "") +
+        ' title="' + esc(x.s.description || x.s.label) + '"><span class="lp-n">' + (ok ? '<svg width="12" height="12" viewBox="0 0 12 12" aria-label="끝까지 봄"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>' : i + 1) + '</span>' +
+        '<span class="lp-t"><span class="lp-l"><i class="oc ' + oc.cls + '" aria-hidden="true"></i>' + esc(x.s.label) + '</span><small>' + x.m + ' · ' + esc(oc.grp) + ' · ' + x.s.edge_ids.length + '단계</small></span></button></li>';
+    }).join("") + '</ol>';
+  }
+
+  // ---------- 갈림길: 같은 모드의 정상 답변과 처음 달라지는 단계 ----------
+  function branchInfo() {
+    var sc = scen(), base = defaultScenario(S.pipe, S.mode);
+    if (!sc || !base || base.scenario_id === sc.scenario_id || outcome(base).grp !== "정상") return null;
+    var sig = function (id) { var e = D.edge[id]; return e ? e.from + ">" + e.to + ">" + e.kind + ">" + e.direction : id; };
+    var a = base.edge_ids, b = sc.edge_ids, i = 0;
+    while (i < a.length && i < b.length && sig(a[i]) === sig(b[i])) i++;
+    if (i >= a.length && i >= b.length) return null;
+    return { base: base, at: i + 1, same: i, a: D.edge[a[i]], b: D.edge[b[i]], ended: i >= b.length };
+  }
+  function renderBranch() {
+    var el = $("branch"), br = branchInfo();
+    if (!br) { el.hidden = true; el.innerHTML = ""; return; }
+    el.hidden = false;
+    var where = br.same ? "1–" + br.same + "단계는 <b>" + esc(br.base.label) + "</b>과 같고, <b>" + br.at + "단계</b>부터 달라져요." : "처음부터 <b>" + esc(br.base.label) + "</b>과 달라요.";
+    el.innerHTML = '<div class="br-main"><i class="br-tag">갈림길</i><p>' + where + '</p>' +
+      (br.ended ? "" : '<button type="button" class="btn sm" data-step="' + br.at + '">' + br.at + '단계로 가기</button>') + '</div>' +
+      '<dl class="br-cmp">' +
+        (br.a ? '<div><dt>' + esc(br.base.label) + '</dt><dd>' + stepSentence(br.a) + '</dd></div>' : "") +
+        (br.b ? '<div class="this"><dt>이번 시나리오</dt><dd>' + stepSentence(br.b) + '</dd></div>' : '<div class="this"><dt>이번 시나리오</dt><dd>여기서 멈춰요</dd></div>') +
+      '</dl>';
+  }
+
+  // ---------- 다음 단계 맞히기 ----------
+  function quizTarget() {
+    var sc = scen(); if (S.step >= sc.edge_ids.length) return null;
+    var e = D.edge[sc.edge_ids[S.step]]; return e && layoutCache ? layoutCache.vis(e.to) : null;
+  }
+  function renderQuiz() {
+    var el = $("quiz-bar"), N = scen().edge_ids.length;
+    $("p-quiz").setAttribute("aria-pressed", S.quiz);
+    $("flow-wrap").classList.toggle("quiz-on", S.quiz);
+    if (!S.quiz) { el.hidden = true; return; }
+    el.hidden = false;
+    var msg = S.quizMsg, sc = '<span class="qz-score">맞힘 ' + S.score.ok + ' / ' + S.score.n + '</span>';
+    if (S.step >= N) { el.innerHTML = '<p><b>끝!</b> ' + N + '단계를 모두 따라왔어요.</p>' + sc + '<button type="button" class="btn sm" data-quiz="restart">처음부터 다시</button>'; return; }
+    el.innerHTML = (msg ? '<p class="qz-res ' + (msg.ok ? "ok" : "no") + '">' + msg.text + '</p>' : "") +
+      '<p class="qz-q"><b>' + (S.step + 1) + '단계</b>에서는 어느 상자로 갈까요? 흐름도에서 상자를 눌러 보세요.</p>' + sc +
+      '<button type="button" class="text-btn" data-quiz="reveal">정답 보기</button>';
+  }
+  function quizPick(occ) {
+    var t = quizTarget(); if (!t) return;
+    var pick = layoutCache.vis(occ), nm = shortName(D.occ[t].label);
+    if (pick === t || occ === t) { S.score.ok++; S.score.n++; S.quizTry = 0; S.quizMsg = { ok: true, text: "맞아요! <b>" + esc(nm) + "</b>" }; setStep(S.step + 1); return; }
+    S.quizTry++;
+    if (S.quizTry >= 2) { S.score.n++; S.quizTry = 0; S.quizMsg = { ok: false, text: "정답은 <b>" + esc(nm) + "</b>였어요" }; setStep(S.step + 1); return; }
+    S.quizMsg = { ok: false, text: "아니에요. 한 번 더 골라 보세요" };
+    var g = document.querySelector('#flow [data-occ="' + pick + '"]'); if (g) { g.classList.add("qx"); setTimeout(function () { g.classList.remove("qx"); }, 600); }
+    renderQuiz();
+  }
+
+  // ---------- 미니맵 ----------
+  var mmK = 0;
+  function renderMinimap() {
+    var L = layoutCache, el = $("minimap"); if (!L) return;
+    mmK = Math.min(168 / L.W, 200 / L.H);
+    var w = L.W * mmK, h = L.H * mmK;
+    el.style.width = w + "px"; el.style.height = h + "px";
+    $("mm-svg").setAttribute("viewBox", "0 0 " + L.W + " " + L.H);
+    $("mm-svg").innerHTML = D.flow.lanes.map(function (ln) { return '<rect class="mm-lane" x="' + L.LX[ln.lane_id] + '" y="0" width="' + (LANE_W[ln.lane_id] || 300) + '" height="' + L.H + '"/>'; }).join("") +
+      L.occs.map(function (o) {
+        var p = L.pos[o.occurrence_id], hh = p.hasKids ? p.bottom - p.y : HEAD;
+        var cls = (inScen(o.occurrence_id) ? "" : " skip") + (S.node === o.occurrence_id ? " sel" : "");
+        return '<rect class="mm-b' + cls + '" x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + hh + '"/>';
+      }).join("") + (function () { var c = document.querySelector("#flow .nd.step"); if (!c) return ""; var p = L.pos[c.dataset.occ]; return p ? '<rect class="mm-cur" x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + HEAD + '"/>' : ""; })();
+    placeMinimap();
+  }
+  function placeMinimap() {
+    var L = layoutCache, el = $("minimap"); if (!L || !mmK) return;
+    var sz = wrapSize(), fits = L.W * S.zoom <= sz.w && L.H * S.zoom <= sz.h - HEADS;
+    el.hidden = fits || S.listView;
+    el.style.right = (12 + ($("drawer").hidden ? 0 : Math.max(0, $("flow-wrap").getBoundingClientRect().right - $("drawer").getBoundingClientRect().left))) + "px";
+    var v = $("mm-view"), x = (-S.tx) / S.zoom * mmK, y = (HEADS - S.ty) / S.zoom * mmK, w = sz.w / S.zoom * mmK, h = (sz.h - HEADS) / S.zoom * mmK;
+    var W = L.W * mmK, H = L.H * mmK, x2 = Math.min(W, x + w), y2 = Math.min(H, y + h); x = Math.max(0, x); y = Math.max(0, y);
+    v.style.left = x + "px"; v.style.top = y + "px"; v.style.width = Math.max(4, x2 - x) + "px"; v.style.height = Math.max(4, y2 - y) + "px";
+  }
+
 
   // 구간: 튜터님 데이터에는 구간 필드가 없어서, 각 단계가 도착한 상자의 "바깥에서 두 번째 상자"로 묶는다
   // (예: route → retrieve → generate_answer). 칸이 바뀌는 곳은 큰 구간(브라우저·백엔드)으로 묶는다.
@@ -493,17 +669,38 @@
     var letter = function (l) { var m = /^([A-Z])\./.exec(laneLabel(l)); return m ? m[1] : ""; };
     var where = { BROWSER: "브라우저", BACKEND: "서버", EXTERNAL: "외부 서비스" };
     $("timeline").innerHTML = '<ol class="stg">' + st.stg.map(function (g, i) {
-      var on = cur >= g.a && cur <= g.b, done = cur > g.b;
-      return '<li><button type="button" class="stg-b ln-' + g.lane + (on ? " on" : "") + (done ? " done" : "") + '" data-step="' + g.a + '"' + (on ? ' aria-current="step"' : "") +
+      var on = cur >= g.a && cur <= g.b, done = cur > g.b, br = branchInfo(), hasBr = br && br.at >= g.a && br.at <= g.b;
+      return '<li><button type="button" class="stg-b ln-' + g.lane + (on ? " on" : "") + (done ? " done" : "") + (hasBr ? " br" : "") + '" data-step="' + g.a + '"' + (on ? ' aria-current="step"' : "") +
         ' title="' + esc((g.hint ? g.hint + "\n" : "") + "코드: " + g.names.join(", ") + "\n" + g.a + "–" + g.b + "단계") + '">' +
         '<span class="stg-nm"><em>' + (i + 1) + '</em>' + esc(g.title) +
         (done ? '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>' : "") + '</span>' +
         '<span class="stg-top">' +
-        g.lanes.map(function (l) { return where[l] || l; }).join("·") + ' · ' + (g.a === g.b ? g.a : g.a + "–" + g.b) + '단계</span></button></li>';
+        g.lanes.map(function (l) { return where[l] || l; }).join("·") + ' · ' + (g.a === g.b ? g.a : g.a + "–" + g.b) + '단계</span>' + (hasBr ? '<i class="br-tag">갈림길 ' + br.at + '</i>' : "") + '</button></li>';
     }).join("") + '</ol>';
     $("timeline").setAttribute("aria-label", "실행 구간 " + st.stg.length + "개, 전체 " + N + "단계");
     var on = $("timeline").querySelector(".stg-b.on");
     if (on) { var ol = on.closest("ol"), r = on.getBoundingClientRect(), R = ol.getBoundingClientRect(); if (r.left < R.left || r.right > R.right) ol.scrollLeft += r.left - R.left - 24; }
+  }
+  function renderStepList() {
+    var st = stages(), sc = scen(), cur = S.step;
+    $("step-list").innerHTML = st.stg.map(function (g, i) {
+      var rows = [];
+      for (var n = g.a; n <= g.b; n++) {
+        var e = D.edge[sc.edge_ids[n - 1]]; if (!e) continue;
+        rows.push('<li><button type="button" class="sl-row' + (n === cur ? " on" : "") + (n < cur ? " done" : "") + '" data-step="' + n + '"' + (n === cur ? ' aria-current="step"' : "") + '>' +
+          '<span class="sl-n">' + n + '</span><span class="sl-body"><span class="sl-s">' + stepSentence(e) + '</span><span class="sl-m">' + stepMeta(e) + '</span></span></button></li>');
+      }
+      return '<section class="sl-stage' + (cur >= g.a && cur <= g.b ? " on" : "") + '"><h4><em>' + (i + 1) + '</em>' + esc(g.title) + '<small>' + (g.a === g.b ? g.a : g.a + "–" + g.b) + '단계</small></h4>' +
+        (g.hint ? '<p class="muted">' + esc(g.hint) + '</p>' : "") + '<ol>' + rows.join("") + '</ol></section>';
+    }).join("");
+  }
+  function setListView(on) {
+    S.listView = on;
+    $("v-flow").setAttribute("aria-pressed", !on); $("v-list").setAttribute("aria-pressed", on);
+    $("flow-wrap").hidden = on; $("legend").hidden = on; $("step-list").hidden = !on;
+    var vo = document.querySelector(".view-opts"); if (vo) vo.hidden = on;
+    if (on) { renderStepList(); var c = $("step-list").querySelector(".sl-row.on"); if (c) c.scrollIntoView({ block: "center" }); }
+    else { sizeCanvas(); placeMinimap(); }
   }
   // 강의안 절(17.x)과 실습 단계(B0~B6)만 뽑는다
   function lessonTokens(refs) {
@@ -546,7 +743,7 @@
       h.style.width = ((LANE_W[l] || 300) * S.zoom) + "px";
     });
     $("z-val").textContent = Math.round(S.zoom * 100) + "%";
-    placePins();
+    placePins(); placeMinimap();
   }
   function zoomAt(mx, my, nz) {
     nz = Math.max(0.25, Math.min(2, nz));
@@ -649,7 +846,8 @@
     applyPan();
   }
   function scrollToStep() {
-    var el = document.querySelector("#flow .nd.step") || document.querySelector("#flow .nd.sel");
+    var ce = S.step && layoutCache ? D.edge[scen().edge_ids[S.step - 1]] : null, tv = ce ? layoutCache.vis(ce.to) : null;
+    var el = (tv && document.querySelector('#flow .nd[data-occ="' + tv + '"]')) || document.querySelector("#flow .nd.sel") || document.querySelector("#flow .nd.step");
     if (!el) return;
     var wr = $("flow-wrap").getBoundingClientRect(), r = el.getBoundingClientRect();
     var dr = $("drawer").hidden ? 0 : $("drawer").offsetWidth;
@@ -669,11 +867,15 @@
     var sel = selectedBlocks(), rank = { core: 0, link: 1, ref: 2 };
     var mine = D.blocks.blocks.map(function (b) { return { b: b, en: engagement(b) }; }).filter(function (x) { return x.en; })
       .sort(function (x, y) { return rank[x.en.cls] - rank[y.en.cls]; });
-    $("block-strip").innerHTML = '<span class="bs-l">이번 챕터 블록</span>' + mine.map(function (x) {
+    var more = mine.filter(function (x) { return x.en.cls !== "core" && sel.indexOf(x.b.block_id) === -1; }).length;
+    var shown = S.bsOpen || WIN ? mine : mine.filter(function (x) { return x.en.cls === "core" || sel.indexOf(x.b.block_id) !== -1; });
+    $("block-strip").innerHTML = '<span class="bs-l">이번 챕터 블록</span>' + shown.map(function (x) {
       var b = x.b, on = sel.indexOf(b.block_id) !== -1;
       return '<button type="button" class="bchip l-' + b.learning_state + (on ? " on" : "") + '" data-block="' + b.block_id + '" aria-pressed="' + (S.block === b.block_id) + '" title="' + esc(x.en.why) + '">' +
         '<span class="tg tg-' + x.en.cls + '">' + x.en.lv + '</span>' + esc(b.label) + '</button>';
-    }).join("") + '<button type="button" class="ghost bs-all" id="blocks-all" aria-pressed="' + (S.blockView === "all") + '">' +
+    }).join("") + (more ? '<button type="button" class="text-btn bs-more" id="bs-toggle" aria-expanded="' + S.bsOpen + '">' + (S.bsOpen ? "접기" : "함께 쓰는 블록 " + more + "개 더 보기") +
+      '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>' : "") +
+      '<span class="bs-gap"></span><button type="button" class="ghost bs-all" id="blocks-all" aria-pressed="' + (S.blockView === "all") + '">' +
       (S.blockView === "all" ? "← 실행 흐름으로 돌아가기" : "전체 블록 보기 (" + D.blocks.blocks.length + ")") + '</button>' +
       '<button type="button" class="ghost bs-win" id="blocks-win" title="블록 전체를 새 창에 띄우고, 이 창과 고른 것을 서로 맞춥니다">새 창으로 같이 보기 ↗</button>';
     if (WIN) {
@@ -760,11 +962,7 @@
       if (e) {
         var rt = e.direction === "RETURN";
         html += '<div class="this-step"><p class="kicker">지금 단계 · ' + S.step + ' / ' + s.edge_ids.length + '</p>' +
-          '<p class="sline"><i class="eline g-' + (EDGE[e.kind] || ["", "call"])[1] + (rt ? " ret" : "") + '"></i>' +
-          esc((EDGE[e.kind] || [e.kind])[0]) + (rt ? " · 결과 돌려주기" : "") + '</p>' +
-          (e.label ? '<p class="desc">' + esc(e.label) + '</p>' : "") +
-          (e.data ? '<p class="meta">주고받는 값: <code>' + esc(e.data) + '</code></p>' : "") +
-          (e.condition ? '<p class="meta">조건: <code>' + esc(e.condition) + '</code></p>' : "") + '</div>';
+          '<p class="ts-s">' + stepSentence(e) + '</p><p class="sl-m">' + stepMeta(e) + '</p></div>';
       }
     }
     var occ = S.node && D.occ[S.node];
@@ -786,33 +984,46 @@
       '<div class="chips">' + (run ? '<i class="chip ok">이번 시나리오에서 실행</i>' : '<i class="chip off">이번 시나리오에서 실행 안 됨</i>') +
       (sym.chapter_role ? '<i class="chip">' + esc(ROLE[sym.chapter_role] || sym.chapter_role) + '</i>' : "") +
       (sym.lesson_ref && sym.lesson_ref.length ? '<i class="chip">강의안 ' + esc(sym.lesson_ref.join(", ")) + '</i>' : "") + '</div>' +
+      '<div class="dtabs" role="tablist" aria-label="상자 설명">' + [["sum", "요약"], ["flow", "앞뒤 흐름 " + (inE.length + outE.length)], ["more", "자세히"], ["code", "코드·검증"]].map(function (t) {
+        var on = S.dtab === t[0];
+        return '<button type="button" role="tab" id="dt-' + t[0] + '" aria-selected="' + on + '" aria-controls="dt-panel" tabindex="' + (on ? 0 : -1) + '" data-dtab="' + t[0] + '">' + t[1] + '</button>';
+      }).join("") + '</div><div class="dpanel" id="dt-panel" role="tabpanel" aria-labelledby="dt-' + S.dtab + '">';
+    if (S.dtab === "sum") html +=
       '<section class="sum">' +
         (sym.description ? '<p class="sum-1">' + esc(firstSentence(sym.description)) + '</p>' : "") +
         (sym.input || sym.output ? '<div class="io"><div><span>받는 것</span>' + esc(sym.input || "—") + '</div><b aria-hidden="true">→</b><div><span>내보내는 것</span>' + esc(sym.output || "—") + '</div></div>' : "") +
         (src.url ? '<a class="btn src" href="' + esc(src.url) + '" target="_blank" rel="noopener">GitHub 코드 보기 · ' + esc((src.path || "").split("/").pop() + (src.start_line ? " L" + src.start_line + "–" + src.end_line : "")) + ' ↗</a>' : "") +
-      '</section>' +
-      memoList(occ.occurrence_id) +
-      group("앞뒤 흐름",
+      '</section>' + (occ.note ? '<p class="desc note-here"><span>이 자리에서</span>' + esc(occ.note) + '</p>' : "") + memoList(occ.occurrence_id);
+    if (S.dtab === "flow") html +=
         '<div class="label">← 이 상자로 오는 단계</div>' + (inE.length ? '<div class="steplist">' + inE.join("") + '</div>' : '<p class="muted">이번 시나리오에는 없음</p>') +
         '<div class="label">이 상자에서 가는 단계 →</div>' + (outE.length ? '<div class="steplist">' + outE.join("") + '</div>' : '<p class="muted">이번 시나리오에는 없음</p>') +
         (others.length ? '<div class="label">같은 함수의 다른 실행 시점</div><div class="chips">' + others.map(function (o) {
           var pl = D.flow.pipelines.filter(function (p) { return p.pipeline_id === o.pipeline_id; })[0];
           return '<button type="button" class="chip-btn" data-goto="' + o.occurrence_id + '">' + esc(o.label) + (o.pipeline_id !== S.pipe ? " · " + esc(pl ? pl.label : o.pipeline_id) : "") + '</button>';
-        }).join("") + '</div>' : ""), true) +
-      group("자세한 설명", '<dl class="facts">' + row("이름", /[가-힣]/.test(sym.name || sym.display_name || "") ? esc(sym.name || sym.display_name) : '<code>' + esc(sym.name || sym.display_name) + '</code>') +
-        row("주요 기능", esc(sym.description)) + row("이 자리에서", esc(occ.note)) + '</dl>') +
-      group("언제·어디서 실행돼요", '<dl class="facts">' + row("실행 위치", esc(laneLabel(sym.location || occ.lane))) +
-        row("실행 조건", esc(sym.condition)) + row("실행 모드", esc(sym.modes || (occ.executed_in_modes || []).join(" · "))) + '</dl>') +
-      group("강의 어디예요", '<dl class="facts">' + row("Chapter", chap ? "Chapter " + (chap.number < 10 ? "0" : "") + chap.number + " · " + esc(chap.title) : "") +
+        }).join("") + '</div>' : "");
+    if (S.dtab === "more") html +=
+      '<dl class="facts">' + row("이름", /[가-힣]/.test(sym.name || sym.display_name || "") ? esc(sym.name || sym.display_name) : '<code>' + esc(sym.name || sym.display_name) + '</code>') +
+        row("주요 기능", esc(sym.description)) + row("이 자리에서", esc(occ.note)) +
+        row("실행 위치", esc(laneLabel(sym.location || occ.lane))) + row("실행 조건", esc(sym.condition)) + row("실행 모드", esc(sym.modes || (occ.executed_in_modes || []).join(" · "))) +
+        row("Chapter", chap ? "Chapter " + (chap.number < 10 ? "0" : "") + chap.number + " · " + esc(chap.title) : "") +
         row("강의안 표기", esc((sym.lesson_ref || []).join(", "))) +
         row("Building Block", (sym.block_ids || []).map(function (id) {
           var bb = D.blk[id]; return '<button type="button" class="chip-btn" data-block="' + id + '">' + esc(bb ? bb.label : id) + '</button>';
-        }).join(" ")) + '</dl>') +
-      group("코드와 검증", (src.url ? '<p class="meta">고정 커밋 링크라 강의 시점 코드 그대로 열립니다. ' + esc(src.path || "") + '</p>' : (src.status ? '<p class="meta">소스: ' + esc(src.status) + '</p>' : "")) +
-        (ver.status ? '<p class="meta"><i class="chip ' + (verOk ? "ok" : "warn") + '">' + esc(ver.status) + '</i> ' + esc(ver.note || "") + '</p>' : ""));
+        }).join(" ")) + '</dl>';
+    if (S.dtab === "code") html +=
+      (src.url ? '<a class="btn src" href="' + esc(src.url) + '" target="_blank" rel="noopener">GitHub 코드 보기 ↗</a><p class="meta">고정 커밋 링크라 강의 시점 코드 그대로 열립니다.<br><code>' + esc((src.path || "") + (src.start_line ? " L" + src.start_line + "–" + src.end_line : "")) + '</code></p>' : (src.status ? '<p class="meta">소스: ' + esc(src.status) + '</p>' : '<p class="muted">연결된 코드가 없어요</p>')) +
+      (ver.status ? '<div class="label">검증</div><p class="meta"><i class="chip ' + (verOk ? "ok" : "warn") + '">' + esc(ver.status) + '</i> ' + esc(ver.note || "") + '</p>' : "");
+    html += '</div>';
     box.innerHTML = html;
   }
 
+  $("detail").addEventListener("keydown", function (ev) {
+    var t = ev.target.closest("[role=tab]"); if (!t || (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft")) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var all = Array.prototype.slice.call($("detail").querySelectorAll("[role=tab]")), i = all.indexOf(t);
+    var nx = all[(i + (ev.key === "ArrowRight" ? 1 : all.length - 1)) % all.length]; S.dtab = nx.dataset.dtab; renderDetail();
+    var nb = document.querySelector('[data-dtab="' + S.dtab + '"]'); if (nb) nb.focus();
+  });
   function renderLegends() {
     $("legend").innerHTML =
       '<li><i class="lnest"></i>상자 안의 상자 = 안에서 부르는 함수</li>' +
@@ -857,14 +1068,17 @@
     S.step = 0; stop();
     renderExplorer();
   }
-  function setScen(id) { S.scen = id; S.step = 0; stop(); closeDD(); renderExplorer(); }
+  function setScen(id) { S.scen = id; S.step = 0; S.quizMsg = null; S.score = { ok: 0, n: 0 }; stop(); closeDD(); renderExplorer(); }
   function setStep(n) {
     var N = scen().edge_ids.length;
     S.step = Math.max(0, Math.min(N, n));
     if (S.step) { var e = D.edge[scen().edge_ids[S.step - 1]]; if (e) { if (!$("drawer").hidden) { S.node = e.to; S.block = null; } reveal(e.from); reveal(e.to); } }
     if (S.blockView === "all" && S.step && !WIN) S.blockView = "focus";
+    markSeen();
     renderFlow(); renderBlocks(); renderDetail(); writeHash(); scrollToStep();
+    if (S.listView) { var c = $("step-list").querySelector(".sl-row.on"); if (c) c.scrollIntoView({ block: "nearest" }); }
   }
+  function goScen(m, id) { S.mode = m; S.scen = id; S.step = 0; S.quizMsg = null; S.score = { ok: 0, n: 0 }; stop(); renderExplorer(); }
   function stop() { S.playing = false; clearInterval(timer); }
   function togglePlay() {
     if (S.playing) { stop(); renderFlow(); return; }
@@ -935,6 +1149,10 @@
       '<li><b>블록</b> 위쪽 줄은 이번 챕터에 관여하는 블록만 보여 줍니다. 전체 블록 보기를 누르면 16개 전체가 나옵니다. 관여 배지는 튜터님 데이터에서 계산합니다. 핵심 = 오늘 학습, 연결 = 이번 챕터 코드가 있는 블록, 참고 = 선택 실습·이전 인계만.</li>' +
       '<li><b>주소</b> 주소의 # 뒤를 복사하면 같은 화면을 다시 열 수 있습니다.</li>' +
       '<li><b>구간 카드</b> 흐름도 위 카드는 실행을 구간(질문 입력 → route → retrieve → generate_answer …)으로 나눈 것입니다. 카드 이름은 튜터님 query() 설명의 순서(route → retrieve → select_chat_model → generate_answer → build_response)를 쉬운 말로 옮긴 것이고, 마우스를 올리면 해당 코드 이름이 보입니다. 누르면 그 구간 처음으로 갑니다.</li>' +
+      '<li><b>추천 순서</b> 위쪽 줄은 이 경로의 시나리오를 볼 순서대로 놓은 것입니다. 끝 단계까지 본 시나리오에는 ✓가 붙어요(이 브라우저에만 저장).</li>' +
+      '<li><b>갈림길</b> 오류·보류 시나리오를 고르면 같은 모드의 정상 답변과 처음 달라지는 단계를 알려 줍니다.</li>' +
+      '<li><b>다음 단계 맞히기</b> 켜면 다음 단계에 일할 상자를 먼저 눌러 보고 정답을 확인합니다. 두 번 틀리면 정답으로 넘어가요.</li>' +
+      '<li><b>단계 목록</b> 흐름도 대신 모든 단계를 문장으로 읽습니다. 좁은 화면에서는 이 보기로 시작해요.</li>' +
       '<li><b>메모</b> 도구 막대의 메모(M)를 켜고 흐름도를 누르면 그 자리에 메모가 붙습니다. 이 브라우저에만 저장되고, ⋯ 메뉴에서 파일로 내보내거나 불러올 수 있습니다.</li>' +
       '<li>데이터 출처: <a href="' + BASE + '" target="_blank" rel="noopener">튜터님 Architecture Explorer</a> 공개 JSON. 이 페이지는 외부 서비스에 요청을 보내지 않습니다.</li></ul>' +
       '<div class="modal-links"><button type="button" class="btn primary" data-act="coach">처음 안내 다시 보기</button></div>');
@@ -977,6 +1195,7 @@
       renderLegends();
       setView(opts.view || "explorer");
       renderExplorer();
+      if (!WIN && window.matchMedia("(max-width: 820px)").matches && !S.listView) setListView(true);
       requestAnimationFrame(function () {
         sizeCanvas(); fit(); if (S.step) scrollToStep();
         var seen = true; try { seen = !!localStorage.getItem("edu-coach-v1"); } catch (e) {}
@@ -1168,7 +1387,7 @@
   (function () {
     var wrap = $("flow-wrap"), drag = null, moved = false, space = false;
     function hand() { return S.tool === "hand" || space; }
-    function ui(t) { return t.closest(".canvas-tools, .memo-pop, .pins"); }
+    function ui(t) { return t.closest(".canvas-tools, .memo-pop, .pins, .minimap, .tb-menu"); }
     wrap.addEventListener("pointerdown", function (ev) {
       if ((ev.button !== 0 && ev.button !== 1) || ui(ev.target)) return;
       if (S.tool === "memo" && !space && ev.button === 0) return; // 메모 도구: 누른 자리에 붙이기
@@ -1244,6 +1463,8 @@
   $("flow").addEventListener("click", function (ev) {
     var f = ev.target.closest("[data-fold]");
     if (f) { var id = f.dataset.fold; if (S.fold[id]) delete S.fold[id]; else S.fold[id] = true; renderFlow(); return; }
+    var g0 = ev.target.closest("[data-occ]");
+    if (S.quiz && !S.playing && g0) { quizPick(g0.dataset.occ); return; }
     var t = ev.target.closest("[data-step]");
     if (t) { stop(); setStep(Number(t.dataset.step)); return; }
     var g = ev.target.closest("[data-occ]");
@@ -1257,6 +1478,7 @@
     if (g) { ev.preventDefault(); selectNode(g.dataset.occ); }
   });
   $("block-strip").addEventListener("click", function (ev) {
+    if (ev.target.closest("#bs-toggle")) { S.bsOpen = !S.bsOpen; try { localStorage.setItem("edu-bs-open", S.bsOpen ? "1" : ""); } catch (e) {} renderBlocks(); sizeCanvas(); return; }
     if (ev.target.closest("#blocks-all")) { S.blockView = S.blockView === "all" ? "focus" : "all"; renderBlocks(); if (S.blockView === "focus") { renderFlow(); sizeCanvas(); } return; }
     if (ev.target.closest("#blocks-win")) {
       var w = window.open(location.pathname + "?win=blocks" + location.hash, "edu-blocks", "popup,width=1120,height=880");
@@ -1271,6 +1493,7 @@
   });
   $("drawer-close").addEventListener("click", function () { S.node = null; S.block = null; renderFlow(); renderBlocks(); renderDetail(); writeHash(); });
   $("detail").addEventListener("click", function (ev) {
+    var dt = ev.target.closest("[data-dtab]"); if (dt) { S.dtab = dt.dataset.dtab; renderDetail(); var nb = document.querySelector('[data-dtab="' + S.dtab + '"]'); if (nb) nb.focus(); return; }
     var lz = ev.target.closest("[data-lesson]"); if (lz) { setLesson(lz.dataset.lesson); return; }
     var mo = ev.target.closest("[data-memo-open]");
     if (mo) { var mm = memosOf().filter(function (x) { return x.id === mo.dataset.memoOpen; })[0]; if (mm) { scrollToMemo(mm); openMemo(mm.id, mo.dataset.mode); } return; }
@@ -1289,6 +1512,43 @@
     if (ev.key === "ArrowRight") { ev.preventDefault(); stop(); setStep(S.step + 1); }
     if (ev.key === "ArrowLeft") { ev.preventDefault(); stop(); setStep(S.step - 1); }
   });
+
+  $("resume").addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-resume]"); if (!b) return;
+    $("resume").hidden = true;
+    if (b.dataset.resume !== "go") { writeHash(); return; }
+    var h = {}; LAST.h.split("&").forEach(function (kv) { var p = kv.split("="); if (p[0]) h[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ""); });
+    openChapter(h.ch || S.ch, { hash: h });
+  });
+  $("learn-path").addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-lp-scen]"); if (b) goScen(b.dataset.lpMode, b.dataset.lpScen);
+  });
+  $("branch").addEventListener("click", function (ev) { var b = ev.target.closest("[data-step]"); if (b) { stop(); setStep(Number(b.dataset.step)); } });
+  $("quiz-bar").addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-quiz]"); if (!b) return;
+    if (b.dataset.quiz === "restart") { S.score = { ok: 0, n: 0 }; S.quizMsg = null; setStep(0); return; }
+    var t = quizTarget(); if (!t) return;
+    S.score.n++; S.quizTry = 0; S.quizMsg = { ok: false, text: "정답은 <b>" + esc(shortName(D.occ[t].label)) + "</b>였어요" }; setStep(S.step + 1);
+  });
+  $("p-quiz").addEventListener("click", function () {
+    S.quiz = !S.quiz; S.quizMsg = null; S.quizTry = 0; stop();
+    if (S.quiz && S.step >= scen().edge_ids.length) setStep(0); else renderFlow();
+  });
+  $("v-flow").addEventListener("click", function () { setListView(false); });
+  $("v-list").addEventListener("click", function () { setListView(true); });
+  $("step-list").addEventListener("click", function (ev) { var b = ev.target.closest("[data-step]"); if (b) { stop(); setStep(Number(b.dataset.step)); } });
+  (function () {
+    var mm = $("minimap"), down = false;
+    function go(ev) {
+      var r = mm.getBoundingClientRect(), sz = wrapSize(), cx = (ev.clientX - r.left) / mmK, cy = (ev.clientY - r.top) / mmK;
+      S.tx = sz.w / 2 - cx * S.zoom; S.ty = (HEADS + sz.h) / 2 - cy * S.zoom; applyPan();
+    }
+    mm.addEventListener("pointerdown", function (ev) { ev.stopPropagation(); down = true; try { mm.setPointerCapture(ev.pointerId); } catch (e) {} go(ev); });
+    mm.addEventListener("pointermove", function (ev) { if (down) go(ev); });
+    mm.addEventListener("pointerup", function () { down = false; });
+    mm.addEventListener("pointercancel", function () { down = false; });
+  })();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (D && S.view === "explorer") renderFlow(); });
 
   // ---------- 지식지도 ----------
   var KMapView = (function () {
@@ -1553,8 +1813,16 @@
     var target = h.ch && S.chapters.some(function (x) { return x.chapter_id === h.ch && x.status === "PUBLISHED"; }) ? h.ch :
       (S.chapters.filter(function (x) { return x.status === "PUBLISHED"; }).pop() || {}).chapter_id;
     if (h.view === "map") { S.ch = h.ch || target; loadChapter(target).then(function (d) { D = d; }).catch(function () {}); $("loading").hidden = true; setView("map"); return; }
+    var hadHash = !!location.hash.replace(/^#/, "");
     openChapter(target, { hash: h });
     if (WIN && chan) chan.postMessage({ type: "hello" });
+    setTimeout(function () {
+      resumeReady = true;
+      if (!hadHash && LAST && LAST.h && !WIN && LAST.h !== location.hash.slice(1) && Date.now() - LAST.t < 1000 * 60 * 60 * 24 * 60) {
+        $("resume").hidden = false;
+        $("resume").innerHTML = '<span><b>지난번에 보던 곳</b> ' + esc(LAST.label) + '</span><button type="button" class="btn sm primary" data-resume="go">이어서 보기</button><button type="button" class="ic" data-resume="x" aria-label="닫기">✕</button>';
+      } else if (!LAST) { writeHash(); }
+    }, 900);
   }).catch(function (err) {
     $("loading").textContent = "튜터님 탐색기 데이터를 불러오지 못했습니다 (" + err.message + "). 잠시 뒤 새로고침해 주세요.";
   });
