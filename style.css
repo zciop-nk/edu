@@ -1653,3 +1653,8 @@ body.cls .step-line .sl-m { font-size: 15px; }
 body.cls .sl-x { font-size: 15px; }
 .step-line .sl-m { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sl-m .sl-x { display: inline; margin: 0 0 0 12px; padding-left: 12px; border-left: 1px solid var(--line-s); }
+.mq-r p { margin: 0; line-height: 1.6; }
+.mq-r.ok b { color: #1F7A45; }
+.mq-r.no b { color: #B3261E; }
+.mq-r .mq-acts { margin-top: 4px; }
+.mq-r.ok { font-weight: 400; color: #3A3A38; }

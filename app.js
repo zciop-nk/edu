@@ -619,33 +619,57 @@
     } catch (e) {}
     return { lines: L, terms: T.filter(function (id) { return GLI[id]; }) };
   }
-  // 미션별 확인 질문 — 데이터에서 만든 3지선다
+  // 미션별 확인 질문 — 숫자 맞히기가 아니라 미션이 가르치는 개념을 묻는다.
+  // 오답 보기는 처음 배우는 사람이 흔히 하는 오해로 만들고, 답한 뒤에는 이유와 볼 곳을 알려 준다.
   function msQuiz(n) {
-    var mp = mainPipe(), q = null;
-    var occsOf = function (sc) { var o = {}; sc.edge_ids.forEach(function (id) { var e = D.edge[id]; if (e) { o[e.from] = 1; o[e.to] = 1; } }); return o; };
-    var nm = function (id) { return shortName(D.occ[id].label); };
-    var uniq = function (ids) { var seen = {}, out = []; ids.forEach(function (id) { var k = nm(id); if (!seen[k]) { seen[k] = 1; out.push(id); } }); return out; };
+    var mp = mainPipe(), dm = D.flow.default_mode, q = null;
+    var firstEdge = function (sc, test) { for (var i = 0; i < sc.edge_ids.length; i++) { var e = D.edge[sc.edge_ids[i]]; if (e && test(e)) return i + 1; } return 0; };
     try {
       if (n === 1) {
-        var N = defaultScenario(mp, D.flow.default_mode).edge_ids.length;
-        q = { q: "정상 답변 하나가 화면에 표시되기까지 몇 단계를 거칠까요?", o: [String(Math.round(N * 0.6)), String(N), String(Math.round(N * 1.5))], a: 1 };
+        var s1 = defaultScenario(mp, dm), hs = firstEdge(s1, function (e) { return e.kind === "HTTP_REQUEST"; });
+        if (hs) q = { q: "화면(React)과 서버(FastAPI)는 어떻게 이야기를 주고받을까요?",
+          o: ["화면이 서버 함수를 직접 불러요", "HTTP 요청을 보내고 JSON 응답을 받아요", "둘이 같은 데이터베이스를 함께 읽어요"], a: 1,
+          why: "화면은 브라우저에서, 서버는 다른 컴퓨터에서 돌아요. 그래서 정해진 주소로 HTTP 요청을 보내고 JSON으로 답을 받아요. 흐름도에서 A 칸에서 B 칸으로 넘어가는 선이에요.",
+          go: { mode: dm, step: hs } };
       } else if (n === 2) {
-        var a = defaultScenario(mp, "MOCK"), b = defaultScenario(mp, "FIXTURE"), oa = occsOf(a), ob = occsOf(b);
-        var only = uniq(Object.keys(ob).filter(function (k) { return !oa[k] && D.occ[k]; })), both = uniq(Object.keys(ob).filter(function (k) { return oa[k] && D.occ[k] && D.occ[k].lane === "BACKEND"; }));
-        if (only.length && both.length > 1) q = { q: "MOCK에는 없고 FIXTURE에서만 실행되는 상자는?", o: [nm(both[0]), nm(only[0]), nm(both[both.length - 1])], a: 1, occ: only[0] };
+        var a = defaultScenario(mp, "MOCK"), b = defaultScenario(mp, "FIXTURE"), oa = {};
+        a.edge_ids.forEach(function (id) { var e = D.edge[id]; if (e) { oa[e.from] = 1; oa[e.to] = 1; } });
+        var only = null; b.edge_ids.some(function (id) { var e = D.edge[id]; if (e && !oa[e.to] && D.occ[e.to]) { only = e.to; return true; } return false; });
+        q = { q: "FIXTURE가 MOCK과 다른 점은 무엇일까요?",
+          o: ["실제 OpenAI 모델을 불러요", "가짜 근거와 가짜 모델로 LCEL 체인을 끝까지 실행해요", "화면 디자인만 다르게 보여 줘요"], a: 1,
+          why: "MOCK은 응답 모양만 확인하고 끝나요. FIXTURE는 외부 호출 없이 검색·체인 전체를 실제로 돌려요. 그래서 FIXTURE에서만 실행되는 상자가 있어요.",
+          go: only ? { occ: only } : null };
       } else if (n === 3) {
-        var core = coreBlock(), ex = occsOf(defaultScenario(mp, D.flow.default_mode));
-        var yes = uniq(Object.keys(ex).filter(function (k) { return D.occ[k] && blocksOfOcc(D.occ[k]).indexOf(core.block_id) !== -1; }));
-        var no = uniq(Object.keys(ex).filter(function (k) { return D.occ[k] && D.occ[k].lane === "BACKEND" && blocksOfOcc(D.occ[k]).indexOf(core.block_id) === -1; }));
-        if (yes.length && no.length > 1) q = { q: core.label + " 블록을 쓰는 상자는 어느 것일까요?", o: [nm(no[0]), nm(no[no.length - 1]), nm(yes[0])], a: 2, occ: yes[0] };
+        var core = coreBlock();
+        if (core && /LangChain/.test(core.label)) {
+          var ch = D.flow.occurrences.filter(function (o) { return o.pipeline_id === mp && /\||LCEL|chain/i.test(o.label + " " + (symOf(o).name || "")) && blocksOfOcc(o).indexOf(core.block_id) !== -1; })[0];
+          q = { q: "LCEL 체인 prompt | model | parser 에서 | 는 무슨 뜻일까요?",
+            o: ["둘 중 하나만 실행해요 (또는)", "앞 단계의 결과를 다음 단계의 입력으로 넘겨요", "세 부품을 동시에 따로 실행해요"], a: 1,
+            why: "LCEL의 | 는 파이프예요. 프롬프트가 만든 메시지가 모델로, 모델의 답이 파서로 차례로 흘러가요. invoke 한 번이면 이 순서대로 끝까지 실행돼요.",
+            go: ch ? { occ: ch.occurrence_id } : null };
+        }
       } else if (n === 4) {
-        var g = extGroupsOf(defaultScenario(mp, "LIVE")).sort(function (x, y) { return y.steps.length - x.steps.length; })[0];
-        if (g) { var c = g.steps.length; q = { q: "LIVE 정상 답변에서 " + g.k + (batchim(g.k) ? "을" : "를") + " 몇 번 부를까요?", o: [String(Math.max(1, c - 2)), String(c), String(c + 2)], a: 1, step: g.steps[0] }; if (c - 2 < 1) q.o[0] = String(c + 1); }
+        var sl = defaultScenario(mp, "LIVE"), g = extGroupsOf(sl), tot = g.reduce(function (t, x) { return t + x.steps.length; }, 0);
+        if (tot) q = { q: "LIVE 모드에서만 생기는 일은 무엇일까요?",
+          o: ["답변 화면이 다르게 그려져요", "임베딩·DB·LLM 같은 외부 서비스를 실제로 불러서, API 키와 비용이 필요해요", "체인 없이 바로 답을 만들어요"], a: 1,
+          why: "LIVE 정상 답변은 외부 서비스를 " + tot + "번 불러요(" + g.map(function (x) { return x.k + " " + x.steps.length; }).join(" · ") + "). MOCK·FIXTURE는 0번이라 비용 없이 반복해 볼 수 있어요.",
+          go: { mode: "LIVE", step: g[0].steps[0] } };
       } else if (n === 5) {
-        q = { q: "GitHub 코드 링크를 강의 시점 커밋에 고정해 둔 이유는?", o: ["링크 주소를 짧게 만들려고", "나중에 코드가 바뀌어도 강의 때 코드를 그대로 보려고", "LIVE 모드에서만 열리게 하려고"], a: 1 };
+        q = { q: "흐름도의 상자 하나는 코드에서 무엇과 짝일까요?",
+          o: ["파일 하나", "코드의 한 지점 — 대부분 함수 하나", "강의 한 회차"], a: 1,
+          why: "상자 대부분은 함수 하나예요(화면 요소·분기 조건 상자도 있어요). 상자를 누르고 코드·검증 탭을 열면, 강의 시점 커밋에 고정된 링크로 그 함수의 줄이 바로 열려요." };
       } else if (n === 6) {
-        var ne = D.flow.scenarios.filter(function (x) { return /NO_EVIDENCE/.test((x.outcome || {}).result || ""); })[0];
-        if (ne) { var hs = String((ne.outcome || {}).http_status); q = { q: "근거를 하나도 찾지 못해 보류(NO_EVIDENCE)할 때 HTTP 코드는?", o: ["422", hs, "503"].filter(function (v, i, arr) { return arr.indexOf(v) === i; }), a: 1 }; if (q.o.length < 3) q = null; }
+        var ne = D.flow.scenarios.filter(function (x) { var o = x.outcome || {}; return x.pipeline_id === mp && /NO_EVIDENCE/.test(o.result || "") && o.chain === "not_invoked" && o.http_status === 200; })
+          .sort(function (x, y) { return (x.modes.indexOf(dm) !== -1 ? 0 : 1) - (y.modes.indexOf(dm) !== -1 ? 0 : 1); })[0];
+        if (ne) {
+          var base = defaultScenario(ne.pipeline_id, ne.modes.indexOf(dm) !== -1 ? dm : ne.modes[0]), i = 0;
+          var sig = function (id) { var e = D.edge[id]; return e ? e.from + ">" + e.to + ">" + e.kind : id; };
+          while (i < base.edge_ids.length && i < ne.edge_ids.length && sig(base.edge_ids[i]) === sig(ne.edge_ids[i])) i++;
+          q = { q: "근거 문서를 하나도 찾지 못하면 서버는 어떻게 할까요?",
+            o: ["LLM이 아는 대로 답을 지어내요", "모델을 부르지 않고 보류(NO_EVIDENCE)로 답해요", "422 입력 오류를 돌려줘요"], a: 1,
+            why: "근거 없이 답을 지어내는 것(환각)을 막으려고 모델을 아예 부르지 않아요. 오류가 아니라 정상 응답(HTTP 200) 안의 '보류'라서, 화면은 보류 안내를 보여 줘요.",
+            go: { scen: ne.scenario_id, step: Math.min(i + 1, ne.edge_ids.length) } };
+        }
       }
     } catch (e) { q = null; }
     if (q) { var r = (n * 2) % 3, rot = q.o.slice(r).concat(q.o.slice(0, r)); q.a = (q.a - r + 3) % 3; q.o = rot; }
@@ -653,14 +677,15 @@
   }
   function quizBox(n, m) {
     var q = msQuiz(n); if (!q) return "";
-    var r = (m.qz || {})[n];
+    var r = (m.qz || {})[n], g = q.go || {};
+    var goBtn = g.occ ? '<button type="button" class="text-btn" data-occ="' + g.occ + '">흐름도에서 보기 →</button>'
+      : g.scen ? '<button type="button" class="text-btn" data-ms-act="revisit" data-scen="' + g.scen + '" data-step="' + g.step + '">갈라지는 ' + g.step + '단계 보기 →</button>'
+      : g.step ? '<button type="button" class="text-btn" data-ms-act="live-step" data-mode="' + g.mode + '" data-s="' + g.step + '">' + g.step + '단계 보기 →</button>' : "";
     return '<div class="ms-quiz"><p class="mq-q"><b>확인 질문</b>' + esc(q.q) + '</p><div class="mq-o">' + q.o.map(function (o, i) {
       var cls = r ? (i === q.a ? " right" : i === r.p ? " wrong" : "") : "";
       return '<button type="button" class="mq-b' + cls + '" data-ms-act="mq" data-i="' + i + '"' + (r ? " disabled" : "") + '>' + esc(o) + '</button>'; }).join("") + '</div>' +
-      (r ? '<p class="mq-r ' + (r.ok ? "ok" : "no") + '">' + (r.ok ? "맞아요!" : "정답은 <b>" + esc(q.o[q.a]) + "</b>" + (batchim(q.o[q.a]) ? "이에요." : "예요.")) +
-        (!r.ok && q.occ ? ' <button type="button" class="text-btn" data-occ="' + q.occ + '">그 상자 보기 →</button>' : "") +
-        (!r.ok && q.step ? ' <button type="button" class="text-btn" data-ms-act="live-step" data-s="' + q.step + '">' + q.step + '단계 보기 →</button>' : "") +
-        ' <button type="button" class="text-btn" data-ms-act="mq-reset">다시 풀기</button></p>' : "") + '</div>';
+      (r ? '<div class="mq-r ' + (r.ok ? "ok" : "no") + '"><p><b>' + (r.ok ? "맞아요." : "아쉬워요.") + '</b> ' + esc(q.why) + '</p><p class="mq-acts">' + goBtn +
+        ' <button type="button" class="text-btn" data-ms-act="mq-reset">다시 풀기</button></p></div>' : "") + '</div>';
   }
   function msAnswer(i) {
     var m = msGet(), q = msQuiz(m.cur); if (!q) return;
@@ -2128,7 +2153,7 @@
       if (act === "check") msToggle(msGet().cur);
       if (act === "mq") msAnswer(Number(a.dataset.i));
       if (act === "mq-reset") { var mr = msGet(); if (mr.qz) delete mr.qz[mr.cur]; msSave(mr); renderMissions(); }
-      if (act === "live-step") { var ls = Number(a.dataset.s); goTo(mainPipe(), "LIVE"); setStep(ls); ensureDocked(); }
+      if (act === "live-step") { var ls = Number(a.dataset.s); goTo(mainPipe(), a.dataset.mode || "LIVE"); setStep(ls); ensureDocked(); }
       if (act === "revisit") { var rv = D.flow.scenarios.filter(function (x) { return x.scenario_id === a.dataset.scen; })[0]; if (rv) { S.finHide = true; goTo(rv.pipeline_id, rv.modes.indexOf(S.mode) !== -1 ? S.mode : rv.modes[0], rv.scenario_id); setStep(Number(a.dataset.step)); ensureDocked(); } }
       if (act === "fin") { S.finHide = false; renderMissions(); }
       if (act === "fin-hide") { S.finHide = true; renderMissions(); }
