@@ -1629,77 +1629,80 @@
     }).join("") + '<button type="button" class="memo-add sm" data-memo-add="' + occId + '">＋ 메모 하나 더</button></section>';
   }
 
-  // ================= 설명 패널 인포그래픽 =================
-  function laneIdx(ln) { return D.flow.lanes.map(function (l) { return l.lane_id; }).indexOf(ln); }
-  function laneLetter(ln) { return (laneLabel(ln).match(/^[A-Z]/) || ["?"])[0]; }
-  function laneShort(ln) { return laneLabel(ln).replace(/^[A-Z]\.?\s*/, "").replace(/\s*\(.*\)$/, ""); }
-  function laneRuns(sc) {
-    var runs = [];
-    sc.edge_ids.forEach(function (id, i) { var e = D.edge[id], o = e && D.occ[e.to], ln = o ? o.lane : "?", l = runs[runs.length - 1];
-      if (l && l.ln === ln) l.b = i + 1; else runs.push({ ln: ln, a: i + 1, b: i + 1 }); });
-    return runs;
+  // ================= 상자별 '그림으로 보기' (추가 설명이 필요한 상자에만) =================
+  function cxWrap(title, sub, body, foot) {
+    return '<figure class="cx"><figcaption><b>' + title + '</b>' + (sub ? '<span>' + sub + '</span>' : "") + '</figcaption>' + body + (foot ? '<p class="cx-foot">' + foot + '</p>' : "") + '</figure>';
   }
-  // 지금 단계: 어느 칸의 누가 -> 어느 칸의 누구에게, 전체 중 어디쯤
-  function figStepRoute(e, n, sc) {
-    var a = D.occ[e.from], b = D.occ[e.to]; if (!a || !b) return "";
-    var rt = e.direction === "RETURN", grp = (EDGE[e.kind] || ["", "call"])[1], N = sc.edge_ids.length;
-    var node = function (o) { return '<div class="dr-node"><span class="dr-ln ln-' + laneIdx(o.lane) + '">' + laneLetter(o.lane) + '</span><span><b>' + esc(shortName(o.label)) + '</b><small>' + esc(laneShort(o.lane)) + '</small></span></div>'; };
-    var arrow = '<div class="dr-arrow g-' + grp + (rt ? " ret" : "") + '"><i aria-hidden="true"></i><span>' + esc(rt ? "결과 돌려주기" : (EDGE[e.kind] || [e.kind])[0]) + (a.lane !== b.lane ? " · 칸 넘어감" : "") + '</span></div>';
-    var pos = '<div class="dr-pos" role="img" aria-label="전체 ' + N + '단계 중 ' + n + '단계">' + laneRuns(sc).map(function (r) {
-      return '<button type="button" class="ln-' + laneIdx(r.ln) + '" style="flex:' + (r.b - r.a + 1) + '" data-fig-step="' + r.a + '" title="' + esc(laneLabel(r.ln)) + ' · ' + r.a + (r.b > r.a ? "–" + r.b : "") + '단계"></button>'; }).join("") +
-      '<em style="left:' + ((n - 0.5) / N * 100) + '%"></em></div>';
-    return '<div class="dr-route">' + node(a) + arrow + node(b) + '</div>' + pos;
+  // ① 체인을 부르는 네 가지 방법: 시간 막대
+  function cxRunWays(occ) {
+    var bar = function (a, w, t, cls, row) { return '<i class="cx-b ' + (cls || "") + '" style="left:' + a + '%;width:' + w + '%;top:' + (row || 0) * 28 + 'px">' + t + '</i>'; };
+    var rows = [
+      ["invoke", "질문 1개 → 답 1개", 1, bar(0, 33, "질문 1") + bar(33.4, 33, "질문 2") + bar(66.8, 33, "질문 3"), "3칸 걸림", "앞 질문이 끝나야 다음 시작"],
+      ["batch", "질문 여러 개를 한꺼번에", 3, bar(0, 33, "질문 1", "", 0) + bar(0, 33, "질문 2", "", 1) + bar(0, 33, "질문 3", "", 2), "1칸 · 결과 목록", "동시에 처리해 결과를 목록으로"],
+      ["ainvoke", "기다리는 동안 다른 일", 2, bar(0, 33, "질문 1", "", 0) + bar(0, 33, "다른 일", "other", 1), "1칸 · await", "응답을 기다리며 서버가 다른 요청도 받음"],
+      ["stream", "답을 조각조각 받기", 1, ["근거에", "따르면", "안전대는", "필수", "입니다"].map(function (w, i) { return bar(4 + i * 19, 17, w, "piece"); }).join(""), "바로 보이기 시작", "다 끝나길 안 기다리고 받은 만큼 보여 줌"]
+    ];
+    var me = /invoke/i.test((occ && occ.label) || "") ? "invoke" : "";
+    var body = '<div class="cx-time"><div class="cx-ruler"><span></span><span class="cx-ticks"><em>0</em><em>1</em><em>2</em><em>3</em></span><span>시간 →</span></div>' + rows.map(function (r) {
+      return '<div class="cx-row' + (me === r[0] ? " now" : "") + '"><div class="cx-l"><code>' + r[0] + '</code><small>' + r[1] + '</small></div>' +
+        '<div class="cx-track" style="height:' + (r[2] * 28 - 4) + 'px">' + r[3] + '</div><div class="cx-r"><b>' + r[4] + '</b><small>' + r[5] + '</small></div></div>';
+    }).join("") + '</div>';
+    return cxWrap("체인을 부르는 네 가지 방법", "질문 하나 처리에 1칸 걸린다고 가정", body, (me ? "진한 줄이 이 상자가 쓰는 방법이에요. " : "") + "넷 다 같은 체인이고 결과 내용도 같아요. 부르는 방식만 달라요.");
   }
-  // 이 상자가 들어 있는 자리 (바깥 상자 -> 안쪽)
-  function figNest(occ) {
-    var T = buildTree(), chain = [], p = T.par[occ.occurrence_id];
-    while (p) { chain.unshift(p); p = T.par[p]; }
-    if (!chain.length) return "";
-    chain.push(occ.occurrence_id);
-    var html = "", close = "";
-    chain.forEach(function (id) { var o = D.occ[id], me = id === occ.occurrence_id;
-      html += '<div class="dn-box' + (me ? " me" : "") + '">' + (me ? '<b>' + esc(shortName(o.label)) + '</b><small>지금 보는 상자</small>' :
-        '<button type="button" class="dn-h" data-occ="' + id + '">' + esc(shortName(o.label)) + '</button>');
-      close += '</div>'; });
-    return '<div class="dfig"><p class="dfig-h">들어 있는 자리 <span>' + esc(laneLabel(occ.lane)) + ' · 바깥 상자가 안쪽 상자를 불러요</span></p><div class="dn">' + html + close + '</div></div>';
+  // ② 임베딩: 글 → 숫자 목록 → 가까운 글 찾기
+  function cxEmbed() {
+    var pts = [["질문", 50, 52, "q"], ["안전대 착용 규정", 60, 40, "near"], ["고소작업 안전 수칙", 38, 34, "near"], ["교육 일정 안내", 78, 78, ""], ["회사 연혁", 16, 84, ""]];
+    var svg = '<svg viewBox="0 0 100 100" class="cx-map" role="img" aria-label="뜻이 비슷한 글이 가까이 모인 2차원 예시 지도"><circle cx="50" cy="52" r="20" class="cx-ring"/>' +
+      pts.map(function (x) { return '<g class="' + x[3] + '"><rect x="' + (x[1] - 2) + '" y="' + (x[2] - 2) + '" width="4" height="4"/><text x="' + x[1] + '" y="' + (x[2] - 4) + '">' + x[0] + '</text></g>'; }).join("") + '</svg>';
+    var body = '<div class="cx-embed"><div class="cx-steps"><div class="cx-card"><small>글</small><b>"안전대는 언제 써야 해?"</b></div><p class="cx-down">임베딩 모델</p>' +
+      '<div class="cx-card mono"><small>숫자 목록 (벡터)</small><b>[0.021, −0.113, 0.087, 0.004, …]</b></div></div>' + svg + '</div>';
+    return cxWrap("임베딩은 글을 좌표로 바꿔요", "뜻이 비슷하면 가까운 자리에 놓여요", body, "실제 벡터는 숫자가 수백~수천 개예요. 그림은 이해를 돕기 위해 2차원으로 줄인 예시예요.");
   }
-  // 갈림길: 받은 값에 따라 어느 쪽으로 가는지
-  function figDecision(occ, sym) {
+  // ③ 벡터 검색: 유사도 점수 막대 + Top-k 자르기
+  function cxTopK() {
+    var k = 4, rows = [["안전대 착용 규정 3조", .82], ["고소작업 안전 수칙", .79], ["추락 방지 설비 점검", .71], ["안전교육 이수 기준", .66], ["휴가 신청 절차", .41], ["회사 연혁", .23]];
+    var body = '<div class="cx-bars">' + rows.map(function (r, i) {
+      return (i === k ? '<div class="cx-cut"><span>Top-' + k + ' 여기까지</span></div>' : "") + '<div class="cx-br' + (i < k ? " in" : "") + '"><span class="cx-bl">' + r[0] + '</span><span class="cx-bt"><i style="width:' + r[1] * 100 + '%"></i></span><b>' + r[1].toFixed(2) + '</b></div>';
+    }).join("") + '</div>';
+    return cxWrap("벡터 검색은 점수 높은 순으로 잘라요", "질문 벡터와 문서 조각 벡터가 얼마나 가까운지 (예시 점수)", body, "이 강의는 Chapter 01의 Top-4 검색을 그대로 써요. 점수가 높아도 4개를 넘으면 버려지고, 낮아도 4개 안이면 들어가요.");
+  }
+  // ④ 갈림길
+  function cxDecision(occ, sym) {
     var opts = String(sym.output || "").split(/\s*[|｜]\s*/).filter(Boolean); if (opts.length < 2) return "";
     var now = function (x) { return S.mode && x.indexOf(S.mode) !== -1; };
-    return '<div class="dfig"><p class="dfig-h">갈림길 <span>' + esc(sym.input || "입력") + '을 보고 한 길로만 가요</span></p><div class="dd">' +
-      '<div class="dd-in">' + esc(shortName(occ.label)) + '</div><div class="dd-out">' + opts.map(function (x) {
-        return '<div class="dd-o' + (now(x) ? " now" : "") + '"><i aria-hidden="true"></i><b>' + esc(x) + '</b>' + (MODE_DESC[x] ? '<small>' + esc(MODE_DESC[x]) + '</small>' : "") + (now(x) ? '<em>지금 시나리오</em>' : "") + '</div>'; }).join("") +
-      '</div></div></div>';
+    var body = '<div class="dd"><div class="dd-in">' + esc(shortName(occ.label)) + '</div><div class="dd-out">' + opts.map(function (x) {
+      return '<div class="dd-o' + (now(x) ? " now" : "") + '"><i aria-hidden="true"></i><b>' + esc(x) + '</b>' + (MODE_DESC[x] ? '<small>' + esc(MODE_DESC[x]) + '</small>' : "") + (now(x) ? '<em>지금 시나리오</em>' : "") + '</div>'; }).join("") + '</div></div>';
+    return cxWrap("한 번에 한 길로만 가요", esc(sym.input || "입력") + "을 보고 정해요", body, sym.condition ? esc(sym.condition) : "");
   }
-  // 어느 모드에서 실행되나
-  function figRunModes(occ) {
-    var ms = modesFor(S.pipe), on = occ.executed_in_modes || []; if (!on.length || ms.length < 2) return "";
-    return '<div class="dfig"><p class="dfig-h">실행되는 모드</p><div class="dm">' + ms.map(function (m) { var y = on.indexOf(m) !== -1;
-      return '<div class="dm-c' + (y ? " y" : "") + (m === S.mode ? " now" : "") + '"><b>' + esc(m) + '</b><span>' + (y ? "실행" : "건너뜀") + '</span></div>'; }).join("") + '</div></div>';
+  // ⑤ HTTP 응답: 이 경로의 시나리오가 어떤 상태 코드로 끝나는지 (데이터 그대로)
+  function cxHttp() {
+    var by = {}; D.flow.scenarios.filter(function (x) { return x.pipeline_id === S.pipe; }).forEach(function (x) {
+      var o = x.outcome || {}, k = o.http_status == null ? "없음" : String(o.http_status); (by[k] = by[k] || []).push(x); });
+    var keys = Object.keys(by).sort(); if (keys.length < 2) return "";
+    var max = Math.max.apply(null, keys.map(function (k) { return by[k].length; }));
+    var MEAN = { "200": "성공 · 본문에 답", "400": "요청이 잘못됨", "401": "로그인 필요", "403": "권한 없음", "422": "입력 형식 오류", "429": "너무 많은 요청", "500": "서버 오류", "502": "앞단 서버 오류", "503": "지금 처리 못 함", "없음": "응답이 오지 않음" };
+    var body = '<div class="cx-http">' + keys.map(function (k) { var oc = outcome(by[k][0]);
+      return '<div class="cx-hr"><span class="cx-code ' + oc.cls + '">' + k + '</span><span class="cx-hm">' + (MEAN[k] || "") + '</span><span class="cx-ht"><i style="width:' + by[k].length / max * 100 + '%"></i></span><b>' + by[k].length + '</b>' +
+        '<span class="cx-hs">' + by[k].map(function (x) { return '<button type="button" data-fig-scen="' + x.scenario_id + '" data-fig-step="1"' + (x.scenario_id === S.scen ? ' class="now"' : "") + '>' + esc(x.label) + '</button>'; }).join("") + '</span></div>';
+    }).join("") + '</div>';
+    return cxWrap("이 요청은 이런 응답으로 끝나요", "숫자 = 그 응답으로 끝나는 시나리오 수 · 이름을 누르면 그 시나리오로 가요", body, "화면은 상태 코드를 먼저 보고 답을 그릴지, 안내 문구를 띄울지 정해요.");
   }
-  // 앞뒤 흐름: 들어오는 단계 -> 이 상자 -> 나가는 단계
-  function figHub(occ, s) {
-    var ins = [], outs = [];
-    s.edge_ids.forEach(function (id, i) { var x = D.edge[id]; if (!x) return;
-      if (x.to === occ.occurrence_id) ins.push({ e: x, n: i + 1, o: D.occ[x.from] });
-      if (x.from === occ.occurrence_id) outs.push({ e: x, n: i + 1, o: D.occ[x.to] }); });
-    if (!ins.length && !outs.length) return "";
-    var col = function (list, side) { var more = list.length > 4 ? '<p class="dh-more">외 ' + (list.length - 4) + '개</p>' : "";
-      return '<div class="dh-col ' + side + '">' + (list.length ? list.slice(0, 4).map(function (x) { var grp = (EDGE[x.e.kind] || ["", "call"])[1];
-        return '<button type="button" class="dh-i g-' + grp + (x.e.direction === "RETURN" ? " ret" : "") + '" data-fig-step="' + x.n + '"><span class="num">' + x.n + '</span><span>' + esc(x.o ? shortName(x.o.label) : "?") + '</span></button>'; }).join("") + more : '<p class="dh-none">없음</p>') + '</div>'; };
-    return '<div class="dfig"><p class="dfig-h">앞뒤 흐름 <span>숫자 = 단계 · 누르면 그 단계로 가요</span></p><div class="dh">' + col(ins, "in") +
-      '<div class="dh-me"><b>' + esc(shortName(occ.label)) + '</b><small>받음 ' + ins.length + ' · 보냄 ' + outs.length + '</small></div>' + col(outs, "out") + '</div></div>';
+  // ⑥ 출력 파서: 모델 글 → 형식 검사 → 객체
+  function cxParser(sym) {
+    var body = '<div class="cx-parse"><div class="cx-card mono"><small>모델이 쓴 글</small><b>{"answer": "안전대는 …",<br>&nbsp;"citations": [1, 2]}</b></div><p class="cx-arr" aria-hidden="true"></p>' +
+      '<div class="cx-card"><small>형식 검사</small><ul class="cx-chk"><li class="y">answer · 글자</li><li class="y">citations · 번호 목록</li><li class="n">빠지거나 타입이 다르면 오류</li></ul></div><p class="cx-arr" aria-hidden="true"></p>' +
+      '<div class="cx-card dark"><small>코드가 받는 것</small><b>' + esc((sym.output || "Python 객체").split(/[,(]/)[0]) + '</b></div></div>';
+    return cxWrap("파서는 글을 코드가 쓰는 값으로 바꿔요", "모델 답은 그냥 글자라서 형식을 확인해야 해요", body, "필드 이름은 이해를 돕는 예시예요. 정확한 형식은 코드·검증 탭의 GitHub 코드에서 확인하세요.");
   }
-  // 블록: 이 블록 상자가 어느 칸에 몇 개, 이번에 몇 개 실행
-  function figBlockLanes(occs) {
-    if (!occs.length) return "";
-    var by = {}; occs.forEach(function (o) { (by[o.lane] = by[o.lane] || []).push(o); });
-    return '<div class="dfig"><p class="dfig-h">이 블록이 쓰이는 자리 <span>채운 칸 = 이번에 실행 · 빈 칸 = 이번엔 안 씀 · 누르면 그 상자로</span></p><div class="dbl">' + D.flow.lanes.map(function (l) {
-      var list = by[l.lane_id] || [];
-      return '<div class="dbl-r"><span class="dr-ln ln-' + laneIdx(l.lane_id) + '">' + laneLetter(l.lane_id) + '</span><span class="dbl-n">' + esc(laneShort(l.lane_id)) + '</span><span class="dbl-c">' +
-        list.map(function (o) { return '<button type="button" class="' + (inScen(o.occurrence_id) ? "y" : "") + '" data-occ="' + o.occurrence_id + '" title="' + esc(o.label) + '"></button>'; }).join("") +
-        (list.length ? "" : '<small>없음</small>') + '</span><b>' + list.length + '</b></div>'; }).join("") + '</div></div>';
+  function conceptFigs(occ, sym) {
+    var id = occ.occurrence_id, lb = occ.label || "", out = [];
+    if (sym.kind === "DECISION" && /\|/.test(sym.output || "")) out.push(cxDecision(occ, sym));
+    if (id === "generate-answer" || /invoke|RunnableSequence|LCEL/i.test(lb)) out.push(cxRunWays(occ));
+    if (id === "ext-embeddings" || /embed/i.test(lb)) out.push(cxEmbed());
+    if (id === "db-ext-search" || id === "retrieve" || /match_chunks|retriev/i.test(lb)) out.push(cxTopK());
+    if (/^(callquery-request|callquery-response|query-model|query-error)$/.test(id)) out.push(cxHttp());
+    if (/OutputParser/i.test(lb)) out.push(cxParser(sym));
+    return out.filter(Boolean);
   }
   function renderDetail() { renderDetail0(); glossify($("detail").querySelectorAll(".sum-1, .io div, .note-here, .desc, .ts-s, .facts dd, .gl-easy"), 6); }
   function blockEasy(b) {
@@ -1722,7 +1725,7 @@
         .sort(function (x, y) { return x.order - y.order; });
       box.innerHTML = '<p class="kicker">Building Block · ' + esc(LEARN[b.learning_state] || b.learning_state) + '</p>' +
         '<h3>' + esc(b.label) + ' <span class="muted">' + esc(b.sublabel) + '</span></h3>' +
-        '<div class="bb-top">' + roleTag(b) + '</div>' + blockFoot(b) + blockEasy(b) + figBlockLanes(occs) + (/LangChain|LCEL/.test(b.label) && !figInMission(3) ? figChain() : "") +
+        '<div class="bb-top">' + roleTag(b) + '</div>' + blockFoot(b) + blockEasy(b) + (/LangChain|LCEL/.test(b.label) && !figInMission(3) ? figChain() : "") +
         (en ? '<p class="desc">' + esc(en.why) + '</p>' : "") +
         group("구현 내용", '<p class="desc">' + esc(b.implementation_note) + '</p>') +
         group("이 경로에서 맞물리는 상자 (" + occs.length + "개)", occs.length ? '<ul class="plain">' + occs.map(function (o) {
@@ -1737,7 +1740,7 @@
       if (e) {
         var rt = e.direction === "RETURN";
         html += '<div class="this-step"><p class="kicker">지금 단계 · ' + S.step + ' / ' + s.edge_ids.length + '</p>' +
-          '<p class="ts-s">' + stepSentence(e) + '</p>' + figStepRoute(e, S.step, s) + '<p class="sl-m">' + stepMeta(e) + '</p></div>';
+          '<p class="ts-s">' + stepSentence(e) + '</p><p class="sl-m">' + stepMeta(e) + '</p></div>';
       }
     }
     var occ = S.node && D.occ[S.node];
@@ -1754,12 +1757,13 @@
     var verOk = ver.status && /VERIFIED/.test(ver.status) && !/NOT/.test(ver.status);
 
     var tokens = lessonTokens(sym.lesson_ref);
+    var cx = conceptFigs(occ, sym); if (S.dtab === "fig" && !cx.length) S.dtab = "sum";
     html += '<p class="kicker">' + esc(laneLabel(occ.lane)) + ' · ' + esc(KIND[sym.kind] || sym.kind) + '</p>' +
       '<h3>' + esc(occ.label) + '</h3>' +
       '<div class="chips">' + (run ? '<i class="chip ok">이번 시나리오에서 실행</i>' : '<i class="chip off">이번 시나리오에서 실행 안 됨</i>') +
       (sym.chapter_role ? '<i class="chip">' + esc(ROLE[sym.chapter_role] || sym.chapter_role) + '</i>' : "") +
       (sym.lesson_ref && sym.lesson_ref.length ? '<i class="chip">강의안 ' + esc(sym.lesson_ref.join(", ")) + '</i>' : "") + '</div>' +
-      '<div class="dtabs" role="tablist" aria-label="상자 설명">' + [["sum", "요약"], ["flow", "앞뒤 흐름 " + (inE.length + outE.length)], ["more", "자세히"], ["code", "코드·검증"]].map(function (t) {
+      '<div class="dtabs" role="tablist" aria-label="상자 설명">' + [["sum", "요약"]].concat(cx.length ? [["fig", "그림으로 보기"]] : [], [["flow", "앞뒤 흐름 " + (inE.length + outE.length)], ["more", "자세히"], ["code", "코드·검증"]]).map(function (t) {
         var on = S.dtab === t[0];
         return '<button type="button" role="tab" id="dt-' + t[0] + '" aria-selected="' + on + '" aria-controls="dt-panel" tabindex="' + (on ? 0 : -1) + '" data-dtab="' + t[0] + '">' + t[1] + '</button>';
       }).join("") + '</div><div class="dpanel" id="dt-panel" role="tabpanel" aria-labelledby="dt-' + S.dtab + '">';
@@ -1768,9 +1772,9 @@
         (sym.description ? '<p class="sum-1">' + esc(firstSentence(sym.description)) + '</p>' : "") +
         (sym.input || sym.output ? '<div class="io"><div><span>받는 것</span>' + esc(sym.input || "—") + '</div><b aria-hidden="true">→</b><div><span>내보내는 것</span>' + esc(sym.output || "—") + '</div></div>' : "") +
         (src.url ? '<a class="btn src" href="' + esc(src.url) + '" target="_blank" rel="noopener">GitHub 코드 보기 · ' + esc((src.path || "").split("/").pop() + (src.start_line ? " L" + src.start_line + "–" + src.end_line : "")) + ' ↗</a>' : "") +
-      '</section>' + (occ.note ? '<p class="desc note-here"><span>이 자리에서</span>' + esc(occ.note) + '</p>' : "") +
-      (sym.kind === "DECISION" ? figDecision(occ, sym) : "") + figNest(occ) + figRunModes(occ) + memoList(occ.occurrence_id);
-    if (S.dtab === "flow") html += figHub(occ, s) +
+      '</section>' + (occ.note ? '<p class="desc note-here"><span>이 자리에서</span>' + esc(occ.note) + '</p>' : "") + memoList(occ.occurrence_id);
+    if (S.dtab === "fig") html += '<div class="cx-list">' + cx.join("") + '</div>';
+    if (S.dtab === "flow") html +=
         '<div class="label">← 이 상자로 오는 단계</div>' + (inE.length ? '<div class="steplist">' + inE.join("") + '</div>' : '<p class="muted">이번 시나리오에는 없음</p>') +
         '<div class="label">이 상자에서 가는 단계 →</div>' + (outE.length ? '<div class="steplist">' + outE.join("") + '</div>' : '<p class="muted">이번 시나리오에는 없음</p>') +
         (others.length ? '<div class="label">같은 함수의 다른 실행 시점</div><div class="chips">' + others.map(function (o) {
