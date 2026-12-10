@@ -148,7 +148,7 @@
       var cur = c.chapter_id === S.ch;
       return '<button type="button" class="ch' + (pub ? "" : " prep") + (cur ? " on" : "") + '" data-ch="' + c.chapter_id + '"' +
         (cur ? ' aria-current="page"' : "") + ' title="' + esc("Chapter " + c.number + " · " + c.title + (pub ? "" : " (준비 중 — 지식지도로 이동)")) + '">' +
-        'CH' + (c.number < 10 ? "0" : "") + c.number + (pub ? "" : '<small>준비 중</small>') + '</button>';
+        'CH' + (c.number < 10 ? "0" : "") + c.number + (pub ? '<i class="pub-dot" aria-hidden="true"></i>' : '<span class="visually">준비 중</span>') + '</button>';
     }).join("");
   }
 
@@ -161,14 +161,15 @@
     }).join("");
 
     var avail = modesFor(S.pipe);
-    $("modes").innerHTML = D.flow.modes.map(function (m) {
-      var ok = avail.indexOf(m) !== -1, on = m === S.mode;
-      var ds = ok ? defaultScenario(S.pipe, m) : null;
-      var why = ok ? MODE_DESC[m] + " · 기본 시나리오 " + ds.edge_ids.length + "단계, 외부 호출 " + extTotal(ds) + "회"
-        : "이 경로는 " + avail.join("·") + " 전용입니다.";
-      return '<button type="button" role="radio" aria-checked="' + on + '" class="' + (on ? "on" : "") + '" data-mode="' + m + '"' + (ok ? "" : " disabled") +
-        ' title="' + esc(why) + '"><b>' + m + '</b><small>' + (ok ? ds.edge_ids.length + "단계 · 외부 " + extTotal(ds) : "사용 안 함") + '</small></button>';
+    $("modes").innerHTML = avail.map(function (m) {
+      var on = m === S.mode, ds = defaultScenario(S.pipe, m);
+      return '<button type="button" role="radio" aria-checked="' + on + '" class="' + (on ? "on" : "") + '" data-mode="' + m + '"' +
+        ' title="' + esc(MODE_DESC[m] + " · 기본 시나리오 " + ds.edge_ids.length + "단계, 외부 호출 " + extTotal(ds) + "회") + '"><b>' + m + '</b><small>' +
+        ds.edge_ids.length + "단계 · 외부 " + extTotal(ds) + '</small></button>';
     }).join("");
+    var missing = D.flow.modes.filter(function (m) { return avail.indexOf(m) === -1; });
+    $("mode-note").textContent = missing.length ? "이 경로는 " + avail.join("·") + "만 있어요" : "";
+    $("mode-note").title = missing.length ? missing.join("·") + " 실행은 이 경로에 없습니다. Query 경로에서 세 모드를 비교할 수 있습니다." : "";
 
     var s = scen(), oc = outcome(s);
     $("scen-btn").innerHTML = '<i class="oc ' + oc.cls + '">' + oc.ic + '</i><span>' + esc(s.label) + '</span><span class="caret" aria-hidden="true"></span>';
@@ -203,33 +204,41 @@
   }
 
   // ---------- 실행 흐름 ----------
-  var COLW = 330, BOXW = 262, BH = 36, ROWH = 48, TOP = 44, LEFT = 14, IND = 14;
-  var LANE_X = { BROWSER: 0, BACKEND: 1, EXTERNAL: 2 };
+  // 레인별 폭: 브라우저·백엔드는 넓게, 외부 서비스는 좁게. 상자 오른쪽 GUT 만큼은 같은 레인 안 화살표 자리.
+  var LANE_W = { BROWSER: 360, BACKEND: 400, EXTERNAL: 250 }, GAP = 34, GUT = 54;
+  var BH = 38, ROWH = 50, TOP = 46, LEFT = 12, IND = 16;
   var layoutCache = null;
 
+  function laneX() {
+    var x = LEFT, out = {};
+    D.flow.lanes.forEach(function (l) { out[l.lane_id] = x; x += (LANE_W[l.lane_id] || 300) + GAP; });
+    out._W = x - GAP + LEFT;
+    return out;
+  }
   function layout() {
     var occs = D.flow.occurrences.filter(function (o) { return o.pipeline_id === S.pipe; })
       .sort(function (a, b) { return a.order - b.order; });
     if (S.hideSkip) occs = occs.filter(function (o) { return inScen(o.occurrence_id); });
-    var pos = {};
+    var LX = laneX(), pos = {};
     occs.forEach(function (o, i) {
-      var w = BOXW - o.depth * IND;
-      pos[o.occurrence_id] = { x: LEFT + LANE_X[o.lane] * COLW + o.depth * IND, y: TOP + i * ROWH, w: w, h: BH, occ: o };
+      var lw = LANE_W[o.lane] || 300;
+      pos[o.occurrence_id] = { x: LX[o.lane] + 10 + o.depth * IND, y: TOP + i * ROWH, w: lw - 10 - GUT - o.depth * IND, h: BH, lane: o.lane, occ: o };
     });
-    return { occs: occs, pos: pos, W: LEFT * 2 + COLW * 3 - (COLW - BOXW), H: TOP + occs.length * ROWH + 16 };
+    return { occs: occs, pos: pos, LX: LX, W: LX._W, H: TOP + occs.length * ROWH + 16 };
   }
 
-  function route(a, b, k) {
-    var ay = a.y + a.h / 2, by = b.y + b.h / 2, pts;
-    var ca = Math.round((a.x - LEFT) / COLW - 0.4), cb = Math.round((b.x - LEFT) / COLW - 0.4);
-    if (ca === cb) {
-      var vx = Math.max(a.x + a.w, b.x + b.w) + 10 + (k % 4) * 7;
+  function route(a, b, e) {
+    var ay = a.y + a.h / 2, by = b.y + b.h / 2, pts, ret = e.direction === "RETURN" ? 4 : 0;
+    if (a.lane === b.lane) {
+      // 같은 레인: 오른쪽 여백에서 괄호처럼 감싼다. 길게 건너뛸수록 바깥쪽.
+      var lvl = Math.min(5, Math.round(Math.abs(by - ay) / ROWH) - 1);
+      var vx = Math.max(a.x + a.w, b.x + b.w) + 9 + Math.max(0, lvl) * 7 + ret;
       pts = [[a.x + a.w, ay], [vx, ay], [vx, by], [b.x + b.w, by]];
-    } else if (cb > ca) {
-      var mx = (a.x + a.w + b.x) / 2 + ((k % 3) - 1) * 7;
+    } else if (b.x > a.x) {
+      var mx = a.x + a.w + (b.x - a.x - a.w) / 2 - 6 + ret * 2;
       pts = [[a.x + a.w, ay], [mx, ay], [mx, by], [b.x, by]];
     } else {
-      var mx2 = (b.x + b.w + a.x) / 2 + ((k % 3) - 1) * 7;
+      var mx2 = b.x + b.w + (a.x - b.x - b.w) / 2 + 6 - ret * 2;
       pts = [[a.x, ay], [mx2, ay], [mx2, by], [b.x + b.w, by]];
     }
     return pts;
@@ -241,27 +250,31 @@
     var errTargets = {};
     steps.forEach(function (id) { var e = D.edge[id]; if (e && e.kind === "ERROR") errTargets[e.to] = 1; });
 
-    var lanes = D.flow.lanes.map(function (ln, i) {
-      var x = LEFT + i * COLW - 6;
-      return '<rect x="' + x + '" y="0" width="' + (BOXW + 46) + '" height="' + L.H + '" class="lane-bg"/>' +
-        '<text x="' + (x + 8) + '" y="22" class="lane-t">' + esc(ln.label) + '</text>';
+    var lanes = D.flow.lanes.map(function (ln) {
+      var x = L.LX[ln.lane_id];
+      return '<rect x="' + x + '" y="0" width="' + (LANE_W[ln.lane_id] || 300) + '" height="' + L.H + '" class="lane-bg"/>' +
+        '<text x="' + (x + 10) + '" y="26" class="lane-t">' + esc(ln.label) + '</text>';
     }).join("");
 
-    var edges = "", tags = "";
+    var edges = "", tags = "", placed = [];
     steps.forEach(function (id, i) {
       var e = D.edge[id]; if (!e) return;
       var a = L.pos[e.from], b = L.pos[e.to]; if (!a || !b) return;
-      var n = i + 1, pts = route(a, b, i);
+      var n = i + 1, pts = route(a, b, e);
       var d = "M" + pts.map(function (p) { return p[0] + " " + p[1]; }).join(" L");
       var grp = (EDGE[e.kind] || ["", "call"])[1];
       var st = !cur ? "" : n === cur ? " cur" : n < cur ? " past" : " future";
       edges += '<g class="edge g-' + grp + st + (e.direction === "RETURN" ? " ret" : "") + '" data-step="' + n + '">' +
         '<path d="' + d + '" class="hit"/><path d="' + d + '" class="ln" marker-end="url(#ah-' + grp + ')"/>' +
         '<title>' + esc(n + ". " + (EDGE[e.kind] || [e.kind])[0] + " · " + (e.label || "")) + '</title></g>';
-      var tx = pts[1][0] + 3, ty = (pts[1][1] + pts[2][1]) / 2 - 7;
-      if (Math.abs(pts[1][1] - pts[2][1]) < 16) { tx = (pts[0][0] + pts[1][0]) / 2 - 9; ty = pts[0][1] - 16; }
-      tags += '<g class="tag' + st + '" data-step="' + n + '"><rect x="' + tx + '" y="' + ty + '" width="' + (n > 9 ? 20 : 14) + '" height="13"/>' +
-        '<text x="' + (tx + (n > 9 ? 10 : 7)) + '" y="' + (ty + 10) + '" text-anchor="middle">' + n + '</text></g>';
+      // 번호 태그: 꺾이는 세로선 위에 두되, 이미 놓인 태그와 겹치면 아래로 비킨다.
+      var tw = n > 9 ? 22 : 16, th = 15;
+      var tx = pts[1][0] - tw / 2, ty = (pts[1][1] + pts[2][1]) / 2 - th / 2;
+      if (Math.abs(pts[1][1] - pts[2][1]) < 18) { tx = (pts[0][0] + pts[1][0]) / 2 - tw / 2; ty = pts[0][1] - th - 3; }
+      for (var guard = 0; guard < 12 && placed.some(function (r) { return tx < r[0] + r[2] + 1 && r[0] < tx + tw + 1 && ty < r[1] + r[3] + 1 && r[1] < ty + th + 1; }); guard++) ty += th + 2;
+      placed.push([tx, ty, tw, th]);
+      tags += '<g class="tag' + st + '" data-step="' + n + '"><rect x="' + tx + '" y="' + ty + '" width="' + tw + '" height="' + th + '"/>' +
+        '<text x="' + (tx + tw / 2) + '" y="' + (ty + 11) + '" text-anchor="middle">' + n + '</text></g>';
     });
 
     var curEdge = cur ? D.edge[steps[cur - 1]] : null;
@@ -272,11 +285,11 @@
         (curEdge && (curEdge.from === o.occurrence_id || curEdge.to === o.occurrence_id) ? " step" : "") +
         (selBlock && blocksOfOcc(o).indexOf(selBlock) !== -1 ? " hl" : "") +
         (sym.kind === "DECISION" ? " dec" : "") + (sym.kind === "EXTERNAL_SERVICE" ? " ext" : "");
-      var max = Math.floor((p.w - 16) / 7.4), name = o.label.length > max ? o.label.slice(0, max - 1) + "…" : o.label;
+      var max = Math.floor((p.w - 16) / 7.2), name = o.label.length > max ? o.label.slice(0, max - 1) + "…" : o.label;
       return '<g class="' + cls + '" data-occ="' + o.occurrence_id + '" tabindex="0" role="button" aria-label="' + esc(o.label) + '">' +
         '<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '"/>' +
-        '<text x="' + (p.x + 8) + '" y="' + (p.y + 13) + '" class="kd">' + esc(KIND[sym.kind] || sym.kind || "") + (run ? "" : " · 미실행") + '</text>' +
-        '<text x="' + (p.x + 8) + '" y="' + (p.y + 28) + '" class="nm">' + esc(name) + '</text>' +
+        '<text x="' + (p.x + 8) + '" y="' + (p.y + 14) + '" class="kd">' + esc(KIND[sym.kind] || sym.kind || "") + (run ? "" : " · 미실행") + '</text>' +
+        '<text x="' + (p.x + 8) + '" y="' + (p.y + 30) + '" class="nm">' + esc(name) + '</text>' +
         '<title>' + esc(o.label + (o.note ? " — " + o.note : "")) + '</title></g>';
     }).join("");
 
@@ -850,6 +863,13 @@
 
     return { render: function () { vb = null; render(); } };
   })();
+
+  // 주소를 직접 붙여 넣거나 바꾸면 그 화면으로 이동
+  window.addEventListener("hashchange", function () {
+    var h = readHash();
+    if (h.view === "map") { if (h.focus) S.focus = h.focus; setView("map"); return; }
+    if (h.ch) openChapter(h.ch, { hash: h });
+  });
 
   // ---------- 시작 ----------
   getJSON(BASE + "chapters.json").then(function (c) {
