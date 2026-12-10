@@ -51,11 +51,11 @@ button, select, textarea, a { font: inherit; color: inherit; }
 .links a:hover { border-color: var(--prev); color: var(--prev); }
 
 /* sections */
-main { padding: 24px 0 48px; display: grid; gap: 28px; }
+main { padding: 24px 0 48px; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); }
 .block-head { display: grid; gap: 4px; margin-bottom: 14px; }
 
 /* building blocks */
-.bg { display: grid; gap: 10px; }
+.bg { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
 .bg-row { display: grid; grid-template-columns: 110px 1fr; gap: 12px; align-items: stretch; }
 .bg-name { font-size: 14px; font-weight: 700; color: var(--muted); display: flex; align-items: center; padding-left: 4px; }
 .bg-items { display: grid; gap: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
