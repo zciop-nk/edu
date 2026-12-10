@@ -2486,15 +2486,6 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 /* 도구 상자: 패널에 가리지 않는 부분의 가운데 */
 #flow-wrap .canvas-tools { left: calc((100% - var(--dov, 0px)) / 2); }
 
-/* ===== v53 · 미션 안내 좌우 배치: 왼쪽 = 할 일 (안내·①②③·확인 질문), 오른쪽 = 그림 ===== */
-@media (min-width: 1200px) {
-  .ms-body:has(> .ms-fig) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 24px; row-gap: 12px; align-items: start; }
-  .ms-body:has(> .ms-fig) > * { grid-column: 1; min-width: 0; }
-  .ms-body:has(> .ms-fig) > .ms-fig { grid-column: 2; grid-row: 1 / span 6; align-self: start; }
-  .ms-body:has(> .ms-fig) .ms-steps li { grid-template-columns: minmax(0, 168px) minmax(0, 1fr); }
-  .ms-body:has(> .ms-fig) .mq-o { flex-wrap: wrap; }
-}
-
 /* ===== v53 · LCEL 체인 가로 그림 (미션 3) ===== */
 .fch { display: flex; align-items: center; gap: 0; overflow-x: auto; padding-bottom: 4px; }
 .fch > .fc-card, .fch-row > .fc-card, .fch-m { flex: 1 1 0; min-width: 132px; }
@@ -2538,3 +2529,19 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
   .fch-a i::after { right: auto; left: -5.5px; top: auto; bottom: -1px; border: 4.5px solid transparent; border-top: 6px solid var(--ink); border-bottom: 0; }
   .fch-a code { max-width: none; }
 }
+
+/* ===== v54 · 미션 안내 좌우 배치: 왼쪽 위 = 할 일, 왼쪽 아래 = 확인 질문, 오른쪽 = 그림. 두 칸 아래선을 항상 맞춤 ===== */
+.ms-left, .ms-q { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ms-left > *, .ms-q > * { margin: 0; }
+@media (min-width: 1200px) {
+  .ms-body:has(> .ms-fig:not(.off)) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto 1fr; grid-template-areas: "a f" "q f"; column-gap: 24px; row-gap: 12px; align-items: stretch; }
+  .ms-body:has(> .ms-fig:not(.off)) > .ms-left { grid-area: a; }
+  .ms-body:has(> .ms-fig:not(.off)) > .ms-q { grid-area: q; align-self: end; }
+  .ms-body:has(> .ms-fig:not(.off)):not(:has(> .ms-q)) { grid-template-areas: "a f"; grid-template-rows: auto; }
+  .ms-body:has(> .ms-fig:not(.off)) > .ms-fig { grid-area: f; display: flex; flex-direction: column; margin: 0; }
+  .ms-body:has(> .ms-fig:not(.off)) > .ms-fig > .fig { flex: 1 1 auto; margin: 0; box-sizing: border-box; }
+  .ms-body:has(> .ms-fig:not(.off)) .ms-steps li { grid-template-columns: minmax(0, 168px) minmax(0, 1fr); }
+}
+/* 미션 3(가로 체인 그림)은 위아래 그대로 */
+.ms-body.ms-body:has(> .ms-fig .fch) { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.ms-left > *, .ms-q > * { flex: none; }

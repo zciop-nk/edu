@@ -1157,7 +1157,7 @@
           '<span class="ms-n">' + (ok ? CHECK : i + 1) + '</span><span class="ms-t">' + esc(x.t) + '</span></button></li>';
       }).join("") + '</ol>' +
       (fin ? finPanel(list, m) : "") +
-      (m.fold || fin ? "" : '<div class="ms-guide"><div class="ms-body"><p class="ms-k">' + (idx + 1) + '. ' + esc(cur.t) + (m.done[cur.n] ? ' <i class="ms-ok">완료</i>' : "") + '</p>' + msGuide(cur.n, m) + figBox(cur.n) + quizBox(cur.n, m) + (m.done[cur.n] ? learnBox(cur.n) : "") +
+      (m.fold || fin ? "" : '<div class="ms-guide"><div class="ms-body"><p class="ms-k">' + (idx + 1) + '. ' + esc(cur.t) + (m.done[cur.n] ? ' <i class="ms-ok">완료</i>' : "") + '</p>' + '<div class="ms-left">' + msGuide(cur.n, m) + '</div>' + figBox(cur.n) + (function (q) { return q ? '<div class="ms-q">' + q + '</div>' : ""; })(quizBox(cur.n, m) + (m.done[cur.n] ? learnBox(cur.n) : "")) +
         (m.met[cur.n] && !m.done[cur.n] ? '<p class="ms-met">해 볼 것을 다 했어요. 이해했다면 아래에서 체크해 두세요.</p>' : "") + '</div>' +
         '<div class="ms-side"><button type="button" class="ms-check' + (m.done[cur.n] ? " on" : "") + (m.met[cur.n] && !m.done[cur.n] ? " met" : "") + (!m.met[cur.n] && !m.done[cur.n] ? " pre" : "") + '" data-ms-act="check" aria-pressed="' + !!m.done[cur.n] + '">' +
         '<span class="ms-box" aria-hidden="true">' + (m.done[cur.n] ? CHECK : "") + '</span>' + (m.done[cur.n] ? "다 했어요" : m.met[cur.n] ? "다 했으면 체크" : "해 보고 나서 체크") + '</button>' +
