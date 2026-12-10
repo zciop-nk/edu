@@ -1628,6 +1628,79 @@
         '<p>' + esc(m.text).replace(/\n/g, "<br>") + '</p></article>';
     }).join("") + '<button type="button" class="memo-add sm" data-memo-add="' + occId + '">＋ 메모 하나 더</button></section>';
   }
+
+  // ================= 설명 패널 인포그래픽 =================
+  function laneIdx(ln) { return D.flow.lanes.map(function (l) { return l.lane_id; }).indexOf(ln); }
+  function laneLetter(ln) { return (laneLabel(ln).match(/^[A-Z]/) || ["?"])[0]; }
+  function laneShort(ln) { return laneLabel(ln).replace(/^[A-Z]\.?\s*/, "").replace(/\s*\(.*\)$/, ""); }
+  function laneRuns(sc) {
+    var runs = [];
+    sc.edge_ids.forEach(function (id, i) { var e = D.edge[id], o = e && D.occ[e.to], ln = o ? o.lane : "?", l = runs[runs.length - 1];
+      if (l && l.ln === ln) l.b = i + 1; else runs.push({ ln: ln, a: i + 1, b: i + 1 }); });
+    return runs;
+  }
+  // 지금 단계: 어느 칸의 누가 -> 어느 칸의 누구에게, 전체 중 어디쯤
+  function figStepRoute(e, n, sc) {
+    var a = D.occ[e.from], b = D.occ[e.to]; if (!a || !b) return "";
+    var rt = e.direction === "RETURN", grp = (EDGE[e.kind] || ["", "call"])[1], N = sc.edge_ids.length;
+    var node = function (o) { return '<div class="dr-node"><span class="dr-ln ln-' + laneIdx(o.lane) + '">' + laneLetter(o.lane) + '</span><span><b>' + esc(shortName(o.label)) + '</b><small>' + esc(laneShort(o.lane)) + '</small></span></div>'; };
+    var arrow = '<div class="dr-arrow g-' + grp + (rt ? " ret" : "") + '"><i aria-hidden="true"></i><span>' + esc(rt ? "결과 돌려주기" : (EDGE[e.kind] || [e.kind])[0]) + (a.lane !== b.lane ? " · 칸 넘어감" : "") + '</span></div>';
+    var pos = '<div class="dr-pos" role="img" aria-label="전체 ' + N + '단계 중 ' + n + '단계">' + laneRuns(sc).map(function (r) {
+      return '<button type="button" class="ln-' + laneIdx(r.ln) + '" style="flex:' + (r.b - r.a + 1) + '" data-fig-step="' + r.a + '" title="' + esc(laneLabel(r.ln)) + ' · ' + r.a + (r.b > r.a ? "–" + r.b : "") + '단계"></button>'; }).join("") +
+      '<em style="left:' + ((n - 0.5) / N * 100) + '%"></em></div>';
+    return '<div class="dr-route">' + node(a) + arrow + node(b) + '</div>' + pos;
+  }
+  // 이 상자가 들어 있는 자리 (바깥 상자 -> 안쪽)
+  function figNest(occ) {
+    var T = buildTree(), chain = [], p = T.par[occ.occurrence_id];
+    while (p) { chain.unshift(p); p = T.par[p]; }
+    if (!chain.length) return "";
+    chain.push(occ.occurrence_id);
+    var html = "", close = "";
+    chain.forEach(function (id) { var o = D.occ[id], me = id === occ.occurrence_id;
+      html += '<div class="dn-box' + (me ? " me" : "") + '">' + (me ? '<b>' + esc(shortName(o.label)) + '</b><small>지금 보는 상자</small>' :
+        '<button type="button" class="dn-h" data-occ="' + id + '">' + esc(shortName(o.label)) + '</button>');
+      close += '</div>'; });
+    return '<div class="dfig"><p class="dfig-h">들어 있는 자리 <span>' + esc(laneLabel(occ.lane)) + ' · 바깥 상자가 안쪽 상자를 불러요</span></p><div class="dn">' + html + close + '</div></div>';
+  }
+  // 갈림길: 받은 값에 따라 어느 쪽으로 가는지
+  function figDecision(occ, sym) {
+    var opts = String(sym.output || "").split(/\s*[|｜]\s*/).filter(Boolean); if (opts.length < 2) return "";
+    var now = function (x) { return S.mode && x.indexOf(S.mode) !== -1; };
+    return '<div class="dfig"><p class="dfig-h">갈림길 <span>' + esc(sym.input || "입력") + '을 보고 한 길로만 가요</span></p><div class="dd">' +
+      '<div class="dd-in">' + esc(shortName(occ.label)) + '</div><div class="dd-out">' + opts.map(function (x) {
+        return '<div class="dd-o' + (now(x) ? " now" : "") + '"><i aria-hidden="true"></i><b>' + esc(x) + '</b>' + (MODE_DESC[x] ? '<small>' + esc(MODE_DESC[x]) + '</small>' : "") + (now(x) ? '<em>지금 시나리오</em>' : "") + '</div>'; }).join("") +
+      '</div></div></div>';
+  }
+  // 어느 모드에서 실행되나
+  function figRunModes(occ) {
+    var ms = modesFor(S.pipe), on = occ.executed_in_modes || []; if (!on.length || ms.length < 2) return "";
+    return '<div class="dfig"><p class="dfig-h">실행되는 모드</p><div class="dm">' + ms.map(function (m) { var y = on.indexOf(m) !== -1;
+      return '<div class="dm-c' + (y ? " y" : "") + (m === S.mode ? " now" : "") + '"><b>' + esc(m) + '</b><span>' + (y ? "실행" : "건너뜀") + '</span></div>'; }).join("") + '</div></div>';
+  }
+  // 앞뒤 흐름: 들어오는 단계 -> 이 상자 -> 나가는 단계
+  function figHub(occ, s) {
+    var ins = [], outs = [];
+    s.edge_ids.forEach(function (id, i) { var x = D.edge[id]; if (!x) return;
+      if (x.to === occ.occurrence_id) ins.push({ e: x, n: i + 1, o: D.occ[x.from] });
+      if (x.from === occ.occurrence_id) outs.push({ e: x, n: i + 1, o: D.occ[x.to] }); });
+    if (!ins.length && !outs.length) return "";
+    var col = function (list, side) { var more = list.length > 4 ? '<p class="dh-more">외 ' + (list.length - 4) + '개</p>' : "";
+      return '<div class="dh-col ' + side + '">' + (list.length ? list.slice(0, 4).map(function (x) { var grp = (EDGE[x.e.kind] || ["", "call"])[1];
+        return '<button type="button" class="dh-i g-' + grp + (x.e.direction === "RETURN" ? " ret" : "") + '" data-fig-step="' + x.n + '"><span class="num">' + x.n + '</span><span>' + esc(x.o ? shortName(x.o.label) : "?") + '</span></button>'; }).join("") + more : '<p class="dh-none">없음</p>') + '</div>'; };
+    return '<div class="dfig"><p class="dfig-h">앞뒤 흐름 <span>숫자 = 단계 · 누르면 그 단계로 가요</span></p><div class="dh">' + col(ins, "in") +
+      '<div class="dh-me"><b>' + esc(shortName(occ.label)) + '</b><small>받음 ' + ins.length + ' · 보냄 ' + outs.length + '</small></div>' + col(outs, "out") + '</div></div>';
+  }
+  // 블록: 이 블록 상자가 어느 칸에 몇 개, 이번에 몇 개 실행
+  function figBlockLanes(occs) {
+    if (!occs.length) return "";
+    var by = {}; occs.forEach(function (o) { (by[o.lane] = by[o.lane] || []).push(o); });
+    return '<div class="dfig"><p class="dfig-h">이 블록이 쓰이는 자리 <span>채운 칸 = 이번에 실행 · 빈 칸 = 이번엔 안 씀 · 누르면 그 상자로</span></p><div class="dbl">' + D.flow.lanes.map(function (l) {
+      var list = by[l.lane_id] || [];
+      return '<div class="dbl-r"><span class="dr-ln ln-' + laneIdx(l.lane_id) + '">' + laneLetter(l.lane_id) + '</span><span class="dbl-n">' + esc(laneShort(l.lane_id)) + '</span><span class="dbl-c">' +
+        list.map(function (o) { return '<button type="button" class="' + (inScen(o.occurrence_id) ? "y" : "") + '" data-occ="' + o.occurrence_id + '" title="' + esc(o.label) + '"></button>'; }).join("") +
+        (list.length ? "" : '<small>없음</small>') + '</span><b>' + list.length + '</b></div>'; }).join("") + '</div></div>';
+  }
   function renderDetail() { renderDetail0(); glossify($("detail").querySelectorAll(".sum-1, .io div, .note-here, .desc, .ts-s, .facts dd, .gl-easy"), 6); }
   function blockEasy(b) {
     var id = GLA[b.label] || GLA[(b.label || "").split(/[\s/(·]/)[0]], g = id && GLI[id]; if (!g) return "";
@@ -1649,7 +1722,7 @@
         .sort(function (x, y) { return x.order - y.order; });
       box.innerHTML = '<p class="kicker">Building Block · ' + esc(LEARN[b.learning_state] || b.learning_state) + '</p>' +
         '<h3>' + esc(b.label) + ' <span class="muted">' + esc(b.sublabel) + '</span></h3>' +
-        '<div class="bb-top">' + roleTag(b) + '</div>' + blockFoot(b) + blockEasy(b) + (/LangChain|LCEL/.test(b.label) && !figInMission(3) ? figChain() : "") +
+        '<div class="bb-top">' + roleTag(b) + '</div>' + blockFoot(b) + blockEasy(b) + figBlockLanes(occs) + (/LangChain|LCEL/.test(b.label) && !figInMission(3) ? figChain() : "") +
         (en ? '<p class="desc">' + esc(en.why) + '</p>' : "") +
         group("구현 내용", '<p class="desc">' + esc(b.implementation_note) + '</p>') +
         group("이 경로에서 맞물리는 상자 (" + occs.length + "개)", occs.length ? '<ul class="plain">' + occs.map(function (o) {
@@ -1664,7 +1737,7 @@
       if (e) {
         var rt = e.direction === "RETURN";
         html += '<div class="this-step"><p class="kicker">지금 단계 · ' + S.step + ' / ' + s.edge_ids.length + '</p>' +
-          '<p class="ts-s">' + stepSentence(e) + '</p><p class="sl-m">' + stepMeta(e) + '</p></div>';
+          '<p class="ts-s">' + stepSentence(e) + '</p>' + figStepRoute(e, S.step, s) + '<p class="sl-m">' + stepMeta(e) + '</p></div>';
       }
     }
     var occ = S.node && D.occ[S.node];
@@ -1695,8 +1768,9 @@
         (sym.description ? '<p class="sum-1">' + esc(firstSentence(sym.description)) + '</p>' : "") +
         (sym.input || sym.output ? '<div class="io"><div><span>받는 것</span>' + esc(sym.input || "—") + '</div><b aria-hidden="true">→</b><div><span>내보내는 것</span>' + esc(sym.output || "—") + '</div></div>' : "") +
         (src.url ? '<a class="btn src" href="' + esc(src.url) + '" target="_blank" rel="noopener">GitHub 코드 보기 · ' + esc((src.path || "").split("/").pop() + (src.start_line ? " L" + src.start_line + "–" + src.end_line : "")) + ' ↗</a>' : "") +
-      '</section>' + (occ.note ? '<p class="desc note-here"><span>이 자리에서</span>' + esc(occ.note) + '</p>' : "") + memoList(occ.occurrence_id);
-    if (S.dtab === "flow") html +=
+      '</section>' + (occ.note ? '<p class="desc note-here"><span>이 자리에서</span>' + esc(occ.note) + '</p>' : "") +
+      (sym.kind === "DECISION" ? figDecision(occ, sym) : "") + figNest(occ) + figRunModes(occ) + memoList(occ.occurrence_id);
+    if (S.dtab === "flow") html += figHub(occ, s) +
         '<div class="label">← 이 상자로 오는 단계</div>' + (inE.length ? '<div class="steplist">' + inE.join("") + '</div>' : '<p class="muted">이번 시나리오에는 없음</p>') +
         '<div class="label">이 상자에서 가는 단계 →</div>' + (outE.length ? '<div class="steplist">' + outE.join("") + '</div>' : '<p class="muted">이번 시나리오에는 없음</p>') +
         (others.length ? '<div class="label">같은 함수의 다른 실행 시점</div><div class="chips">' + others.map(function (o) {
