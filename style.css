@@ -1603,3 +1603,53 @@ dialog#modal.m-gloss { width: min(960px, calc(100% - 32px)); }
   .sl-terms { margin-left: 0; }
 }
 dialog#modal.m-wide { width: min(880px, calc(100% - 32px)); }
+
+/* ===== v35 · 재생 화면 · 확인 질문 · 수업 연결 ===== */
+/* 재생 막대의 미션 표시 */
+.dock-ms { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--line-s); background: #fff; font-size: 12px; font-weight: 600; color: var(--ink); cursor: pointer; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.dock-ms span { font-weight: 800; }
+.dock-ms small { font-size: 12px; color: #6B6B66; margin-left: 2px; }
+.dock-ms svg { color: #1F7A45; }
+.dock-ms:hover { border-color: var(--ink); }
+@media (max-width: 1100px) { .dock-ms { display: none; } }
+
+/* 체크 버튼: 해 보기 전에는 흐리게 */
+.ms-check.pre { border-style: dashed; color: #6B6B66; }
+.ms-check.pre .ms-box { border-color: #B5B5B0; }
+
+/* 확인 질문 */
+.ms-quiz { flex-basis: 100%; margin-top: 4px; padding: 12px 16px; border: 1px solid var(--line); background: #fff; }
+.mq-q { margin: 0 0 8px; font-size: 13px; line-height: 1.6; color: var(--ink); }
+.mq-q b { display: inline-block; margin-right: 8px; padding: 0 6px; background: var(--ink); color: #fff; font-size: 12px; }
+.mq-o { display: flex; flex-wrap: wrap; gap: 8px; }
+.mq-b { min-height: 32px; padding: 4px 12px; border: 1px solid #B5B5B0; background: #fff; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; text-align: left; }
+.mq-b:hover:not([disabled]) { border-color: var(--ink); }
+.mq-b[disabled] { cursor: default; }
+.mq-b.right { border-color: #1F7A45; background: #EEF6F0; color: #1F7A45; }
+.mq-b.wrong { border-color: #B3261E; background: #FBEDEC; color: #B3261E; }
+.mq-r { margin: 8px 0 0; font-size: 13px; }
+.mq-r.ok { color: #1F7A45; font-weight: 700; }
+.mq-r.no { color: #3A3A38; }
+
+/* 지금 함수 한 줄 풀이 */
+.sl-x { display: block; margin-top: 2px; font-size: 12px; color: #3A3A38; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sl-x b { color: var(--ink); margin-right: 4px; }
+
+/* 갈림길 이유 */
+.br-why { margin: 8px 0 0; padding: 8px 12px; background: #FFFDF5; border-left: 3px solid #B26B00; font-size: 13px; line-height: 1.6; }
+.br-why b { display: block; font-size: 12px; color: #B26B00; }
+
+/* 다시 볼 곳 */
+.ms-rv { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ms-rv .linkbtn { font-size: 13px; text-align: left; }
+.rv-k { display: inline-block; margin-right: 8px; padding: 0 6px; border: 1px solid var(--line-s); font-size: 12px; font-weight: 700; color: #6B6B66; }
+.ms-rv-none { margin: 12px 0 0; font-size: 12px; color: #6B6B66; }
+
+/* 수업 화면: 흐름도와 단계 문장만 크게 */
+body.cls .flow-foot, body.cls .canvas-tools, body.cls .minimap, body.cls #dock-ms, body.cls .key-hint, body.cls .vtoggle { display: none !important; }
+body.cls .step-line { font-size: 20px; line-height: 1.5; }
+body.cls .step-line .sl-n { min-width: 36px; height: 36px; font-size: 18px; }
+body.cls .step-line .sl-m { font-size: 15px; }
+body.cls .sl-x { font-size: 15px; }
+.step-line .sl-m { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sl-m .sl-x { display: inline; margin: 0 0 0 12px; padding-left: 12px; border-left: 1px solid var(--line-s); }

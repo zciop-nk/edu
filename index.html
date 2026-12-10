@@ -6,7 +6,7 @@
 <title>Architecture Explorer · Advanced RAG</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="description" content="Architecture Explorer — Advanced RAG 강의 탐색기. 튜터님 Architecture Explorer의 공개 데이터를 그대로 불러와 실행 흐름, 빌딩블록, 검증 상태를 보여 주고, 강의 지식지도로 챕터 사이 연결을 보여 준다. 외부 서비스 호출 없음.">
-<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
 
@@ -72,6 +72,7 @@
       <div class="dock" id="dock">
       <div class="pane-head">
         <h2 id="h-flow">실제 실행 흐름</h2>
+        <button type="button" class="dock-ms" id="dock-ms" hidden title="학습 미션으로 올라가기"></button>
         <div class="player" role="group" aria-label="단계별 보기">
           <button type="button" class="ic" id="p-first" title="처음으로" aria-label="처음으로">⏮</button>
           <button type="button" class="ic" id="p-prev" title="이전 단계" aria-label="이전 단계">◀</button>
@@ -111,6 +112,7 @@
         <div class="minimap" id="minimap" title="미니맵 — 눌러서 그 자리로 이동" hidden><svg id="mm-svg" preserveAspectRatio="none" aria-hidden="true"></svg><i id="mm-view"></i></div>
         <div class="tb-menu" id="tb-menu" role="menu" hidden>
           <button type="button" role="menuitem" data-menu="gloss">용어 사전 열기</button>
+          <button type="button" role="menuitem" data-menu="class">수업 화면 (화면 공유용 · P)</button>
           <button type="button" role="menuitem" data-menu="md">복습 노트 받기 (.md) · 미션·용어·메모</button>
           <button type="button" role="menuitem" data-menu="export">내 메모 내보내기 (.json)</button>
           <button type="button" role="menuitem" data-menu="import">메모 파일 불러오기</button>
@@ -126,6 +128,7 @@
         <div class="view-opts" role="group" aria-label="보기 옵션">
           <label class="tog" title="함수가 일을 마치고 결과를 부른 쪽에 돌려주는 흐름입니다. 끄면 실선(부르기·값 넘기기)만 남습니다."><input type="checkbox" id="show-ret" checked> 결과 돌려주기 선 <span class="muted">(점선)</span></label>
           <label class="tog"><input type="checkbox" id="hide-skip"> 이번에 실행 안 된 상자 숨기기</label>
+          <label class="tog" title="재생 중 지금 단계가 오가는 칸만 넓히고 나머지 칸은 좁게 접어요"><input type="checkbox" id="lane-focus"> 단계 따라 칸 넓히기</label>
           <button type="button" class="ghost" id="fold-all">안쪽 모두 펼치기</button>
         </div>
         <ul class="legend" id="legend"></ul>
@@ -187,8 +190,8 @@
   <a href="https://github.com/zciop-nk/edu" target="_blank" rel="noopener">이 페이지 저장소</a>
 </footer>
 
-<script src="kmap.js?v=34"></script>
-<script src="gloss.js?v=34"></script>
-<script src="app.js?v=34"></script>
+<script src="kmap.js?v=35"></script>
+<script src="gloss.js?v=35"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>
