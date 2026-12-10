@@ -1540,3 +1540,66 @@ dialog#modal.m-gloss { width: min(960px, calc(100% - 32px)); }
 @media (max-width: 1100px) { .ms-guide { align-items: stretch; } }
 /* i 표시는 위 첨자처럼 — 조사(은·는)가 끊기지 않게 */
 .gt::after { width: 13px; height: 13px; margin: 0 1px 0 1px; vertical-align: 5px; font-size: 12px; }
+
+/* ===== v34 · 정리하는 순간 · 용어 연결 · 도움말 4칸 ===== */
+.ms-sub { font-size: 13px; color: #3A3A38; }
+.ms-sub b { color: var(--ink); font-weight: 700; }
+.ms-sub .text-btn { margin-left: 4px; }
+
+/* 알게 된 것 */
+.ms-learn { flex-basis: 100%; margin: 4px 0 0; padding: 12px 16px; background: #fff; border: 1px solid var(--line); border-left: 3px solid #1F7A45; }
+.ms-learn-h { margin: 0 0 4px; font-size: 12px; font-weight: 800; color: #1F7A45; }
+.ms-learn ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; color: var(--ink); }
+.term-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; }
+.term-row > span { font-size: 12px; font-weight: 700; color: #6B6B66; }
+.term-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 6px; border: 1px solid var(--line-s); background: #fff; font-size: 12px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.term-chip:hover { border-color: var(--ink); }
+.term-chip .gl-i { margin: 0; width: 14px; height: 14px; }
+.sl-terms { margin: 0 0 8px 40px; }
+
+/* 챕터 완료 */
+.ms-fin { display: flex; gap: 24px; margin: 12px 16px 16px; padding: 16px 20px; border: 1px solid var(--ink); background: #fff; }
+.ms-fin-main { flex: 1; min-width: 0; }
+.ms-fin-k { margin: 0; font-size: 12px; font-weight: 700; color: #6B6B66; }
+.ms-fin h3 { margin: 4px 0 8px; font-size: 18px; }
+.ms-fin-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; font-size: 13px; line-height: 1.6; }
+.ms-fin-list b { display: block; color: var(--ink); }
+.ms-fin-list span { color: #3A3A38; }
+.ms-fin-side { flex: none; width: 240px; display: flex; flex-direction: column; gap: 8px; }
+.ms-fin-next { margin: 0 0 4px; padding: 12px; background: #FAFAF9; font-size: 13px; }
+.ms-fin-next span { display: block; font-size: 12px; font-weight: 700; color: #6B6B66; }
+.ms-fin-next b { display: block; color: var(--ink); }
+.ms-fin-next small { display: block; font-size: 12px; color: #6B6B66; margin-top: 4px; }
+.ms-fin-side .btn { justify-content: center; }
+
+/* 흐름도 호버 용어 */
+.tip-g { display: flex; gap: 6px; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.5; }
+.tip-g .gl-i { margin-top: 1px; width: 14px; height: 14px; }
+
+/* 도움말 4칸 */
+.help-lead { margin: 0 0 12px; font-size: 14px; line-height: 1.6; }
+.help-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.help-sec { border: 1px solid var(--line); padding: 12px 16px; }
+.help-sec h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 15px; }
+.help-sec h3 em { font-style: normal; width: 22px; height: 22px; display: grid; place-items: center; background: var(--ink); color: #fff; font-size: 12px; }
+.help-sec .help li { font-size: 13px; line-height: 1.6; margin-bottom: 6px; }
+.help-sec .hl-t { display: block; font-weight: 700; color: var(--ink); }
+.help-src { margin-top: 12px; font-size: 12px; }
+
+@media (max-width: 820px) {
+  .ms-fin { flex-direction: column; margin: 8px 12px 12px; padding: 12px; }
+  .ms-fin-list, .help-grid { grid-template-columns: 1fr; }
+  .ms-fin-side { width: auto; }
+  /* 비교 표 → 항목별 카드 */
+  .gl-cmp table { min-width: 0; }
+  .gl-cmp thead { display: none; }
+  .gl-cmp table, .gl-cmp tbody, .gl-cmp tr, .gl-cmp th, .gl-cmp td { display: block; width: 100%; }
+  .gl-cmp tr { border: 1px solid var(--line); margin-top: 8px; }
+  .gl-cmp th, .gl-cmp td { border: 0; }
+  .gl-cmp tbody th { background: #F3F3F1; white-space: normal; }
+  .gl-cmp td { border-top: 1px solid var(--line); }
+  .gl-cmp td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 700; color: #6B6B66; }
+  .gl-cmp td[data-label=""]::before { display: none; }
+  .sl-terms { margin-left: 0; }
+}
+dialog#modal.m-wide { width: min(880px, calc(100% - 32px)); }

@@ -520,9 +520,9 @@
   // 자동으로 체크하지 않는다: 해 볼 것을 다 했는지만 알아채고, 체크는 수강생이 직접
   function msDone(n) { var m = msGet(); if (m.met[n]) return; m.met[n] = Date.now(); msSave(m); renderMissions(); }
   function msToggle(n) {
-    var m = msGet(); if (m.done[n]) delete m.done[n]; else m.done[n] = Date.now(); msSave(m); renderMissions();
+    var m = msGet(); if (m.done[n]) delete m.done[n]; else m.done[n] = Date.now(); msSave(m); S.finHide = false; renderMissions();
     if (m.done[n]) { var list = missionList(), i = list.map(function (x) { return x.n; }).indexOf(n), nx = list[i + 1];
-      toast('<b>' + (i + 1) + '. ' + esc(list[i].t) + '</b> 체크했어요' + (nx ? ' <button type="button" class="btn sm primary" data-ms-next="' + nx.n + '">다음 미션 · ' + esc(nx.t) + ' →</button>' : ' · 이번 챕터 미션을 모두 마쳤어요')); }
+      toast('<b>' + (i + 1) + '. ' + esc(list[i].t) + '</b> 체크했어요' + (nx ? ' <button type="button" class="btn sm primary" data-ms-next="' + nx.n + '">다음 미션 · ' + esc(nx.t) + ' →</button>' : ' · 이번 챕터 미션을 모두 마쳤어요 <button type="button" class="btn sm primary" data-ms-fin>정리 보기</button>')); }
   }
   function msCode(symId) {
     var m = msGet(); if (m.code.indexOf(symId) !== -1) return;
@@ -531,8 +531,9 @@
   function mainPipe() { var p = D.flow.pipelines.filter(function (x) { return x.kind === "MAIN"; })[0] || D.flow.pipelines[0]; return p.pipeline_id; }
   function coreBlock() { return D.blocks.blocks.filter(function (b) { return b.learning_state === "CURRENT"; })[0] || null; }
   function isExtReq(e) { return /^(EXTERNAL_REQUEST|DB_CONNECT|DB_QUERY)$/.test(e.kind); }
-  function extGroups() {
-    var sc = scen(), g = [], by = {};
+  function extGroups() { return extGroupsOf(scen()); }
+  function extGroupsOf(sc) {
+    var g = [], by = {};
     sc.edge_ids.forEach(function (id, i) {
       var e = D.edge[id]; if (!e || !isExtReq(e) || !D.occ[e.to]) return;
       var k = D.occ[e.to].label.replace(/\s*[①-⑳].*$/, "").trim();
@@ -556,6 +557,56 @@
     out.push({ n: 6, t: "오류 시나리오" });
     return out;
   }
+  // 미션을 체크하면 보여 주는 "알게 된 것" — 숫자는 모두 튜터님 데이터에서 계산
+  function msLearn(n) {
+    var mp = mainPipe(), L = [], T = [];
+    var occsOf = function (sc) { var o = {}; sc.edge_ids.forEach(function (id) { var e = D.edge[id]; if (e) { o[e.from] = 1; o[e.to] = 1; } }); return o; };
+    var extN = function (sc) { return sc.edge_ids.filter(function (id) { return D.edge[id] && isExtReq(D.edge[id]); }).length; };
+    try {
+      if (n === 1) {
+        var s1 = defaultScenario(mp, D.flow.default_mode);
+        L.push("정상 답변 하나가 " + s1.edge_ids.length + "단계를 거쳐 화면에 표시돼요.");
+        L.push("흐름은 A 화면(브라우저) → B 서버 → C 외부 서비스 칸을 오가요. 실선은 부르기, 점선은 결과 돌려주기예요.");
+        L.push("상자 안의 상자는 그 함수가 안에서 부르는 함수예요.");
+        T = ["frontend", "backend", "api", "req"];
+      } else if (n === 2) {
+        var a = defaultScenario(mp, "MOCK"), b = defaultScenario(mp, "FIXTURE"), oa = occsOf(a), only = Object.keys(occsOf(b)).filter(function (k) { return !oa[k]; }).length;
+        L.push("MOCK은 " + a.edge_ids.length + "단계, FIXTURE는 " + b.edge_ids.length + "단계로 끝나요.");
+        L.push("FIXTURE에서만 실행되는 상자가 " + only + "개예요. 이 상자들이 실제 검색·체인을 대신 돌려 보는 부분이에요.");
+        if (!extN(a) && !extN(b)) L.push("둘 다 외부 호출이 0회라 비용 없이 몇 번이고 돌려 볼 수 있어요.");
+        T = ["mock", "fixture", "live"];
+      } else if (n === 3) {
+        var core = coreBlock(), cnt = D.flow.occurrences.filter(function (o) { return o.pipeline_id === mp && blocksOfOcc(o).indexOf(core.block_id) !== -1; }).length;
+        var gid = GLA[core.label] || GLA[(core.label || "").split(/[\s/(·]/)[0]];
+        L.push(core.label + " 블록은 이 경로의 상자 " + cnt + "개에서 쓰여요.");
+        if (gid) L.push("쉽게 말해 " + GLI[gid].s);
+        if (/LangChain/.test(core.label)) { L.push("프롬프트 → 모델 → 파서를 | 로 이어 붙인 것이 LCEL 체인이고, invoke 한 번으로 끝까지 실행돼요."); T = ["langchain", "lcel", "runnable", "invoke"]; }
+        else if (gid) T = [gid];
+      } else if (n === 4) {
+        var sl = defaultScenario(mp, "LIVE"), g = extGroupsOf(sl), tot = g.reduce(function (t, x) { return t + x.steps.length; }, 0);
+        L.push("LIVE 정상 답변은 외부 서비스를 " + tot + "번 불러요: " + g.map(function (x) { return x.k + " " + x.steps.length + "번"; }).join(" · ") + ".");
+        L.push("외부 호출이 있는 LIVE만 API 키와 비용이 필요해요. 그래서 평소 확인은 MOCK·FIXTURE로 해요.");
+        T = ["embedding", "supabase", "llm", "vector"];
+      } else if (n === 5) {
+        L.push("GitHub 링크는 강의 시점 커밋에 고정돼 있어, 나중에 코드가 바뀌어도 그때 코드가 열려요.");
+        L.push("흐름도 상자 하나가 코드의 함수 하나와 맞물려요." + (msGet().code.length ? " 지금까지 함수 " + msGet().code.length + "개의 코드를 열어 봤어요." : ""));
+        T = ["func", "exception"];
+      } else if (n === 6) {
+        var es = errScens(), hs = [];
+        es.forEach(function (x) { var h = (x.outcome || {}).http_status, lb = h == null ? "응답 없음" : String(h); if (hs.indexOf(lb) === -1) hs.push(lb); });
+        L.push("오류·보류 시나리오 " + es.length + "개는 정상 답변과 같은 길로 가다가 중간에 갈라져요.");
+        L.push("끝나는 응답: " + hs.map(function (h) { return /^\d/.test(h) ? "HTTP " + h : h; }).join(" · ") + ". 보류는 오류가 아니라 200으로 와요.");
+        T = ["noevidence", "http", "exception"];
+      }
+    } catch (e) {}
+    return { lines: L, terms: T.filter(function (id) { return GLI[id]; }) };
+  }
+  function termChips(ids) { return ids.map(function (id) { return '<button type="button" class="term-chip" data-gloss-open="' + id + '"><span class="gl-i" aria-hidden="true">i</span>' + esc(GLI[id].t) + '</button>'; }).join(""); }
+  function nextChapter() {
+    var c = S.chapters.filter(function (x) { return x.chapter_id === S.ch; })[0]; if (!c) return null;
+    return S.chapters.filter(function (x) { return x.number === c.number + 1; })[0] || null;
+  }
+  function chapLabel(c) { return "Chapter " + (c.number < 10 ? "0" : "") + c.number + " · " + c.title; }
   function goTo(pipe, mode, scenId) {
     if (S.pipe !== pipe) { S.pipe = pipe; stageCache = null; treeCache = null; defaultFold(); }
     var avail = modesFor(pipe); if (avail.indexOf(mode) === -1) mode = avail.indexOf(D.flow.default_mode) !== -1 ? D.flow.default_mode : avail[0];
@@ -624,13 +675,31 @@
     return '<p class="ms-text">' + html + '</p>' + (acts ? '<div class="ms-acts">' + acts + '</div>' : "");
   }
   function renderMissions() { renderMissions0(); glossify($("missions").querySelectorAll(".ms-text"), 2); }
+  function learnBox(n) {
+    var l = msLearn(n); if (!l.lines.length) return "";
+    return '<div class="ms-learn"><p class="ms-learn-h">알게 된 것</p><ul>' + l.lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul>' +
+      (l.terms.length ? '<div class="term-row"><span>관련 용어</span>' + termChips(l.terms) + '</div>' : "") + '</div>';
+  }
+  function finPanel(list, m) {
+    var nc = nextChapter(), cur = S.chapters.filter(function (x) { return x.chapter_id === S.ch; })[0];
+    return '<div class="ms-fin"><div class="ms-fin-main"><p class="ms-fin-k">' + (cur ? esc(chapLabel(cur)) : "") + '</p><h3>이번 챕터 미션을 모두 마쳤어요</h3><ol class="ms-fin-list">' +
+      list.map(function (x, i) { var l = msLearn(x.n).lines[0]; return '<li><b>' + (i + 1) + '. ' + esc(x.t) + '</b>' + (l ? '<span>' + esc(l) + '</span>' : "") + '</li>'; }).join("") + '</ol></div>' +
+      '<div class="ms-fin-side">' + (nc ? '<p class="ms-fin-next"><span>다음 챕터</span><b>' + esc(chapLabel(nc)) + '</b>' + (nc.status === "PUBLISHED" ? "" : '<small>준비 중 · 지식지도에서 미리 볼 수 있어요</small>') + '</p>' : "") +
+      '<button type="button" class="btn primary" data-ms-act="md">복습 노트 받기 (.md)</button>' +
+      (nc ? '<button type="button" class="btn" data-ms-act="next-ch" data-ch="' + nc.chapter_id + '">' + (nc.status === "PUBLISHED" ? "다음 챕터 열기" : "지식지도에서 다음 챕터 보기") + '</button>' : "") +
+      '<button type="button" class="text-btn" data-ms-act="fin-hide">미션 안내로 돌아가기</button></div></div>';
+  }
   function renderMissions0() {
     var el = $("missions");
     if (WIN || !D) { el.hidden = true; return; }
     var m = msGet(), list = missionList(), cur = list.filter(function (x) { return x.n === m.cur; })[0] || list[0];
     var done = list.filter(function (x) { return m.done[x.n]; }).length, idx = list.indexOf(cur), next = list[idx + 1];
     el.hidden = false;
-    el.innerHTML = '<div class="ms-h"><b>학습 미션</b><span>튜터님 권장 학습 순서 · 다 한 미션은 직접 체크해요 · ' + done + ' / ' + list.length + '</span>' +
+    var todo = list.filter(function (x) { return !m.done[x.n]; })[0], all = done === list.length, fin = all && !S.finHide && !m.fold;
+    var headTxt = done === 0 ? '강의 코드가 <b>실제로 어떤 순서로 실행되는지</b> 눈으로 따라가는 곳이에요. 미션 1부터 차례로 해 보세요.'
+      : all ? '<b>' + done + ' / ' + list.length + ' 완료</b> · 이번 챕터 미션을 모두 마쳤어요' + (S.finHide ? ' <button type="button" class="text-btn" data-ms-act="fin">정리 다시 보기</button>' : "")
+      : '<b>' + done + ' / ' + list.length + ' 완료</b> · 다음 할 일: ' + (list.indexOf(todo) + 1) + '. ' + esc(todo.t);
+    el.innerHTML = '<div class="ms-h"><b>학습 미션</b><span class="ms-sub">' + headTxt + '</span>' +
       '<button type="button" class="text-btn ms-fold" data-ms-act="fold" aria-expanded="' + !m.fold + '">' + (m.fold ? "안내 펼치기" : "안내 접기") +
       '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button></div>' +
       '<ol class="ms-list">' + list.map(function (x, i) {
@@ -638,7 +707,8 @@
         return '<li><button type="button" class="ms-b' + (on ? " on" : "") + (ok ? " done" : "") + '" data-ms="' + x.n + '"' + (on ? ' aria-current="step"' : "") + ' title="' + (ok ? "체크한 미션" : "누르면 이 미션에 맞게 화면이 바뀌어요") + '">' +
           '<span class="ms-n">' + (ok ? CHECK : i + 1) + '</span><span class="ms-t">' + esc(x.t) + '</span></button></li>';
       }).join("") + '</ol>' +
-      (m.fold ? "" : '<div class="ms-guide"><div class="ms-body"><p class="ms-k">' + (idx + 1) + '. ' + esc(cur.t) + (m.done[cur.n] ? ' <i class="ms-ok">완료</i>' : "") + '</p>' + msGuide(cur.n, m) +
+      (fin ? finPanel(list, m) : "") +
+      (m.fold || fin ? "" : '<div class="ms-guide"><div class="ms-body"><p class="ms-k">' + (idx + 1) + '. ' + esc(cur.t) + (m.done[cur.n] ? ' <i class="ms-ok">완료</i>' : "") + '</p>' + msGuide(cur.n, m) + (m.done[cur.n] ? learnBox(cur.n) : "") +
         (m.met[cur.n] && !m.done[cur.n] ? '<p class="ms-met">해 볼 것을 다 했어요. 이해했다면 오른쪽에서 체크해 두세요.</p>' : "") + '</div>' +
         '<div class="ms-side"><button type="button" class="ms-check' + (m.done[cur.n] ? " on" : "") + (m.met[cur.n] && !m.done[cur.n] ? " met" : "") + '" data-ms-act="check" aria-pressed="' + !!m.done[cur.n] + '">' +
         '<span class="ms-box" aria-hidden="true">' + (m.done[cur.n] ? CHECK : "") + '</span>' + (m.done[cur.n] ? "다 했어요" : "다 했으면 체크") + '</button>' +
@@ -849,8 +919,11 @@
           '<span class="sl-n">' + n + '</span><span class="sl-body"><span class="sl-s">' + stepSentence(e) + '</span><span class="sl-m">' + stepMeta(e) + '</span></span></button></li>');
       }
       return '<section class="sl-stage' + (cur >= g.a && cur <= g.b ? " on" : "") + '"><h4><em>' + (i + 1) + '</em>' + esc(g.title) + '<small>' + (g.a === g.b ? g.a : g.a + "–" + g.b) + '단계</small></h4>' +
-        (g.hint ? '<p class="muted">' + esc(g.hint) + '</p>' : "") + '<ol>' + rows.join("") + '</ol></section>';
+        (g.hint ? '<p class="muted sl-hint">' + esc(g.hint) + '</p>' : "") + '<ol>' + rows.join("") + '</ol></section>';
     }).join("");
+    $("step-list").querySelectorAll(".sl-hint").forEach(function (p) { glossify(p, 2); });
+    var curRow = $("step-list").querySelector(".sl-row.on");
+    if (curRow) { var tg = glFind(curRow.textContent).slice(0, 3); if (tg.length) curRow.parentNode.insertAdjacentHTML("beforeend", '<div class="term-row sl-terms"><span>이 단계 용어</span>' + termChips(tg) + '</div>'); }
   }
   function setListView(on) {
     S.listView = on;
@@ -1355,8 +1428,12 @@
   }
   var gpT = null, gpPin = false, gpFor = null;
   function gpHide() { clearTimeout(gpT); $("gpop").hidden = true; gpPin = false; gpFor = null; }
+  function glSeen() { try { return JSON.parse(localStorage.getItem("edu-gl-seen")) || {}; } catch (e) { return {}; } }
+  function glMark(id) { var s = glSeen(); if (s[id]) return; s[id] = Date.now(); try { localStorage.setItem("edu-gl-seen", JSON.stringify(s)); } catch (e) {} }
+  function glFind(text) { var out = [], m; if (!GLRE || !text) return out; GLRE.lastIndex = 0; while ((m = GLRE.exec(text))) { var id = GLA[m[0]]; if (out.indexOf(id) === -1) out.push(id); } return out; }
   function gpShow(el, pin) {
     var g = GLI[el.dataset.gt]; if (!g) return;
+    if (pin) glMark(g.id);
     var p = $("gpop"), c = g.vs && GLC.filter(function (x) { return x.id === g.vs; })[0];
     gpFor = el; gpPin = !!pin; clearTimeout(gpT);
     p.innerHTML = '<div class="gp-h"><b>' + esc(g.t) + '</b><span>' + esc(g.en) + '</span><button type="button" class="ic" data-gp-x aria-label="용어 설명 닫기">✕</button></div>' +
@@ -1372,7 +1449,7 @@
     var t = ev.target.closest(".gt");
     if (t) { ev.preventDefault(); if (gpFor === t && gpPin) gpHide(); else gpShow(t, true); return; }
     var o = ev.target.closest("[data-gloss-open]");
-    if (o) { gpHide(); if ($("modal").open && $("modal").classList.contains("m-gloss")) glJump(o.dataset.glossOpen); else glossModal(o.dataset.glossOpen); return; }
+    if (o) { gpHide(); if (GLI[o.dataset.glossOpen]) glMark(o.dataset.glossOpen); if ($("modal").open && $("modal").classList.contains("m-gloss")) glJump(o.dataset.glossOpen); else glossModal(o.dataset.glossOpen); return; }
     if (ev.target.closest("[data-gp-x]") || !ev.target.closest("#gpop")) { if (!$("gpop").hidden) gpHide(); }
   });
   document.addEventListener("mouseover", function (ev) {
@@ -1409,8 +1486,9 @@
     var table = function (c) {
       return '<div class="gl-cmp" id="cmp-' + c.id + '" data-gl-text="' + esc((c.t + " " + c.tip + " " + c.rows.map(function (r) { return r.join(" "); }).join(" ")).toLowerCase()) + '">' +
         '<h5>' + esc(c.t) + '</h5><p class="gl-tip"><b>TIP</b>' + esc(c.tip) + '</p><div class="gl-tw"><table><thead><tr>' + c.cols.map(function (h) { return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
-        '</tr></thead><tbody>' + c.rows.map(function (r) { return '<tr>' + r.map(function (v, i) { return i ? '<td>' + esc(v) + '</td>' : '<th scope="row">' + esc(v) + '</th>'; }).join("") + '</tr>'; }).join("") + '</tbody></table></div></div>';
+        '</tr></thead><tbody>' + c.rows.map(function (r) { return '<tr>' + r.map(function (v, i) { return i ? '<td data-label="' + esc(c.cols[i]) + '">' + esc(v) + '</td>' : '<th scope="row">' + esc(v) + '</th>'; }).join("") + '</tr>'; }).join("") + '</tbody></table></div></div>';
     };
+    $("modal").classList.remove("m-wide");
     modal('<p class="kicker">개발을 처음 배우는 사람을 위한</p><h2>용어 사전</h2>' +
       '<div class="gl-top"><input type="search" id="gl-q" placeholder="찾을 용어 (예: 임베딩, invoke, 503)" aria-label="용어 찾기" autocomplete="off">' +
       '<nav class="gl-nav" aria-label="분류로 이동"><button type="button" data-gl-jump="gl-cmp">헷갈리는 짝 비교</button>' +
@@ -1437,7 +1515,7 @@
   }
   $("modal-body").addEventListener("input", function (ev) { if (ev.target.id === "gl-q") glFilter(ev.target.value); });
   $("modal-body").addEventListener("click", function (ev) { var j = ev.target.closest("[data-gl-jump]"); if (j) glJump(j.dataset.glJump); });
-  $("modal").addEventListener("close", function () { $("modal").classList.remove("m-gloss"); });
+  $("modal").addEventListener("close", function () { $("modal").classList.remove("m-gloss", "m-wide"); });
   $("open-gloss").addEventListener("click", function () { glossModal(); });
 
   // ---------- 알림 · 되돌리기 ----------
@@ -1453,6 +1531,7 @@
   }
   $("toast").addEventListener("click", function (ev) {
     if (ev.target.closest("[data-toast-x]")) { $("toast").hidden = true; return; }
+    if (ev.target.closest("[data-ms-fin]")) { $("toast").hidden = true; S.finHide = false; renderMissions(); $("missions").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
     var nx = ev.target.closest("[data-ms-next]"); if (nx) { $("toast").hidden = true; withUndo(function () { applyMission(Number(nx.dataset.msNext)); }); return; }
     if (!ev.target.closest("[data-undo]") || !UNDO) return;
     $("toast").hidden = true;
@@ -1492,30 +1571,27 @@
     if (ev.target.id === "occ-q" && ev.key === "Enter") { var b = $("occ-res").querySelector("[data-act]"); if (b) b.click(); }
   });
   function helpModal() {
-    modal('<p class="kicker">도움말</p><h2 id="modal-title">이 탐색기 보는 법</h2><ul class="plain help">' +
-      '<li><b>1층</b> 챕터와 보기(탐색기 · 지식지도)를 고릅니다. 준비 중인 챕터를 누르면 지식지도에서 그 챕터를 보여 줍니다.</li>' +
-      '<li><b>2층</b> 경로와 모드, 시나리오를 고릅니다. 모드 버튼에는 단계 수와 외부 호출 수가 미리 나옵니다. 그 경로에 없는 모드는 보이지 않고, 옆에 짧게 안내합니다.</li>' +
-      '<li><b>3층</b> 지금 결과입니다. 결과, chain, 외부 호출, 검증 상태를 칸으로 보여 줍니다.</li>' +
-      '<li><b>MOCK</b> 검색과 모델을 실행하지 않고 화면·API 계약만 확인합니다. <b>FIXTURE</b> 합성 근거와 가짜 모델로 실제 LCEL 체인을 끝까지 실행합니다. <b>LIVE</b> 승인된 실제 DB·임베딩·모델 경로를 코드 기준으로 설명합니다.</li>' +
-      '<li><b>상자</b> 같은 칸 안에서 부르는 함수는 상자 안의 상자로 보입니다. ▸ 안쪽 N 을 누르면 펼쳐집니다.</li>' +
-      '<li><b>선</b> 실선은 부르기·값 넘기기, 점선은 결과 돌려주기입니다. 점선이 많으면 "결과 돌려주기 선" 체크를 끄세요.</li>' +
-      '<li><b>순서</b> 상자 왼쪽 위 숫자가 처음 실행되는 단계입니다. ▶ 재생이나 키보드 ←/→ 로 한 단계씩 따라갑니다.</li>' +
-      '<li><b>블록</b> 위쪽 줄은 이번 챕터에 관여하는 블록만 보여 줍니다. 전체 블록 보기를 누르면 16개 전체가 나옵니다. 관여 배지는 튜터님 데이터에서 계산합니다. 핵심 = 오늘 학습, 연결 = 이번 챕터 코드가 있는 블록, 참고 = 선택 실습·이전 인계만.</li>' +
-      '<li><b>주소</b> 주소의 # 뒤를 복사하면 같은 화면을 다시 열 수 있습니다.</li>' +
-      '<li><b>구간 카드</b> 흐름도 위 카드는 실행을 구간(질문 입력 → route → retrieve → generate_answer …)으로 나눈 것입니다. 카드 이름은 튜터님 query() 설명의 순서(route → retrieve → select_chat_model → generate_answer → build_response)를 쉬운 말로 옮긴 것이고, 마우스를 올리면 해당 코드 이름이 보입니다. 누르면 그 구간 처음으로 갑니다.</li>' +
-      '<li><b>학습 미션</b> 튜터님 권장 학습 순서 6단계입니다. 미션을 누르면 화면이 그 미션에 맞게 바뀌고, 무엇을 보면 되는지 알려 줘요. 다 했으면 <b>다 했으면 체크</b>를 직접 눌러 두세요(이 브라우저에만 저장). 화면이 바뀌어 보던 곳을 잃으면 아래 알림의 되돌리기를 누르세요.</li>' +
-      '<li><b>조건 바꾸기</b> 경로·모드·시나리오는 평소엔 접혀 있어요. 결과 줄의 <b>경로·모드·시나리오 바꾸기</b>로 펼칩니다.</li>' +
-      '<li><b>모드 비교</b> 모드 옆 버튼(또는 미션 ②)으로 오른쪽 패널에서 두 모드의 기본 시나리오를 나란히 봅니다. 한쪽에서만 실행되는 상자는 흐름도에 파란 점선으로 표시돼요.</li>' +
-      '<li><b>용어 사전 · i 표시</b> 점선 밑줄과 <b>i</b>가 붙은 단어를 누르면 뜻이 바로 떠요. <b>TIP</b> 버튼은 헷갈리기 쉬운 짝(LangChain vs LangGraph, MOCK·FIXTURE·LIVE 등)을 표로 비교해 줘요. 상단 <b>용어 사전</b>에서 전부 모아 볼 수 있어요.</li>' +
-      '<li><b>찾기</b> / 키를 누르면 함수·상자 이름이나 오류(503, 422, 근거 없음)로 찾아 바로 갑니다.</li>' +
-      '<li><b>복습 노트</b> 도구 막대 ⋯ 메뉴에서 내 메모를 챕터별 마크다운(.md)으로 받을 수 있어요.</li>' +
-      '<li><b>전체 화면</b> 도구 막대의 전체 화면(F)으로 흐름도와 설명만 크게 봅니다. 설명 패널 왼쪽 경계를 끌면 폭이 바뀌어요.</li>' +
-      '<li><b>갈림길</b> 오류·보류 시나리오를 고르면 같은 모드의 정상 답변과 처음 달라지는 단계를 알려 줍니다.</li>' +
-      '<li><b>다음 단계 맞히기</b> 켜면 다음 단계에 일할 상자를 먼저 눌러 보고 정답을 확인합니다. 두 번 틀리면 정답으로 넘어가요.</li>' +
-      '<li><b>단계 목록</b> 흐름도 대신 모든 단계를 문장으로 읽습니다. 좁은 화면에서는 이 보기로 시작해요.</li>' +
-      '<li><b>메모</b> 도구 막대의 메모(M)를 켜고 흐름도를 누르면 그 자리에 메모가 붙습니다. 이 브라우저에만 저장되고, ⋯ 메뉴에서 파일로 내보내거나 불러올 수 있습니다.</li>' +
-      '<li>데이터 출처: <a href="' + BASE + '" target="_blank" rel="noopener">튜터님 Architecture Explorer</a> 공개 JSON. 이 페이지는 외부 서비스에 요청을 보내지 않습니다.</li></ul>' +
-      '<div class="modal-links"><button type="button" class="btn primary" data-act="coach">처음 안내 다시 보기</button></div>');
+    var sec = function (n, t, items) { return '<section class="help-sec"><h3><em>' + n + '</em>' + t + '</h3><ul class="plain help">' + items.map(function (x) { return '<li><span class="hl-t">' + x[0] + '</span>' + x[1] + '</li>'; }).join("") + '</ul></section>'; };
+    modal('<p class="kicker">도움말</p><h2 id="modal-title">이 탐색기 보는 법</h2>' +
+      '<p class="help-lead">강의 코드가 <b>실제로 어떤 순서로 실행되는지</b> 눈으로 따라가는 곳이에요. 데이터는 튜터님이 공개한 실행 기록 그대로예요.</p>' +
+      '<div class="help-grid">' +
+      sec(1, "처음", [["학습 미션", "튜터님 권장 순서 6단계예요. 누르면 화면이 맞춰지고, 다 했으면 직접 체크해요. 체크하면 알게 된 것을 정리해 줘요."],
+        ["화면 위쪽", "챕터 → 지금 결과(HTTP·외부 호출) 순서예요. 경로·모드·시나리오는 결과 줄의 <b>바꾸기</b>로 펼쳐요."],
+        ["모드", "<b>MOCK</b> 응답 모양만 · <b>FIXTURE</b> 가짜 데이터로 체인 끝까지 · <b>LIVE</b> 실제 서비스 경로(이 사이트는 실제로 부르지 않아요)."]]) +
+      sec(2, "따라가기", [["재생", "▶ 재생이나 ←/→ 키로 한 단계씩 가요. 상자 왼쪽 위 숫자가 실행 순서예요."],
+        ["상자와 선", "상자 안의 상자는 안에서 부르는 함수, 실선은 부르기, 점선은 결과 돌려주기예요."],
+        ["구간 카드 · 단계 목록", "구간 카드를 누르면 그 구간 처음으로 가요. 단계 목록은 모든 단계를 문장으로 읽는 보기예요."],
+        ["맞히기 · 갈림길", "다음 단계 맞히기를 켜면 다음 상자를 먼저 골라 봐요. 오류 시나리오에서는 정상과 갈라지는 단계를 알려 줘요."]]) +
+      sec(3, "깊이 보기", [["설명 패널", "상자를 누르면 요약·앞뒤 흐름·자세히·코드 탭이 열려요. 패널 경계를 끌어 폭을 바꿔요."],
+        ["블록 · 모드 비교", "블록을 누르면 그 기술을 쓰는 상자가 강조돼요. 모드 비교는 두 모드의 차이를 패널에서 보여 줘요."],
+        ["용어 · TIP", "점선 밑줄과 <b>i</b>가 붙은 단어를 누르면 뜻이 떠요. TIP은 헷갈리는 짝 비교, 상단 <b>용어 사전</b>은 전체 모음이에요."],
+        ["찾기 · 전체 화면", "<kbd>/</kbd> 로 함수 이름이나 오류(503, 422)로 찾고, <kbd>F</kbd> 로 흐름도를 크게 봐요."]]) +
+      sec(4, "복습", [["메모", "메모(M)를 켜고 흐름도를 누르면 그 자리에 메모가 붙어요. 이 브라우저에만 저장돼요."],
+        ["복습 노트", "⋯ 메뉴나 챕터 완료 화면에서 미션·찾아본 용어·메모를 .md 파일로 받아요."],
+        ["다시 올 때", "보던 곳과 미션 진행이 기억돼요. 주소의 # 뒤를 복사하면 같은 화면을 다시 열 수 있어요."]]) +
+      '</div><p class="muted help-src">데이터 출처: <a href="' + BASE + '" target="_blank" rel="noopener">튜터님 Architecture Explorer</a> 공개 JSON. 이 페이지는 외부 서비스에 요청을 보내지 않습니다.</p>' +
+      '<div class="modal-links"><button type="button" class="btn primary" data-act="coach">처음 안내 다시 보기</button><button type="button" class="btn" data-gloss-open="cmp-modes">용어 사전 열기</button></div>');
+    $("modal").classList.add("m-wide");
   }
 
   // ---------- 보기 전환 ----------
@@ -1614,6 +1690,7 @@
         var o = D.occ[cur]; if (!o || memoUI || S.tool !== "select") return; var sym = symOf(o);
         tip.innerHTML = '<b>' + esc(o.label) + '</b>' + (sym.description ? '<p>' + esc(firstSentence(sym.description)) + '</p>' : "") +
           (sym.input || sym.output ? '<p class="io-s"><span>받음</span> ' + esc(sym.input || "—") + '<br><span>내보냄</span> ' + esc(sym.output || "—") + '</p>' : "") +
+          (function () { var gid = glFind(o.label + " " + (sym.description || ""))[0]; return gid ? '<p class="tip-g"><span class="gl-i" aria-hidden="true">i</span><span><b>' + esc(GLI[gid].t) + '</b> ' + esc(GLI[gid].s) + '</span></p>' : ""; })() +
           '<p class="tip-k">눌러서 자세히 보기</p>';
         tip.hidden = false;
         var r = $("flow-wrap").getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
@@ -1643,23 +1720,38 @@
       link.href = url; link.download = "내-메모-" + new Date().toISOString().slice(0, 10) + ".json"; document.body.appendChild(link); link.click(); link.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     }
-    if (a.dataset.menu === "md") {
-      var NL = String.fromCharCode(10), all = memosAll(), md = "# 내 메모 · Architecture Explorer" + NL + NL;
+    if (a.dataset.menu === "md") mdExport();
+    if (a.dataset.menu === "import") $("memo-file").click();
+    if (a.dataset.menu === "coach") startCoach();
+  });
+  function mdExport() {
+      var NL = String.fromCharCode(10), all = memosAll(), md = "# 복습 노트 · Architecture Explorer" + NL + NL + "_" + new Date().toLocaleDateString("ko-KR") + " 기준_" + NL + NL;
+      if (D) {
+        var m = msGet(), list = missionList(), cur = S.chapters.filter(function (x) { return x.chapter_id === S.ch; })[0];
+        md += "## " + (cur ? chapLabel(cur) : S.ch) + " · 학습 미션 (" + list.filter(function (x) { return m.done[x.n]; }).length + " / " + list.length + ")" + NL + NL;
+        list.forEach(function (x, i) {
+          md += "- [" + (m.done[x.n] ? "x" : " ") + "] **" + (i + 1) + ". " + x.t + "**" + (m.done[x.n] ? " _(" + fmtTime(m.done[x.n]) + ")_" : "") + NL;
+          if (m.done[x.n]) msLearn(x.n).lines.forEach(function (l) { md += "  - " + l + NL; });
+        });
+        md += NL;
+      }
+      var seen = glSeen(), ids = Object.keys(seen).filter(function (id) { return GLI[id]; }).sort(function (a, b) { return seen[a] - seen[b]; });
+      if (ids.length) md += "## 찾아본 용어 (" + ids.length + "개)" + NL + NL + ids.map(function (id) { var g = GLI[id]; return "- **" + g.t + "** (" + g.en + ") — " + g.s; }).join(NL) + NL + NL;
+      md += "## 내 메모" + NL + NL;
+      var any = false;
       Object.keys(all).forEach(function (ch) {
         var l = (all[ch] || []).filter(function (m) { return m.text; }); if (!l.length) return;
-        var dd = cache[ch];
-        md += "## " + ch.toUpperCase() + NL + NL + l.sort(function (x, y) { return x.t - y.t; }).map(function (m) {
+        var dd = cache[ch]; any = true;
+        md += "### " + ch.toUpperCase() + NL + NL + l.sort(function (x, y) { return x.t - y.t; }).map(function (m) {
           var where = m.occ && dd && dd.occ[m.occ] ? dd.occ[m.occ].label : "흐름도 빈 곳";
           return "- **" + where + "** — " + m.text.split(NL).join(" ") + " _(" + fmtTime(m.t) + ")_";
         }).join(NL) + NL + NL;
       });
+      if (!any) md += "_아직 메모가 없어요. 도구 막대의 메모(M)로 흐름도에 붙일 수 있어요._" + NL;
       var b2 = new Blob([md], { type: "text/markdown" }), u2 = URL.createObjectURL(b2), l2 = document.createElement("a");
-      l2.href = u2; l2.download = "내-메모-" + new Date().toISOString().slice(0, 10) + ".md"; document.body.appendChild(l2); l2.click(); l2.remove();
+      l2.href = u2; l2.download = "복습-노트-" + new Date().toISOString().slice(0, 10) + ".md"; document.body.appendChild(l2); l2.click(); l2.remove();
       setTimeout(function () { URL.revokeObjectURL(u2); }, 1000);
-    }
-    if (a.dataset.menu === "import") $("memo-file").click();
-    if (a.dataset.menu === "coach") startCoach();
-  });
+  }
   $("memo-file").addEventListener("change", function () {
     var f = $("memo-file").files[0]; if (!f) return;
     f.text().then(function (txt) {
@@ -1935,6 +2027,10 @@
       if (act === "cmp") { if (S.cmp) { S.cmp = null; renderFlow(); renderDetail(); } else openCompare(["MOCK", "FIXTURE"]); }
       if (act === "live") applyMission(4);
       if (act === "check") msToggle(msGet().cur);
+      if (act === "fin") { S.finHide = false; renderMissions(); }
+      if (act === "fin-hide") { S.finHide = true; renderMissions(); }
+      if (act === "md") mdExport();
+      if (act === "next-ch") openChapter(a.dataset.ch);
       if (act === "quiz") $("p-quiz").click();
       return;
     }
@@ -1942,7 +2038,7 @@
     var oc = ev.target.closest("[data-occ]"); if (oc) { selectNode(oc.dataset.occ); scrollToStep(); ensureDocked(); return; }
     var sc = ev.target.closest("[data-ms-scen]"); if (sc) { goTo(mainPipe(), D.flow.default_mode, sc.dataset.msScen); return; }
     if (a0 && a0.dataset.msAct === "check") return;
-    var b = ev.target.closest("[data-ms]"); if (b) withUndo(function () { applyMission(Number(b.dataset.ms)); });
+    var b = ev.target.closest("[data-ms]"); if (b) { S.finHide = true; withUndo(function () { applyMission(Number(b.dataset.ms)); }); }
   });
   $("open-compare").addEventListener("click", function () { if (S.cmp) { S.cmp = null; renderFlow(); renderDetail(); } else openCompare(); });
   $("compare").addEventListener("click", function (ev) {
@@ -2174,6 +2270,7 @@
       modal('<p class="kicker">' + esc(chTitle) + (k.part ? " · " + esc(k.part) : "") + '</p>' +
         '<h2 id="modal-title">' + esc(k.label) + '</h2><p class="desc">' + esc(k.desc) + '</p>' +
         (k.block ? '<p class="meta">Building Block: ' + esc(blockLabel) + '</p>' : "") +
+        (function () { var ids = glFind(k.label + " " + (k.desc || "")).slice(0, 4); return ids.length ? '<div class="term-row"><span>용어 사전</span>' + termChips(ids) + '</div>' : ""; })() +
         incoming(k.id) +
         '<div class="modal-links">' + blogs + gh + '</div>' +
         '<div class="modal-links">' + (pub && k.block ? '<button type="button" class="btn" data-act="explore" data-ch="' + n.ch + '" data-block="' + esc(k.block) + '">탐색기에서 블록 보기</button>' : "") +
