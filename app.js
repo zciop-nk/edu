@@ -1,47 +1,42 @@
-// Chapter 02 explorer v2.
-// Left: the request as a connected chain of steps. Right: the selected step and where it sits in the whole path.
+// Chapter 02 explorer v3.
+// Left: the request as numbered steps joined by arrows, in three lanes (A browser, B FastAPI, C external).
+// Right: the building-block map and the detail card. Choosing a step highlights its block; choosing a block highlights its steps.
 // The Fixture run is a browser-side simulation. It does not call LangChain or any service.
 (function () {
   "use strict";
 
-  var state = { scen: "normal", sel: 0, topic: "all", q: "안전대 실제 수량", run: null };
-
-  var TOPICS = [
-    { key: "all", label: "전체", match: [] },
-    { key: "rag", label: "RAG · 근거", match: ["RAG"] },
-    { key: "lc", label: "LangChain · LCEL", match: ["LangChain", "LCEL", "프롬프트", "메시지", "실행 방식"] },
-    { key: "check", label: "검증 · 스키마", match: ["스키마", "검증"] },
-    { key: "ui", label: "화면 · API", match: ["UI/UX", "API"] },
-    { key: "ext", label: "외부 · DB", match: ["외부", "DB"] }
-  ];
+  var state = { scen: "normal", cur: 0, block: null, view: "node", playing: false, q: "안전대 실제 수량", run: null };
+  var timer = null;
 
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   };
-  var SCOPE_LABEL = { prev: "이전 챕터 구현", today: "지금 학습", next: "뒤 챕터" };
+  var SCOPE = { prev: "이전 챕터에서 구현", today: "지금 배우는 것", next: "뒤 챕터" };
 
+  // ---------- helpers ----------
   function scenarioOf(key) {
     for (var i = 0; i < SCENARIOS.length; i++) if (SCENARIOS[i].key === key) return SCENARIOS[i];
     return SCENARIOS[0];
   }
+  function flagNow() { return scenarioOf(state.scen).flag; }
   function stateOf(node) {
-    var f = scenarioOf(state.scen).flag;
+    var f = flagNow();
     if (node.err && node.err === f) return "err";
     if (node.flags.indexOf(f) !== -1) return "run";
     return "skip";
   }
-  function topicOk(node) {
-    var t = TOPICS.filter(function (x) { return x.key === state.topic; })[0];
-    if (!t || t.match.length === 0) return true;
-    return t.match.some(function (m) { return node.area.indexOf(m) !== -1; });
+  function findBlock(id) {
+    var out = null;
+    BLOCK_GROUPS.forEach(function (g) { g.items.forEach(function (b) { if (b.id === id) out = b; }); });
+    return out;
   }
-  function phaseIndex(key) {
-    for (var i = 0; i < PHASES.length; i++) if (PHASES[i].key === key) return i;
-    return 0;
+  function nodeIndex(id) {
+    for (var i = 0; i < NODES.length; i++) if (NODES[i].id === id) return i;
+    return -1;
   }
 
-  // ---------- Fixture run (simulation) ----------
+  // ---------- fixture run ----------
   function runFixture() {
     var q = (state.q || "").trim();
     var sc = state.scen;
@@ -60,7 +55,6 @@
       out.trace.answer = "요청이 서버까지 가지 못했습니다. 화면에는 연결 실패만 보입니다.";
       return out;
     }
-
     var hit = null;
     EVIDENCE.forEach(function (e) {
       if (!hit && e.match.some(function (m) { return q.indexOf(m) !== -1; })) hit = e;
@@ -75,10 +69,7 @@
     out.trace.parser = JSON.stringify({ answer: answer, sources: sources, abstained: abstain }, null, 2);
     out.trace.response = JSON.stringify({ answer: answer, sources: sources, abstained: abstain, mode: "FIXTURE", model_api_calls: 0 }, null, 2);
     out.trace.answer = answer + (sources.length ? "  · 출처 " + sources.join(", ") : "  · 출처 없음");
-    out.trace.status = abstain
-      ? "HTTP 200 · 보류 (근거 없음) · chain lcel"
-      : "HTTP 200 · 답변 + 출처 인용 · chain lcel";
-
+    out.trace.status = abstain ? "HTTP 200 · 보류 (근거 없음) · chain lcel" : "HTTP 200 · 답변 + 출처 인용 · chain lcel";
     if (sc === "body-read") {
       out.ok = false;
       out.status = "서버 응답은 왔지만 본문을 읽지 못함";
@@ -88,38 +79,162 @@
     out.status = out.trace.status;
     return out;
   }
-
   function traceText(node) {
-    if (!node.trace || !state.run) return "";
-    if (stateOf(node) === "skip") return "";
+    if (!node.trace || !state.run || stateOf(node) === "skip") return "";
     return state.run.trace[node.trace] || "";
   }
 
-  // ---------- building blocks (top) ----------
+  // ---------- flow (SVG, three lanes) ----------
+  var LANE_W = 280, BOX_W = 232, BOX_H = 40, ROW = 58, TOP = 44, PAD = 14;
+
+  function layout() {
+    var rowOf = {}, count = { A: 0, B: 0, C: 0 };
+    NODES.forEach(function (n, i) {
+      rowOf[i] = count[n.lane];
+      count[n.lane]++;
+    });
+    var maxRows = Math.max(count.A, count.B, count.C);
+    var laneIndex = { A: 0, B: 1, C: 2 };
+    var pos = NODES.map(function (n, i) {
+      return { x: PAD + laneIndex[n.lane] * LANE_W, y: TOP + rowOf[i] * ROW };
+    });
+    return { pos: pos, width: PAD * 2 + LANE_W * 3 - (LANE_W - BOX_W), height: TOP + maxRows * ROW + 20 };
+  }
+
+  function renderFlow() {
+    var L = layout();
+    var sel = state.cur;
+    var blockId = state.block;
+
+    var lanes = LANES.map(function (ln, li) {
+      return '<g><text x="' + (PAD + li * LANE_W) + '" y="22" class="lane-t">' + esc(ln.name) + '</text>' +
+        '<line x1="' + (PAD + li * LANE_W) + '" y1="30" x2="' + (PAD + li * LANE_W + BOX_W) + '" y2="30" class="lane-rule"/></g>';
+    }).join("");
+
+    // arrows between consecutive steps; number = step order
+    var arrows = "";
+    for (var i = 0; i < NODES.length - 1; i++) {
+      var a = L.pos[i], b = L.pos[i + 1];
+      var na = NODES[i], nb = NODES[i + 1];
+      var both = stateOf(na) !== "skip" && stateOf(nb) !== "skip";
+      var x1 = a.x + BOX_W / 2, y1 = a.y + BOX_H;
+      var x2 = b.x + BOX_W / 2, y2 = b.y;
+      if (na.lane !== nb.lane) {
+        x1 = a.x + BOX_W; y1 = a.y + BOX_H / 2;
+        x2 = b.x; y2 = b.y + BOX_H / 2;
+      }
+      var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      var d = na.lane === nb.lane
+        ? "M" + x1 + " " + y1 + " L" + x2 + " " + y2
+        : "M" + x1 + " " + y1 + " C" + (x1 + 40) + " " + y1 + " " + (x2 - 40) + " " + y2 + " " + x2 + " " + y2;
+      arrows += '<path d="' + d + '" class="arr ' + (both ? "on" : "off") + '" marker-end="url(#ah)"/>';
+      if (both || i < 4) {
+        arrows += '<g class="num"><circle cx="' + mx + '" cy="' + my + '" r="8"/><text x="' + mx + '" y="' + (my + 3.5) + '" text-anchor="middle">' + (i + 1) + '</text></g>';
+      }
+    }
+
+    var boxes = NODES.map(function (n, i) {
+      var p = L.pos[i];
+      var st = stateOf(n);
+      var cls = "box " + st + (i === sel ? " cur" : "") + (blockId && n.block === blockId ? " hl" : "") + (n.kind === "분기" ? " br" : "");
+      return '<g class="' + cls + '" data-i="' + i + '" tabindex="0" role="button" aria-label="' + esc(n.name) + '">' +
+        '<rect x="' + p.x + '" y="' + p.y + '" width="' + BOX_W + '" height="' + BOX_H + '" rx="' + (n.kind === "분기" ? 2 : 8) + '"/>' +
+        '<text x="' + (p.x + 10) + '" y="' + (p.y + 16) + '" class="kind">' + esc(n.kind) + '</text>' +
+        '<text x="' + (p.x + 10) + '" y="' + (p.y + 31) + '" class="nm">' + esc(n.name.length > 30 ? n.name.slice(0, 29) + "…" : n.name) + '</text>' +
+        '</g>';
+    }).join("");
+
+    $("flow").innerHTML =
+      '<svg viewBox="0 0 ' + L.width + ' ' + L.height + '" width="' + L.width + '" height="' + L.height + '" role="img" aria-label="요청 한 번이 지나가는 실행 흐름">' +
+      '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs>' +
+      lanes + arrows + boxes + '</svg>';
+
+    var curEl = $("flow").querySelector(".box.cur");
+    if (curEl && curEl.scrollIntoView) curEl.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  // ---------- run status + step bar ----------
+  function renderTop() {
+    var n = NODES[state.cur];
+    $("step-count").textContent = (state.cur + 1) + " / " + NODES.length;
+    $("step-name").textContent = n.name;
+    var r = state.run;
+    $("run-status").innerHTML = r
+      ? '<i class="chip ' + (r.ok ? "ok" : "err") + '">' + esc(r.status) + '</i> <span class="muted">외부 호출 0 · model_api_calls=0</span>'
+      : '<span class="muted">질문을 넣고 실행하면 각 단계가 주고받는 값이 보입니다. 실행 전에도 단계는 눌러 볼 수 있습니다.</span>';
+    $("play").textContent = state.playing ? "일시정지" : "자동 재생";
+  }
+
+  // ---------- building blocks (right top) ----------
   function renderBlocks() {
+    var active = state.block;
     $("blocks").innerHTML = BLOCK_GROUPS.map(function (g) {
-      return '<div class="bg-row">' +
-        '<div class="bg-name">' + esc(g.name) + '</div>' +
-        '<div class="bg-items">' + g.items.map(function (b) {
-          var here = b[2] === "today";
-          var impl = { "구현됨": "ok", "부분 구현": "warn", "미구현": "off" }[b[4]];
-          var exe = { "실행": "ok", "조건부": "warn", "미실행": "off" }[b[5]];
-          return '<div class="bb ' + b[2] + '">' +
+      return '<div class="bg-row"><div class="bg-name">' + esc(g.name) + '</div><div class="bg-items">' +
+        g.items.map(function (b) {
+          var impl = { "구현됨": "ok", "부분 구현": "warn", "미구현": "off" }[b.impl];
+          var exe = { "실행": "ok", "조건부": "warn", "미실행": "off" }[b.exec];
+          var here = b.scope === "today";
+          return '<button class="bb ' + b.scope + (active === b.id ? " on" : "") + '" type="button" data-block="' + b.id + '" aria-pressed="' + (active === b.id) + '">' +
             (here ? '<span class="here">지금 여기</span>' : '') +
-            '<strong>' + esc(b[0]) + '</strong>' +
-            '<span class="sub">' + esc(b[1]) + '</span>' +
-            '<span class="scope">' + esc(SCOPE_LABEL[b[2]]) + ' · ' + esc(b[3]) + '</span>' +
-            '<span class="st"><i class="chip ' + impl + '">' + esc(b[4]) + '</i><i class="chip ' + exe + '">' + esc(b[5]) + '</i></span>' +
-          '</div>';
-        }).join("") + '</div>' +
-      '</div>';
+            '<strong>' + esc(b.name) + '</strong><span class="sub">' + esc(b.sub) + '</span>' +
+            '<span class="scope">' + esc(SCOPE[b.scope]) + '</span>' +
+            '<span class="st"><i class="chip ' + impl + '">' + esc(b.impl) + '</i><i class="chip ' + exe + '">' + esc(b.exec) + '</i></span>' +
+          '</button>';
+        }).join("") + '</div></div>';
     }).join("");
   }
 
-  // ---------- knowledge map (SVG) ----------
+  // ---------- detail card (right) ----------
+  function renderDetail() {
+    var box = $("detail");
+    if (state.view === "block" && state.block) {
+      var b = findBlock(state.block);
+      var linked = NODES.map(function (n, i) { return { n: n, i: i }; }).filter(function (x) { return x.n.block === b.id; });
+      box.innerHTML =
+        '<p class="kicker">강의 빌딩블록 · ' + esc(SCOPE[b.scope]) + '</p>' +
+        '<h2>' + esc(b.name) + '</h2>' +
+        '<p class="desc">' + esc(b.note) + '</p>' +
+        '<div class="chips"><i class="chip ' + ({ "구현됨": "ok", "부분 구현": "warn", "미구현": "off" }[b.impl]) + '">구현: ' + esc(b.impl) + '</i>' +
+        '<i class="chip ' + ({ "실행": "ok", "조건부": "warn", "미실행": "off" }[b.exec]) + '">실행: ' + esc(b.exec) + '</i></div>' +
+        '<div class="label">이 블록이 맞물리는 단계 (' + linked.length + '개)</div>' +
+        (linked.length ? '<ul class="links-list">' + linked.map(function (x) {
+          return '<li><button type="button" class="linkbtn" data-goto="' + x.i + '"><span class="dot ' + stateOf(x.n) + '"></span>' + (x.i + 1) + '. ' + esc(x.n.name) + '</button></li>';
+        }).join("") + '</ul>' : '<p class="muted">이 블록에 직접 묶인 단계는 없습니다.</p>');
+      return;
+    }
+
+    var n = NODES[state.cur];
+    var st = stateOf(n);
+    var stLabel = st === "run" ? '<i class="chip ok">이번 실행에서 함</i>' :
+      st === "err" ? '<i class="chip err">여기서 실패</i>' : '<i class="chip off">이번 실행에서는 건너뜀</i>';
+    var blk = findBlock(n.block);
+    var prev = NODES[state.cur - 1], next = NODES[state.cur + 1];
+    var t = traceText(n);
+    box.innerHTML =
+      '<p class="kicker">' + (state.cur + 1) + '번째 단계 · ' + esc(n.where) + '</p>' +
+      '<h2>' + esc(n.name) + '</h2>' +
+      '<div class="chips"><i class="chip tagc">' + esc(n.kind) + '</i>' + stLabel + (n.kind === "분기" ? '<i class="chip warn">분기</i>' : '') + '</div>' +
+      '<p class="desc">' + esc(n.desc) + '</p>' +
+      '<dl class="facts">' +
+        '<dt>하는 일</dt><dd>' + esc(n.fn) + '</dd>' +
+        '<dt>입력</dt><dd>' + esc(n.input) + '</dd>' +
+        '<dt>출력</dt><dd>' + esc(n.output) + '</dd>' +
+        '<dt>실행 조건</dt><dd>' + esc(n.cond) + '</dd>' +
+      '</dl>' +
+      (n.code ? '<div class="label">실제 코드 (실습 기준)</div><pre class="code">' + esc(n.code) + '</pre>' : '') +
+      (t ? '<div class="label">이번 실행에서 주고받은 값</div><pre class="out">' + esc(t) + '</pre>' : '') +
+      '<div class="label">앞뒤 단계</div>' +
+      '<div class="neigh">' +
+        (prev ? '<button type="button" class="linkbtn" data-goto="' + (state.cur - 1) + '">← ' + esc(prev.name) + '</button>' : '<span class="muted">처음 단계</span>') +
+        (next ? '<button type="button" class="linkbtn" data-goto="' + (state.cur + 1) + '">' + esc(next.name) + ' →</button>' : '<span class="muted">마지막 단계</span>') +
+      '</div>' +
+      (blk ? '<div class="label">연결된 강의 블록</div><button type="button" class="linkbtn block-link" data-block="' + blk.id + '">' + esc(blk.name) + ' · ' + esc(blk.sub) + '</button>' : '');
+  }
+
+  // ---------- knowledge map ----------
   function renderKmap() {
-    var pos = { c01: [60, 70], c02: [250, 70], c34: [440, 70], c56: [630, 70], c7: [630, 170] };
-    var W = 820, H = 230, bw = 170, bh = 64;
+    var pos = { c01: [24, 62], c02: [226, 62], c34: [428, 62], c56: [630, 62], c7: [630, 160] };
+    var W = 830, H = 230, bw = 178, bh = 64;
     var edges = KEDGES.map(function (e) {
       var a = pos[e[0]], b = pos[e[1]];
       var x1 = a[0] + bw, y1 = a[1] + bh / 2, x2 = b[0], y2 = b[1] + bh / 2;
@@ -133,151 +248,100 @@
         '<rect width="' + bw + '" height="' + bh + '" rx="10"/>' +
         '<text x="12" y="24" class="kt">' + esc(k.title) + '</text>' +
         '<text x="12" y="45" class="ks">' + esc(k.sub) + '</text>' +
-        (k.scope === "today" ? '<text x="' + (bw - 10) + '" y="18" text-anchor="end" class="kh">여기</text>' : '') +
-      '</g>';
+        (k.scope === "today" ? '<text x="' + (bw - 10) + '" y="18" text-anchor="end" class="kh">지금</text>' : '') + '</g>';
     }).join("");
-    $("kmap").innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="강의 지식지도: Chapter 01부터 Chapter 07 이후까지의 연결">' +
+    $("kmap").innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="강의 지식지도">' +
       '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow"/></marker></defs>' +
       edges + nodes + '</svg>';
   }
 
-  // ---------- flow (left) ----------
-  function renderRun() {
-    var box = $("run-status");
-    if (!state.run) {
-      box.innerHTML = '<span class="muted">질문을 넣고 실행하면, 아래 흐름의 각 단계가 주고받는 값을 볼 수 있습니다.</span>';
-      return;
-    }
-    box.innerHTML = '<i class="chip ' + (state.run.ok ? "ok" : "err") + '">' + esc(state.run.status) + '</i>' +
-      ' <span class="muted">외부 호출 0 · model_api_calls=0</span>';
-  }
-
-  function renderFlow() {
-    var topics = TOPICS.map(function (t) {
-      return '<button class="chip-btn' + (state.topic === t.key ? " on" : "") + '" type="button" data-topic="' + t.key + '" aria-pressed="' + (state.topic === t.key) + '">' + esc(t.label) + '</button>';
+  // ---------- links ----------
+  function renderLinks() {
+    $("links").innerHTML = CHAPTER.links.map(function (l) {
+      return '<a href="' + esc(l.href) + '" target="_blank" rel="noopener">' + esc(l.label) + '</a>';
     }).join("");
-    $("topics").innerHTML = topics;
-
-    var html = '<div class="prior"><strong>이전 챕터에서 이미 되어 있는 것</strong>' +
-      '<span>PDF 적재 · 청킹 · 검색 · 근거 · 답변 흐름은 Chapter 01에서 구현했습니다. 이번 흐름은 그 위에 LangChain 체인을 얹는 자리입니다.</span></div>';
-
-    PHASES.forEach(function (ph, pi) {
-      var items = NODES.map(function (n, i) { return { n: n, i: i }; })
-        .filter(function (x) { return x.n.phase === ph.key && topicOk(x.n); });
-      if (items.length === 0) return;
-      html += '<section class="phase ' + (ph.key === "external" ? "ext" : "") + '">' +
-        '<header><span class="pno">' + (ph.key === "external" ? "·" : (pi + 1)) + '</span>' +
-        '<div><h3>' + esc(ph.name) + '</h3><span class="where">' + esc(ph.where) + '</span></div></header>' +
-        '<ol class="chain">';
-      items.forEach(function (x) {
-        var st = stateOf(x.n);
-        html += '<li><button class="step ' + st + (x.i === state.sel ? " sel" : "") + (x.n.branch ? " br" : "") + '" type="button" data-i="' + x.i + '" aria-current="' + (x.i === state.sel) + '">' +
-          '<span class="node-dot ' + st + '">' + (x.n.branch ? "◇" : "") + '</span>' +
-          '<span class="nm">' + esc(x.n.name) + '</span>' +
-          '<span class="tag">' + esc(x.n.area) + '</span>' +
-        '</button></li>';
-      });
-      html += '</ol></section>';
-    });
-    $("flow").innerHTML = html || '<p class="muted">이 주제에 해당하는 단계가 없습니다.</p>';
   }
 
-  // ---------- detail + position (right) ----------
-  function renderDetail() {
-    var n = NODES[state.sel];
-    var st = stateOf(n);
-    var stLabel = st === "run" ? '<i class="chip ok">이번 실행에서 함</i>' :
-      st === "err" ? '<i class="chip err">여기서 실패</i>' :
-      '<i class="chip off">이번 실행에서는 건너뜀</i>';
-    var t = traceText(n);
-    var pi = phaseIndex(n.phase);
-    var segs = PHASES.map(function (p, i) {
-      var cls = i === pi ? "seg cur" : (i < pi ? "seg past" : "seg");
-      return '<div class="' + cls + '" title="' + esc(p.name) + '"><span>' + (i + 1) + '</span></div>';
-    }).join("");
-    var codeHtml = n.code ? '<div class="label">실제 코드 (실습 기준)</div><pre class="code">' + esc(n.code) + '</pre>' : "";
-    var traceHtml = t ? '<div class="label">이번 실행에서 주고받은 값</div><pre class="out">' + esc(t) + '</pre>' : "";
-
-    $("detail").innerHTML =
-      '<p class="kicker">' + esc(PHASES[pi].name) + ' · ' + esc(PHASES[pi].where) + '</p>' +
-      '<h2>' + esc(n.name) + '</h2>' +
-      '<div class="chips"><i class="chip tagc">' + esc(n.area) + '</i>' + stLabel + (n.branch ? '<i class="chip warn">분기</i>' : '') + '</div>' +
-      '<p class="desc">' + esc(n.desc) + '</p>' +
-      codeHtml + traceHtml +
-      '<div class="where-box">' +
-        '<div class="wb-top"><span>전체 ' + NODES.length + '단계 중</span><strong>' + (state.sel + 1) + '번째</strong></div>' +
-        '<div class="track" aria-label="요청이 지나가는 순서">' + segs + '</div>' +
-        '<div class="track-labels">' + PHASES.slice(0, 7).map(function (p) { return '<span>' + esc(p.name) + '</span>'; }).join("") + '</div>' +
-        '<div class="btns"><button class="btn" type="button" id="d-prev"' + (state.sel === 0 ? " disabled" : "") + '>이전</button>' +
-        '<button class="btn primary" type="button" id="d-next"' + (state.sel === NODES.length - 1 ? " disabled" : "") + '>다음</button></div>' +
-      '</div>';
-
-    $("scen-note").textContent = "시나리오: " + scenarioOf(state.scen).label;
-    var runs = NODES.filter(function (x) { return stateOf(x) !== "skip"; }).length;
-    $("run-count").textContent = "이번 실행 " + runs + " / " + NODES.length + "단계";
-  }
-
+  // ---------- controls ----------
   function renderAll() {
-    renderRun();
+    renderTop();
+    renderBlocks();
     renderFlow();
     renderDetail();
+    $("scen-note").textContent = "시나리오: " + scenarioOf(state.scen).label;
+    var runs = NODES.filter(function (x) { return stateOf(x) !== "skip"; }).length;
+    $("run-count").textContent = "이번 실행: " + runs + " / " + NODES.length + "단계";
   }
 
-  function select(i) {
+  function goto(i) {
     if (i < 0 || i >= NODES.length) return;
-    state.sel = i;
+    state.cur = i;
+    state.view = "node";
+    state.block = NODES[i].block || null;
     renderAll();
-    var cur = document.querySelector("#flow .sel");
-    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" });
+  }
+  function pickBlock(id) {
+    if (state.block === id && state.view === "block") { state.view = "node"; state.block = null; renderAll(); return; }
+    state.block = id;
+    state.view = "block";
+    var first = NODES.findIndex(function (n) { return n.block === id; });
+    if (first !== -1) state.cur = first;
+    renderAll();
+  }
+  function togglePlay() {
+    state.playing = !state.playing;
+    if (state.playing) {
+      timer = setInterval(function () {
+        if (state.cur >= NODES.length - 1) { togglePlay(); return; }
+        goto(state.cur + 1);
+      }, 1100);
+    } else {
+      clearInterval(timer);
+    }
+    renderTop();
   }
 
   // ---------- wiring ----------
-  var scenSel = $("scen");
-  scenSel.innerHTML = SCENARIOS.map(function (s) {
-    return '<option value="' + s.key + '">' + esc(s.label) + '</option>';
-  }).join("");
-  scenSel.value = state.scen;
-  scenSel.addEventListener("change", function () {
-    state.scen = scenSel.value;
-    state.run = null;
-    renderAll();
-  });
+  var scen = $("scen");
+  scen.innerHTML = SCENARIOS.map(function (s) { return '<option value="' + s.key + '">' + esc(s.label) + '</option>'; }).join("");
+  scen.value = state.scen;
+  scen.addEventListener("change", function () { state.scen = scen.value; state.run = null; renderAll(); });
 
   $("q").value = state.q;
   $("q").addEventListener("input", function () { state.q = $("q").value; });
-  $("run").addEventListener("click", function () {
-    state.q = $("q").value;
-    state.run = runFixture();
-    renderAll();
-  });
+  $("run").addEventListener("click", function () { state.q = $("q").value; state.run = runFixture(); renderAll(); });
 
-  $("topics").addEventListener("click", function (ev) {
-    var b = ev.target.closest("[data-topic]");
-    if (!b) return;
-    state.topic = b.dataset.topic;
-    renderFlow();
-  });
+  $("first").addEventListener("click", function () { goto(0); });
+  $("prev").addEventListener("click", function () { goto(state.cur - 1); });
+  $("next").addEventListener("click", function () { goto(state.cur + 1); });
+  $("play").addEventListener("click", togglePlay);
+
   $("flow").addEventListener("click", function (ev) {
-    var b = ev.target.closest("[data-i]");
-    if (b) select(Number(b.dataset.i));
+    var g = ev.target.closest("[data-i]");
+    if (g) goto(Number(g.dataset.i));
+  });
+  $("flow").addEventListener("keydown", function (ev) {
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    var g = ev.target.closest("[data-i]");
+    if (g) { ev.preventDefault(); goto(Number(g.dataset.i)); }
+  });
+  $("blocks").addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-block]");
+    if (b) pickBlock(b.dataset.block);
   });
   $("detail").addEventListener("click", function (ev) {
-    if (ev.target.id === "d-prev") select(state.sel - 1);
-    if (ev.target.id === "d-next") select(state.sel + 1);
+    var g = ev.target.closest("[data-goto]");
+    if (g) { goto(Number(g.dataset.goto)); return; }
+    var b = ev.target.closest("[data-block]");
+    if (b) pickBlock(b.dataset.block);
   });
   document.addEventListener("keydown", function (ev) {
     if (/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName)) return;
-    if (ev.key === "ArrowDown" || ev.key === "ArrowRight") { select(state.sel + 1); ev.preventDefault(); }
-    if (ev.key === "ArrowUp" || ev.key === "ArrowLeft") { select(state.sel - 1); ev.preventDefault(); }
+    if (ev.key === "ArrowDown" || ev.key === "ArrowRight") { goto(state.cur + 1); ev.preventDefault(); }
+    if (ev.key === "ArrowUp" || ev.key === "ArrowLeft") { goto(state.cur - 1); ev.preventDefault(); }
   });
 
-  // links
-  $("links").innerHTML = Object.keys(CHAPTER.links).map(function (k) {
-    var l = CHAPTER.links[k];
-    return '<a href="' + esc(l.href) + '" target="_blank" rel="noopener">' + esc(l.label) + '</a>';
-  }).join("");
-
-  renderBlocks();
+  renderLinks();
   renderKmap();
   renderAll();
 })();

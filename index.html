@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chapter 02 · LangChain Model·LCEL 아키텍처 탐색기</title>
-<meta name="description" content="Chapter 02 LangChain 학습 탐색기. 요청이 화면에서 LangChain 체인을 거쳐 다시 화면으로 돌아오는 흐름을 노드로 따라가고, 전체 아키텍처와 지식지도 속 현재 위치를 함께 보여준다. 외부 호출 0.">
+<meta name="description" content="Chapter 02 LangChain 탐색기. 요청 한 번이 화면에서 LangChain 체인을 거쳐 다시 화면으로 돌아오는 실행 흐름을 번호 순서로 따라가고, 강의 빌딩블록과 서로 연결해서 본다. 외부 호출 0.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -13,70 +13,84 @@
 <body>
 
 <header class="top">
-  <div class="wrap top-in">
-    <div>
-      <p class="eyebrow">Advanced RAG · Chapter 02 · 실행은 FIXTURE(외부 호출 0)</p>
+  <div class="wrap">
+    <p class="eyebrow">Advanced RAG · Chapter 02 · 실행은 FIXTURE (외부 호출 0)</p>
+    <div class="top-row">
       <h1>LangChain Model · LCEL 아키텍처 탐색기</h1>
+      <nav class="links" id="links" aria-label="참고 링크"></nav>
     </div>
-    <nav class="links" id="links" aria-label="참고 링크"></nav>
   </div>
 </header>
 
-<main class="wrap">
-
-  <section class="block" aria-labelledby="h-blocks">
-    <div class="block-head">
-      <h2 id="h-blocks">전체 아키텍처 빌딩블록</h2>
-      <p class="muted">네 묶음으로 나눠 봅니다. 파란 표시는 이전 챕터에서 이미 한 것, 주황은 지금 배우는 것, 회색은 뒤 챕터입니다. 아래 칩은 구현 상태와 실행 상태입니다.</p>
+<div class="bar" role="toolbar" aria-label="실행 조작">
+  <div class="wrap bar-in">
+    <div class="ctl">
+      <label for="scen">시나리오</label>
+      <select id="scen"></select>
     </div>
-    <div class="bg" id="blocks"></div>
-  </section>
-
-  <section class="block" aria-labelledby="h-map">
-    <div class="block-head">
-      <h2 id="h-map">지식지도</h2>
-      <p class="muted">강의가 이어지는 순서입니다. 지금 위치는 주황색 카드입니다.</p>
+    <div class="ctl steps">
+      <button class="btn" id="first" type="button" aria-label="처음으로">처음</button>
+      <button class="btn" id="prev" type="button" aria-label="이전 단계">이전</button>
+      <button class="btn" id="play" type="button">자동 재생</button>
+      <button class="btn primary" id="next" type="button" aria-label="다음 단계">다음</button>
     </div>
-    <div class="kmap" id="kmap"></div>
-  </section>
+    <div class="ctl where">
+      <span class="count" id="step-count"></span>
+      <span class="name" id="step-name"></span>
+    </div>
+  </div>
+</div>
 
-  <section class="block split" aria-labelledby="h-flow">
-    <div class="col-left">
-      <div class="block-head">
-        <h2 id="h-flow">요청 한 번이 지나가는 길</h2>
-        <p class="muted">질문 하나가 화면에서 출발해 LangChain 체인을 거쳐 다시 화면으로 돌아옵니다. 단계를 누르면 오른쪽에 자세히 보입니다.</p>
+<main class="wrap layout">
+
+  <section class="col-left" aria-labelledby="h-flow">
+    <div class="block-head">
+      <h2 id="h-flow">실행 흐름</h2>
+      <p class="muted">요청이 위에서 아래로, 왼쪽에서 오른쪽으로 지나갑니다. 번호는 실행 순서이고, 상자를 누르면 오른쪽에 자세히 나옵니다.</p>
+    </div>
+    <div class="runbox">
+      <div class="askrow">
+        <label for="q" class="visually">질문</label>
+        <textarea id="q" rows="2" spellcheck="false"></textarea>
+        <button class="btn primary" id="run" type="button">실행</button>
       </div>
-
-      <div class="runbox">
-        <div class="runrow">
-          <label for="scen">시나리오</label>
-          <select id="scen"></select>
-        </div>
-        <div class="askrow">
-          <label for="q" class="visually">질문</label>
-          <textarea id="q" rows="2" spellcheck="false"></textarea>
-          <button class="btn primary" id="run" type="button">실행</button>
-        </div>
-        <p class="hint">합성 자료에 있는 질문: "안전대 실제 수량", "안전대 필요 수량"</p>
-        <div id="run-status" class="status" aria-live="polite"></div>
-      </div>
-
-      <div class="topics" id="topics" role="group" aria-label="주제로 거르기"></div>
+      <p class="hint">합성 자료에 있는 질문: "안전대 실제 수량", "안전대 필요 수량"</p>
+      <div id="run-status" class="status" aria-live="polite"></div>
+    </div>
+    <div class="flow-card">
       <div id="flow" class="flow"></div>
     </div>
-
-    <aside class="col-right" aria-label="선택한 단계와 위치">
-      <div class="sticky">
-        <div class="panel detail" id="detail" aria-live="polite"></div>
-        <div class="meta-line">
-          <span id="scen-note" class="muted"></span>
-          <span id="run-count" class="muted"></span>
-        </div>
-      </div>
-    </aside>
+    <p class="legend muted">
+      <i class="lg run"></i>실행 <i class="lg off"></i>이번에는 안 함 <i class="lg err"></i>실패 지점 <i class="lg hl"></i>선택한 블록과 맞물림
+    </p>
   </section>
 
+  <aside class="col-right" aria-label="강의 블록과 선택한 단계">
+    <section class="panel">
+      <div class="block-head">
+        <h2>강의 빌딩블록</h2>
+        <p class="muted">이전 챕터에서 이미 한 것(파랑), 지금 배우는 것(주황), 뒤 챕터(회색)입니다. 블록을 누르면 왼쪽에서 맞물리는 단계가 강조됩니다.</p>
+      </div>
+      <div class="bg" id="blocks"></div>
+    </section>
+    <section class="panel detail-wrap">
+      <div id="detail" class="detail" aria-live="polite"></div>
+      <div class="meta-line">
+        <span id="scen-note" class="muted"></span>
+        <span id="run-count" class="muted"></span>
+      </div>
+    </section>
+  </aside>
+
 </main>
+
+<section class="wrap block" aria-labelledby="h-map">
+  <div class="block-head">
+    <h2 id="h-map">지식지도</h2>
+    <p class="muted">강의가 이어지는 순서입니다. 지금 위치는 주황색 카드입니다.</p>
+  </div>
+  <div class="kmap" id="kmap"></div>
+</section>
 
 <footer class="wrap foot">
   <p>교육용 합성 자료입니다. 실제 PDF나 개인정보를 쓰지 않습니다. 실행 결과 기준은 mode=FIXTURE, model_api_calls=0입니다.</p>
