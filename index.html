@@ -6,7 +6,7 @@
 <title>Architecture Explorer · Advanced RAG</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="description" content="Architecture Explorer — Advanced RAG 강의 탐색기. 튜터님 Architecture Explorer의 공개 데이터를 그대로 불러와 실행 흐름, 빌딩블록, 검증 상태를 보여 주고, 강의 지식지도로 챕터 사이 연결을 보여 준다. 외부 서비스 호출 없음.">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 
@@ -32,6 +32,7 @@
       <span class="field-l" id="mode-l">모드</span>
       <div class="seg" id="modes" role="radiogroup" aria-labelledby="mode-l"></div>
       <span class="mode-note" id="mode-note"></span>
+      <button type="button" class="ghost cmp-btn" id="open-compare" aria-pressed="false" title="같은 경로의 두 모드를 나란히 놓고, 한쪽에서만 실행되는 상자를 보여 줘요">모드 비교</button>
     </div>
     <div class="field">
       <span class="field-l" id="scen-l">시나리오</span>
@@ -59,11 +60,14 @@
 <main id="explorer" class="layout">
   <section class="pane pane-flow" aria-labelledby="h-flow">
     <div class="resume" id="resume" role="status" hidden></div>
+    <section class="missions" id="missions" aria-label="학습 미션" hidden></section>
     <div class="block-strip" id="block-strip" aria-label="이번 챕터 빌딩블록"></div>
-    <nav class="learn-path" id="learn-path" aria-label="추천 학습 순서" hidden></nav>
-    <div class="block-strip lesson-strip" id="lesson-strip" aria-label="강의안에서 찾기" hidden></div>
+        <div class="block-strip lesson-strip" id="lesson-strip" aria-label="강의안에서 찾기" hidden></div>
 
     <div id="flow-area">
+      <section class="compare" id="compare" aria-label="모드 비교" hidden></section>
+      <div class="branch" id="branch" hidden></div>
+      <div class="dock" id="dock">
       <div class="pane-head">
         <h2 id="h-flow">실제 실행 흐름</h2>
         <div class="player" role="group" aria-label="단계별 보기">
@@ -73,22 +77,18 @@
           <button type="button" class="ic" id="p-next" title="다음 단계" aria-label="다음 단계">▶</button>
           <div class="speed" id="p-speed" role="radiogroup" aria-label="재생 속도"><button type="button" role="radio" aria-checked="false" data-speed="0.5">0.5×</button><button type="button" role="radio" aria-checked="true" data-speed="1">1×</button><button type="button" role="radio" aria-checked="false" data-speed="2">2×</button></div>
           <span class="step-count" id="p-count"></span>
+          <span class="key-hint" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> 키로 이동</span>
           <button type="button" class="ghost quiz-btn" id="p-quiz" aria-pressed="false" title="다음 단계에 일할 상자를 먼저 골라 보고 정답을 확인해요">다음 단계 맞히기</button>
         </div>
         <div class="vtoggle" role="group" aria-label="보기 방식">
           <button type="button" id="v-flow" aria-pressed="true">흐름도</button>
           <button type="button" id="v-list" aria-pressed="false">단계 목록</button>
         </div>
-        <div class="view-opts" role="group" aria-label="보기 옵션">
-          <label class="tog" title="함수가 일을 마치고 결과를 부른 쪽에 돌려주는 흐름입니다. 끄면 실선(부르기·값 넘기기)만 남습니다."><input type="checkbox" id="show-ret" checked> 결과 돌려주기 선 <span class="muted">(점선)</span></label>
-          <label class="tog"><input type="checkbox" id="hide-skip"> 이번에 실행 안 된 상자 숨기기</label>
-          <button type="button" class="ghost" id="fold-all">안쪽 모두 펼치기</button>
-        </div>
       </div>
       <div class="timeline" id="timeline" role="group"></div>
-      <div class="branch" id="branch" hidden></div>
       <p class="step-line" id="step-line" aria-live="polite"></p>
       <div class="quiz-bar" id="quiz-bar" role="status" aria-live="polite" hidden></div>
+      </div>
       <div class="flow-wrap" id="flow-wrap">
         <div id="flow"></div>
         <div class="lane-heads" id="lane-heads" aria-hidden="true"></div>
@@ -102,6 +102,7 @@
           <button type="button" class="tb tb-txt" id="z-fit" title="흐름 전체가 보이게">화면 맞춤</button>
           <span class="tb-sep" aria-hidden="true"></span>
           <button type="button" class="tb tb-txt" id="tb-memo" aria-pressed="false" title="메모 (M) — 흐름도 위 원하는 자리를 누르면 메모가 붙습니다. 이 브라우저에만 저장돼요"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z"/><path d="M15 3v6h6"/></svg>메모</button>
+          <button type="button" class="tb" id="tb-fs" aria-pressed="false" aria-label="전체 화면" title="전체 화면 (F) — 흐름도와 설명만 크게. Esc로 돌아와요"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fs-in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
           <button type="button" class="tb" id="tb-more" aria-label="더 보기" aria-haspopup="menu" aria-expanded="false" title="메모 내보내기·불러오기, 처음 안내"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
         </div>
         <div class="pins" id="pins"></div>
@@ -117,7 +118,14 @@
         <p class="canvas-hint" aria-hidden="true">휠 이동 · Shift+휠 좌우 · Ctrl/⌘+휠 확대 · 스페이스+끌기 · M 메모</p>
       </div>
       <div class="step-list" id="step-list" hidden></div>
-      <ul class="legend" id="legend"></ul>
+      <div class="flow-foot" id="flow-foot">
+        <div class="view-opts" role="group" aria-label="보기 옵션">
+          <label class="tog" title="함수가 일을 마치고 결과를 부른 쪽에 돌려주는 흐름입니다. 끄면 실선(부르기·값 넘기기)만 남습니다."><input type="checkbox" id="show-ret" checked> 결과 돌려주기 선 <span class="muted">(점선)</span></label>
+          <label class="tog"><input type="checkbox" id="hide-skip"> 이번에 실행 안 된 상자 숨기기</label>
+          <button type="button" class="ghost" id="fold-all">안쪽 모두 펼치기</button>
+        </div>
+        <ul class="legend" id="legend"></ul>
+      </div>
     </div>
 
     <section id="blocks-full" class="blocks-full" hidden aria-labelledby="h-blocks">
@@ -131,6 +139,7 @@
   </section>
 
   <aside class="pane drawer" id="drawer" aria-label="자세히" hidden>
+    <div class="dw-grip" id="dw-grip" role="separator" aria-orientation="vertical" aria-label="자세히 패널 폭 조절 (←/→)" tabindex="0" title="끌어서 패널 폭 바꾸기"></div>
     <div class="drawer-head"><span class="kicker">자세히</span><button type="button" class="ic" id="drawer-close" aria-label="닫기">✕</button></div>
     <div id="detail" class="detail" aria-live="polite"></div>
   </aside>
@@ -171,7 +180,7 @@
   <a href="https://github.com/zciop-nk/edu" target="_blank" rel="noopener">이 페이지 저장소</a>
 </footer>
 
-<script src="kmap.js?v=18"></script>
-<script src="app.js?v=18"></script>
+<script src="kmap.js?v=19"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>

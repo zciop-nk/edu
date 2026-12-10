@@ -36,7 +36,7 @@
 
   // ---------- 상태 ----------
   var S = { chapters: [], ch: "ch02", view: "explorer", pipe: null, mode: null, scen: null, step: 0, fold: {}, showRet: true, blockView: "focus",
-    node: null, block: null, lesson: null, speed: 1, dtab: "sum", quiz: false, quizMsg: null, quizTry: 0, score: { ok: 0, n: 0 }, listView: false, bsOpen: false, zoom: 1, tx: 40, ty: 46, tool: "select", hideSkip: false, playing: false, more: false, focus: "ch02", mapSel: null };
+    node: null, block: null, lesson: null, speed: 1, dtab: "sum", quiz: false, quizMsg: null, quizTry: 0, score: { ok: 0, n: 0 }, listView: false, bsOpen: false, cmp: null, diff: null, fs: false, zoom: 1, tx: 40, ty: 46, tool: "select", hideSkip: false, playing: false, more: false, focus: "ch02", mapSel: null };
   // 블록 전용 새 창(?win=blocks)인지, 두 창을 잇는 채널
   var WIN = /(?:^|[?&])win=blocks(?:&|$)/.test(location.search) ? "blocks" : null;
   var chan = ("BroadcastChannel" in window) ? new BroadcastChannel("edu-explorer") : null;
@@ -231,17 +231,14 @@
     var ext = extTotal(s);
     $("st-chips").innerHTML =
       '<i class="chip ' + oc.cls + '">' + esc((o.http_status ? "HTTP " + o.http_status + " · " : "") + (o.result || "")) + '</i>' +
-      (o.chain && o.chain !== "-" ? '<i class="chip">chain ' + esc(o.chain) + '</i>' : "") +
-      '<i class="chip ' + (ext ? "warn" : "") + '" title="' + esc(extDetail(s)) + '">외부 호출 ' + ext + '회</i>' +
-      '<i class="chip off" title="' + esc(D.release.notes) + '">정적 시각화</i>';
+      '<i class="chip ' + (ext ? "warn" : "") + '" title="' + esc(extDetail(s)) + '">외부 호출 ' + ext + '회</i>';
     $("st-desc").textContent = s.description;
     $("st-desc").hidden = !S.more;
     $("st-more").innerHTML = (S.more ? "설명 접기" : "시나리오 설명") + '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
     $("st-more").setAttribute("aria-expanded", S.more);
     var v = D.release.verification, pass = v.filter(function (x) { return x.status === "PASS"; }).length;
-    $("open-verify").innerHTML = '<span class="vb pass">✓ 검증 통과 ' + pass + '</span><span class="vb warn">! 미검증 ' + (v.length - pass) + '</span>' +
-      '<span class="vb-go">검증 상태 보기 ›</span>';
-    $("open-verify").title = D.release.release_id + " · " + D.release.release_status + " — 항목별 검증 결과를 엽니다";
+    $("open-verify").innerHTML = '이 데이터에 대해 <span class="vb-n">검증 ' + pass + ' / ' + v.length + '</span>';
+    $("open-verify").title = "데이터 출처와 항목별 검증 결과 (" + D.release.release_id + " · " + D.release.release_status + ")";
   }
 
   // ---------- 실행 흐름 (중첩 노드) ----------
@@ -419,7 +416,7 @@
         (errTargets[id] ? " err" : "") + (S.node === id ? " sel" : "") + (curEnds.indexOf(id) !== -1 ? " step" : "") +
         (selBlock && blocksOfOcc(o).indexOf(selBlock) !== -1 ? " hl" : "") +
         (S.lesson && lessonTokens(sym.lesson_ref).indexOf(S.lesson) !== -1 ? " lz" : "") +
-        (sym.kind === "DECISION" ? " dec" : "") + (sym.kind === "EXTERNAL_SERVICE" ? " ext" : "");
+        (sym.kind === "DECISION" ? " dec" : "") + (sym.kind === "EXTERNAL_SERVICE" ? " ext" : "") + (S.diff && S.diff[id] ? " df" : "");
       var num = first[id], bw = num ? (num > 9 ? 26 : 20) : 0, PX = 12;
       var fw = folded ? 84 : 60, fx = p.x + p.w - 12 - fw, fy = p.y + 11;
       var name = fitText(o.label, p.w - PX * 2 - (nk ? fw + 8 : 0), p.hasKids ? 700 : 600, 14);
@@ -453,13 +450,13 @@
     if (cur && curEdge) {
       var f = D.occ[curEdge.from], t = D.occ[curEdge.to], rt = curEdge.direction === "RETURN";
       var br = branchInfo();
-      $("step-line").innerHTML = '<span class="sl-n">' + cur + '</span><span class="sl-body"><span class="sl-s">' + (br && br.at === cur ? '<i class="br-tag">갈림길</i>' : "") + stepSentence(curEdge) + '</span>' +
+      $("step-line").innerHTML = '<span class="sl-n">' + cur + '</span><span class="sl-body"><span class="sl-s" title="' + esc(stepSentence(curEdge).replace(/<[^>]+>/g, "")) + '">' + (br && br.at === cur ? '<i class="br-tag">갈림길</i>' : "") + stepSentence(curEdge) + '</span>' +
         '<span class="sl-m">' + stepMeta(curEdge) + '</span></span>';
     } else {
       $("step-line").innerHTML = '<span class="sl-body"><span class="sl-s muted">상자 왼쪽 위 숫자가 실행 순서예요. ▶ 재생이나 → 키로 한 단계씩 따라가고, 상자를 누르면 설명이 열려요.</span></span>';
     }
     $("p-play").textContent = S.playing ? "❚❚ 정지" : "▶ 재생";
-    renderBranch(); renderQuiz(); renderMinimap(); renderPath();
+    renderBranch(); renderQuiz(); renderMinimap(); renderMissions(); renderCompare(true);
     if (S.listView) renderStepList();
   }
 
@@ -513,25 +510,174 @@
     var a = seenAll(), k = S.ch + "|" + sc.scenario_id; if (a[k]) return;
     a[k] = Date.now(); try { localStorage.setItem(SEEN_KEY, JSON.stringify(a)); } catch (e) {}
   }
-  function learnPath() {
-    var modes = modesFor(S.pipe), base = modes.indexOf(D.flow.default_mode) !== -1 ? D.flow.default_mode : modes[0], out = [];
-    function add(x, m) { if (x && !out.some(function (y) { return y.s.scenario_id === x.scenario_id; })) out.push({ s: x, m: m }); }
-    add(defaultScenario(S.pipe, base), base);
-    scenariosOf(S.pipe, base).slice().sort(function (a, b) { return GRP_ORDER.indexOf(outcome(a).grp) - GRP_ORDER.indexOf(outcome(b).grp); }).forEach(function (x) { add(x, base); });
-    modes.forEach(function (m) { if (m !== base) add(defaultScenario(S.pipe, m), m); });
+  // ---------- 학습 미션: 튜터님 권장 학습 순서 6단계 (진행 기록은 이 브라우저에만) ----------
+  var MS_KEY = "edu-mission-v1";
+  var CHECK = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+  function msAll() { try { return JSON.parse(localStorage.getItem(MS_KEY)) || {}; } catch (e) { return {}; } }
+  function msGet() { var m = msAll()[S.ch] || {}; m.done = m.done || {}; m.code = m.code || []; m.cur = m.cur || 1; return m; }
+  function msSave(m) { var a = msAll(); a[S.ch] = m; try { localStorage.setItem(MS_KEY, JSON.stringify(a)); } catch (e) {} }
+  function msDone(n) { var m = msGet(); if (m.done[n]) return; m.done[n] = Date.now(); msSave(m); renderMissions(); }
+  function msCode(symId) {
+    var m = msGet(); if (m.code.indexOf(symId) !== -1) return;
+    m.code.push(symId); msSave(m); if (m.code.length >= 3) msDone(5); else renderMissions();
+  }
+  function mainPipe() { var p = D.flow.pipelines.filter(function (x) { return x.kind === "MAIN"; })[0] || D.flow.pipelines[0]; return p.pipeline_id; }
+  function coreBlock() { return D.blocks.blocks.filter(function (b) { return b.learning_state === "CURRENT"; })[0] || null; }
+  function isExtReq(e) { return /^(EXTERNAL_REQUEST|DB_CONNECT|DB_QUERY)$/.test(e.kind); }
+  function extGroups() {
+    var sc = scen(), g = [], by = {};
+    sc.edge_ids.forEach(function (id, i) {
+      var e = D.edge[id]; if (!e || !isExtReq(e) || !D.occ[e.to]) return;
+      var k = D.occ[e.to].label.replace(/\s*[①-⑳].*$/, "").trim();
+      if (!by[k]) { by[k] = { k: k, steps: [] }; g.push(by[k]); }
+      by[k].steps.push(i + 1);
+    });
+    return g;
+  }
+  function errScens() {
+    var mp = mainPipe(), base = D.flow.default_mode;
+    return scenariosOf(mp, base).filter(function (x) { return outcome(x).grp !== "정상"; })
+      .sort(function (a, b) { return GRP_ORDER.indexOf(outcome(a).grp) - GRP_ORDER.indexOf(outcome(b).grp); });
+  }
+  function missionList() {
+    var mp = mainPipe(), modes = modesFor(mp), core = coreBlock(), out = [];
+    out.push({ n: 1, t: "전체 흐름 보기" });
+    if (modes.indexOf("MOCK") !== -1 && modes.indexOf("FIXTURE") !== -1) out.push({ n: 2, t: "MOCK · FIXTURE 차이" });
+    if (core) out.push({ n: 3, t: core.label + " 블록 찾기" });
+    if (modes.indexOf("LIVE") !== -1) out.push({ n: 4, t: "LIVE 외부 연결" });
+    out.push({ n: 5, t: "GitHub 코드 열기" });
+    out.push({ n: 6, t: "단계별 · 오류 시나리오" });
     return out;
   }
-  function renderPath() {
-    var el = $("learn-path"), list = learnPath(), seen = seenAll();
-    if (list.length < 2 || WIN) { el.hidden = true; return; }
+  function goTo(pipe, mode, scenId) {
+    if (S.pipe !== pipe) { S.pipe = pipe; stageCache = null; treeCache = null; defaultFold(); }
+    var avail = modesFor(pipe); if (avail.indexOf(mode) === -1) mode = avail.indexOf(D.flow.default_mode) !== -1 ? D.flow.default_mode : avail[0];
+    S.mode = mode; S.scen = scenId || defaultScenario(pipe, mode).scenario_id;
+    S.step = 0; S.node = null; S.block = null; S.quizMsg = null; S.score = { ok: 0, n: 0 }; S.blockView = "focus"; stop(); memoUI = null;
+    renderExplorer(); fit();
+  }
+  function applyMission(n) {
+    var m = msGet(); m.cur = n; m.fold = false; msSave(m);
+    var mp = mainPipe(), dm = D.flow.default_mode, core = coreBlock();
+    if (n === 1) { S.cmp = null; goTo(mp, dm); }
+    else if (n === 2) { goTo(mp, "FIXTURE"); openCompare(["MOCK", "FIXTURE"]); }
+    else if (n === 3) {
+      S.cmp = null; goTo(mp, dm);
+      if (core) { D.flow.occurrences.forEach(function (o) { if (o.pipeline_id === S.pipe && blocksOfOcc(o).indexOf(core.block_id) !== -1) reveal(o.occurrence_id); }); selectBlock(core.block_id, false); fit(); }
+    }
+    else if (n === 4) { S.cmp = null; goTo(mp, "LIVE"); }
+    else if (n === 5) { S.dtab = "code"; renderDetail(); renderMissions(); }
+    else if (n === 6) { S.cmp = null; var es = errScens()[0]; goTo(mp, dm, es ? es.scenario_id : null); }
+  }
+  function msCheck() {
+    if (!D) return;
+    var sc = scen(), N = sc.edge_ids.length;
+    if (N && S.step >= N && sc.pipeline_id === mainPipe()) msDone(outcome(sc).grp === "정상" ? 1 : 6);
+    if (S.mode === "LIVE" && S.step) { var e = D.edge[sc.edge_ids[S.step - 1]]; if (e && isExtReq(e)) msDone(4); }
+    var core = coreBlock();
+    if (core && S.node && D.occ[S.node] && blocksOfOcc(D.occ[S.node]).indexOf(core.block_id) !== -1) msDone(3);
+  }
+  function msGuide(n, m) {
+    var mp = mainPipe(), sc = scen(), N = sc.edge_ids.length, onMain = S.pipe === mp, html = "", acts = "";
+    var stepBtn = function (k) { return '<button type="button" class="ms-step" data-step="' + k + '">' + k + '</button>'; };
+    if (n === 1) {
+      html = '질문을 보내고 화면에 답이 뜨기까지를 처음부터 끝까지 따라가 봐요. 흐름도 위 <b>구간 카드 ' + stages().stg.length + '개</b>가 그 순서예요. ▶ 재생(2× 추천)이나 → 키로 마지막 단계까지 가면 완료돼요.';
+      acts = onMain ? '<span class="ms-prog">' + (S.step || 0) + ' / ' + N + '단계</span>' : "";
+    } else if (n === 2) {
+      html = '<b>MOCK</b>은 검색·모델 없이 화면과 API 계약만 확인하고, <b>FIXTURE</b>는 합성 근거와 가짜 모델로 LCEL 체인을 끝까지 실행해요. 비교 표에서 한쪽에만 있는 상자를 눌러 보세요.';
+      acts = '<button type="button" class="btn sm" data-ms-act="cmp">' + (S.cmp ? "모드 비교 닫기" : "모드 비교 열기") + '</button>';
+    } else if (n === 3) {
+      var core = coreBlock(), occs = D.flow.occurrences.filter(function (o) { return o.pipeline_id === S.pipe && blocksOfOcc(o).indexOf(core.block_id) !== -1; })
+        .sort(function (a, b) { return a.order - b.order; });
+      html = '오늘 새로 배우는 <b>' + esc(core.label) + '</b> 블록이 쓰이는 상자 ' + occs.length + '개가 흐름도에서 주황 테두리로 강조돼요. 하나를 눌러 무엇을 받고 무엇을 내보내는지 확인해 보세요.';
+      acts = occs.slice(0, 8).map(function (o) { return '<button type="button" class="ms-occ" data-occ="' + o.occurrence_id + '">' + esc(shortName(o.label)) + '</button>'; }).join("");
+    } else if (n === 4) {
+      if (S.mode !== "LIVE" || !onMain) {
+        html = 'LIVE는 실제 Embedding · Supabase · LLM을 부르는 경로를 코드 기준으로 보여 줘요(이 사이트가 실제로 부르지는 않아요).';
+        acts = '<button type="button" class="btn sm primary" data-ms-act="live">LIVE로 바꾸기</button>';
+      } else {
+        var g = extGroups();
+        html = '이 시나리오는 외부 서비스를 <b>' + g.reduce(function (t, x) { return t + x.steps.length; }, 0) + '번</b> 불러요. 단계 번호를 누르면 그 호출로 가요. 흐름도 오른쪽 <b>C 외부 서비스</b> 칸으로 선이 넘어가는 곳이에요.';
+        acts = g.map(function (x) { return '<span class="ms-ext"><b>' + esc(x.k) + '</b>' + x.steps.map(stepBtn).join("") + '</span>'; }).join("");
+      }
+    } else if (n === 5) {
+      html = '상자를 누르면 오른쪽 설명의 <b>코드·검증</b> 탭에서 GitHub 코드를 열 수 있어요. 강의 시점 커밋에 고정된 링크라 그때 코드 그대로 열려요. 함수 3개의 코드를 열어 보세요.';
+      acts = '<span class="ms-prog">' + Math.min(3, m.code.length) + ' / 3개</span>';
+    } else if (n === 6) {
+      var seen = seenAll();
+      html = '오류·보류 시나리오를 하나 골라 끝까지 보세요. <b>갈림길</b> 표시가 정상 답변과 처음 달라지는 단계를 알려 줘요. 재생 막대의 <b>다음 단계 맞히기</b>로 스스로 따라가 봐도 좋아요.';
+      acts = errScens().map(function (x) {
+        var oc = outcome(x), on = x.scenario_id === S.scen, ok = seen[S.ch + "|" + x.scenario_id];
+        return '<button type="button" class="ms-scen' + (on ? " on" : "") + '" data-ms-scen="' + x.scenario_id + '"' + (on ? ' aria-current="true"' : "") + ' title="' + esc(x.description || x.label) + '">' +
+          (ok ? CHECK : '<i class="oc ' + oc.cls + '" aria-hidden="true"></i>') + esc(x.label) + '<small>' + x.edge_ids.length + '단계</small></button>';
+      }).join("");
+    }
+    return '<p class="ms-text">' + html + '</p>' + (acts ? '<div class="ms-acts">' + acts + '</div>' : "");
+  }
+  function renderMissions() {
+    var el = $("missions");
+    if (WIN || !D) { el.hidden = true; return; }
+    var m = msGet(), list = missionList(), cur = list.filter(function (x) { return x.n === m.cur; })[0] || list[0];
+    var done = list.filter(function (x) { return m.done[x.n]; }).length, idx = list.indexOf(cur), next = list[idx + 1];
     el.hidden = false;
-    var done = list.filter(function (x) { return seen[S.ch + "|" + x.s.scenario_id]; }).length;
-    el.innerHTML = '<div class="lp-h"><b>추천 순서</b><span>끝까지 본 시나리오 ' + done + ' / ' + list.length + '</span></div><ol class="lp">' + list.map(function (x, i) {
-      var on = x.s.scenario_id === S.scen, ok = seen[S.ch + "|" + x.s.scenario_id], oc = outcome(x.s);
-      return '<li><button type="button" class="lp-b' + (on ? " on" : "") + (ok ? " seen" : "") + '" data-lp-mode="' + x.m + '" data-lp-scen="' + x.s.scenario_id + '"' + (on ? ' aria-current="true"' : "") +
-        ' title="' + esc(x.s.description || x.s.label) + '"><span class="lp-n">' + (ok ? '<svg width="12" height="12" viewBox="0 0 12 12" aria-label="끝까지 봄"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>' : i + 1) + '</span>' +
-        '<span class="lp-t"><span class="lp-l"><i class="oc ' + oc.cls + '" aria-hidden="true"></i>' + esc(x.s.label) + '</span><small>' + x.m + ' · ' + esc(oc.grp) + ' · ' + x.s.edge_ids.length + '단계</small></span></button></li>';
-    }).join("") + '</ol>';
+    el.innerHTML = '<div class="ms-h"><b>학습 미션</b><span>튜터님 권장 학습 순서 · 완료 ' + done + ' / ' + list.length + '</span>' +
+      '<button type="button" class="text-btn ms-fold" data-ms-act="fold" aria-expanded="' + !m.fold + '">' + (m.fold ? "안내 펼치기" : "안내 접기") +
+      '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button></div>' +
+      '<ol class="ms-list">' + list.map(function (x, i) {
+        var on = x.n === cur.n, ok = m.done[x.n];
+        return '<li><button type="button" class="ms-b' + (on ? " on" : "") + (ok ? " done" : "") + '" data-ms="' + x.n + '"' + (on ? ' aria-current="step"' : "") + '>' +
+          '<span class="ms-n">' + (ok ? CHECK : i + 1) + '</span><span class="ms-t">' + esc(x.t) + '</span></button></li>';
+      }).join("") + '</ol>' +
+      (m.fold ? "" : '<div class="ms-guide"><div class="ms-body"><p class="ms-k">' + (idx + 1) + '. ' + esc(cur.t) + (m.done[cur.n] ? ' <i class="ms-ok">완료</i>' : "") + '</p>' + msGuide(cur.n, m) + '</div>' +
+        (next ? '<button type="button" class="btn sm ms-next" data-ms="' + next.n + '">다음 미션 · ' + esc(next.t) + ' →</button>' : "") + '</div>');
+    var ol = el.querySelector(".ms-list"), on = el.querySelector(".ms-b.on");
+    if (ol && on && ol.scrollWidth > ol.clientWidth) ol.scrollLeft = on.parentNode.offsetLeft - ol.offsetLeft - 12;
+  }
+
+  // ---------- 모드 비교: 같은 경로의 두 모드 기본 시나리오를 나란히 ----------
+  var CMP_PAIRS = [["MOCK", "FIXTURE"], ["FIXTURE", "LIVE"], ["MOCK", "LIVE"]];
+  function openCompare(pair) {
+    var avail = modesFor(S.pipe);
+    var ok = function (p) { return p && avail.indexOf(p[0]) !== -1 && avail.indexOf(p[1]) !== -1; };
+    S.cmp = ok(pair) ? pair : CMP_PAIRS.filter(ok)[0] || null;
+    if (S.cmp && S.cmp[0] === "MOCK" && S.cmp[1] === "FIXTURE") msDone(2);
+    renderFlow(); sizeCanvas();
+    if (S.cmp) $("compare").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  function renderCompare(fromFlow) {
+    var el = $("compare"), btn = $("open-compare"), avail = D ? modesFor(S.pipe) : [];
+    var pairs = CMP_PAIRS.filter(function (p) { return avail.indexOf(p[0]) !== -1 && avail.indexOf(p[1]) !== -1; });
+    btn.hidden = !pairs.length; btn.setAttribute("aria-pressed", !!S.cmp);
+    if (S.cmp && !pairs.some(function (p) { return p.join() === S.cmp.join(); })) S.cmp = null;
+    var prevDiff = JSON.stringify(S.diff);
+    if (!S.cmp || WIN) { el.hidden = true; el.innerHTML = ""; S.diff = null; if (fromFlow && prevDiff !== "null") renderFlow(); return; }
+    var A = defaultScenario(S.pipe, S.cmp[0]), B = defaultScenario(S.pipe, S.cmp[1]);
+    var inA = {}, inB = {};
+    A.occurrence_ids.forEach(function (id) { inA[id] = 1; }); B.occurrence_ids.forEach(function (id) { inB[id] = 1; });
+    var onlyA = A.occurrence_ids.filter(function (id) { return !inB[id] && D.occ[id]; }), onlyB = B.occurrence_ids.filter(function (id) { return !inA[id] && D.occ[id]; });
+    var both = A.occurrence_ids.filter(function (id) { return inB[id]; }).length;
+    var d = S.mode === S.cmp[0] ? onlyA : S.mode === S.cmp[1] ? onlyB : [];
+    S.diff = {}; d.forEach(function (id) { S.diff[id] = 1; });
+    function col(mode, sc, only, other) {
+      var oc = outcome(sc), o = sc.outcome || {}, on = S.mode === mode && S.scen === sc.scenario_id;
+      return '<div class="cmp-col' + (on ? " on" : "") + '"><div class="cmp-top"><b>' + mode + '</b><span>' + esc(MODE_DESC[mode] || "") + '</span>' +
+        (on ? '<i class="cmp-now">지금 보는 흐름</i>' : '<button type="button" class="btn sm" data-cmp-go="' + mode + '">이 모드로 보기</button>') + '</div>' +
+        '<dl class="cmp-facts"><div><dt>단계</dt><dd>' + sc.edge_ids.length + '</dd></div><div><dt>실행 상자</dt><dd>' + sc.occurrence_ids.length + '</dd></div>' +
+        '<div><dt>외부 호출</dt><dd>' + extTotal(sc) + '</dd></div><div><dt>결과</dt><dd><i class="oc ' + oc.cls + '" aria-hidden="true"></i>' + esc(o.http_status ? "HTTP " + o.http_status : oc.grp) + '</dd></div></dl>' +
+        '<p class="cmp-l">' + mode + '에서만 실행되는 상자 <b>' + only.length + '</b>' + (on && only.length ? ' <span class="cmp-key">흐름도에 파란 점선</span>' : "") + '</p>' +
+        (only.length ? '<ul class="cmp-list">' + only.map(function (id) {
+          return '<li><button type="button" data-cmp-occ="' + id + '" data-cmp-mode="' + mode + '" title="' + esc(D.occ[id].label) + '">' + esc(shortName(D.occ[id].label)) + '<small>' + esc((laneLabel(D.occ[id].lane).match(/^[A-Z]/) || [""])[0]) + '</small></button></li>';
+        }).join("") + '</ul>' : '<p class="muted">없음 — ' + other + '의 상자를 모두 함께 써요</p>') + '</div>';
+    }
+    el.hidden = false;
+    el.innerHTML = '<div class="cmp-h"><b>모드 비교</b><span>같은 경로(' + esc((pipeline() || {}).label || S.pipe) + ')의 기본 시나리오 · 둘 다 실행되는 상자 ' + both + '개</span>' +
+      (pairs.length > 1 ? '<div class="seg cmp-pairs" role="radiogroup" aria-label="비교할 두 모드">' + pairs.map(function (p) {
+        var on = p.join() === S.cmp.join();
+        return '<button type="button" role="radio" aria-checked="' + on + '" class="' + (on ? "on" : "") + '" data-cmp-pair="' + p.join(",") + '">' + p[0] + ' ↔ ' + p[1] + '</button>';
+      }).join("") + '</div>' : "") +
+      '<button type="button" class="ic cmp-x" data-cmp-close aria-label="모드 비교 닫기">✕</button></div>' +
+      '<div class="cmp-cols">' + col(S.cmp[0], A, onlyA, S.cmp[1]) + col(S.cmp[1], B, onlyB, S.cmp[0]) + '</div>';
+    if (fromFlow && JSON.stringify(S.diff) !== prevDiff) renderFlow();
   }
 
   // ---------- 갈림길: 같은 모드의 정상 답변과 처음 달라지는 단계 ----------
@@ -605,7 +751,7 @@
     var L = layoutCache, el = $("minimap"); if (!L || !mmK) return;
     var sz = wrapSize(), fits = L.W * S.zoom <= sz.w && L.H * S.zoom <= sz.h - HEADS;
     el.hidden = fits || S.listView;
-    el.style.right = (12 + ($("drawer").hidden ? 0 : Math.max(0, $("flow-wrap").getBoundingClientRect().right - $("drawer").getBoundingClientRect().left))) + "px";
+    el.style.right = (12 + drawerOver()) + "px";
     var v = $("mm-view"), x = (-S.tx) / S.zoom * mmK, y = (HEADS - S.ty) / S.zoom * mmK, w = sz.w / S.zoom * mmK, h = (sz.h - HEADS) / S.zoom * mmK;
     var W = L.W * mmK, H = L.H * mmK, x2 = Math.min(W, x + w), y2 = Math.min(H, y + h); x = Math.max(0, x); y = Math.max(0, y);
     v.style.left = x + "px"; v.style.top = y + "px"; v.style.width = Math.max(4, x2 - x) + "px"; v.style.height = Math.max(4, y2 - y) + "px";
@@ -752,12 +898,26 @@
     applyPan();
   }
   function zoomCenter(nz) { var sz = wrapSize(); zoomAt(sz.w / 2, sz.h / 2, nz); }
+  function drawerOver() {
+    if ($("drawer").hidden) return 0;
+    return Math.max(0, $("flow-wrap").getBoundingClientRect().right - $("drawer").getBoundingClientRect().left);
+  }
+  function topBarH() { return S.fs ? 0 : document.querySelector(".tier1").offsetHeight + 1; }
+  function wide() { return window.innerWidth > 820; }
   function sizeCanvas() {
     var w = $("flow-wrap");
     if (!w.offsetParent) return;
-    var top = w.getBoundingClientRect().top + window.scrollY, leg = $("legend").offsetHeight + 16;
-    w.style.height = Math.max(440, window.innerHeight - top - leg - 8) + "px";
+    var leg = $("flow-foot").offsetHeight + 12;
+    if (wide()) w.style.height = Math.max(360, window.innerHeight - topBarH() - $("dock").offsetHeight - leg - 12) + "px";
+    else { var top = w.getBoundingClientRect().top + window.scrollY; w.style.height = Math.max(440, window.innerHeight - top - leg - 8) + "px"; }
     applyPan();
+  }
+  // 흐름도를 보기 시작하면(재생·다음 단계) 재생 막대가 맨 위에 붙고 흐름도가 화면 남은 높이를 채우게 페이지를 옮긴다
+  function ensureDocked() {
+    if (!wide() || S.listView) return;
+    var d = $("dock").getBoundingClientRect(), w = $("flow-wrap").getBoundingClientRect(), t = topBarH();
+    if (d.top >= t - 2 && w.bottom <= window.innerHeight + 2) return;
+    window.scrollTo({ top: d.top + window.scrollY - t, behavior: "smooth" });
   }
   // 메모가 붙은 자리(캔버스 좌표). 상자에 붙였으면 상자를 따라가고, 상자가 접혀 있으면 바깥 상자 오른쪽 위에 붙는다.
   function memoPoint(m) {
@@ -840,7 +1000,7 @@
 
   function scrollToMemo(m) {
     var pt = memoPoint(m); if (!pt) return;
-    var sz = wrapSize(), dr = $("drawer").hidden ? 0 : $("drawer").offsetWidth, X = pt.x * S.zoom + S.tx, Y = pt.y * S.zoom + S.ty;
+    var sz = wrapSize(), dr = drawerOver(), X = pt.x * S.zoom + S.tx, Y = pt.y * S.zoom + S.ty;
     if (X < 40 || X > sz.w - dr - 340) S.tx += (sz.w - dr) / 3 - X;
     if (Y < HEADS + 40 || Y > sz.h - 200) S.ty += sz.h / 3 - Y;
     applyPan();
@@ -850,7 +1010,7 @@
     var el = (tv && document.querySelector('#flow .nd[data-occ="' + tv + '"]')) || document.querySelector("#flow .nd.sel") || document.querySelector("#flow .nd.step");
     if (!el) return;
     var wr = $("flow-wrap").getBoundingClientRect(), r = el.getBoundingClientRect();
-    var dr = $("drawer").hidden ? 0 : $("drawer").offsetWidth;
+    var dr = drawerOver();
     var top = wr.top + HEADS + 16, bot = wr.bottom - 70, left = wr.left + 16, right = wr.right - dr - 16;
     if (r.top < top || r.top > bot) S.ty += top + (bot - top) / 4 - r.top;
     if (r.left < left || r.left > right - 60) S.tx += left + (right - left) / 5 - r.left;
@@ -868,11 +1028,11 @@
     var mine = D.blocks.blocks.map(function (b) { return { b: b, en: engagement(b) }; }).filter(function (x) { return x.en; })
       .sort(function (x, y) { return rank[x.en.cls] - rank[y.en.cls]; });
     var more = mine.filter(function (x) { return x.en.cls !== "core" && sel.indexOf(x.b.block_id) === -1; }).length;
-    var shown = S.bsOpen || WIN ? mine : mine.filter(function (x) { return x.en.cls === "core" || sel.indexOf(x.b.block_id) !== -1; });
-    $("block-strip").innerHTML = '<span class="bs-l">이번 챕터 블록</span>' + shown.map(function (x) {
-      var b = x.b, on = sel.indexOf(b.block_id) !== -1;
-      return '<button type="button" class="bchip l-' + b.learning_state + (on ? " on" : "") + '" data-block="' + b.block_id + '" aria-pressed="' + (S.block === b.block_id) + '" title="' + esc(x.en.why) + '">' +
-        '<span class="tg tg-' + x.en.cls + '">' + x.en.lv + '</span>' + esc(b.label) + '</button>';
+    var shown = mine; more = 0;
+    $("block-strip").innerHTML = '<span class="bs-l" title="블록을 누르면 흐름도에서 관련 상자가 강조되고, 상자를 누르면 관련 블록이 표시돼요">이번 챕터 블록</span>' + shown.map(function (x, i) {
+      var b = x.b, on = sel.indexOf(b.block_id) !== -1, head = !i || shown[i - 1].en.cls !== x.en.cls;
+      return (head ? '<span class="bs-g bs-g-' + x.en.cls + '" title="' + esc(x.en.why.split(".")[0]) + '">' + x.en.lv + '</span>' : "") +
+        '<button type="button" class="bchip l-' + b.learning_state + (on ? " on" : "") + '" data-block="' + b.block_id + '" aria-pressed="' + (S.block === b.block_id) + '" title="' + esc(x.en.lv + " · " + x.en.why) + '">' + esc(b.label) + '</button>';
     }).join("") + (more ? '<button type="button" class="text-btn bs-more" id="bs-toggle" aria-expanded="' + S.bsOpen + '">' + (S.bsOpen ? "접기" : "함께 쓰는 블록 " + more + "개 더 보기") +
       '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>' : "") +
       '<span class="bs-gap"></span><button type="button" class="ghost bs-all" id="blocks-all" aria-pressed="' + (S.blockView === "all") + '">' +
@@ -936,9 +1096,10 @@
   }
   function renderDetail() {
     var box = $("detail"), s = scen();
-    var open = !!(S.block || S.node);
+    var open = !!(S.block || S.node), was = !$("drawer").hidden;
     $("explorer").classList.toggle("has-drawer", open);
     $("drawer").hidden = !open;
+    if (open !== was) requestAnimationFrame(sizeCanvas);
     if (!open) { box.innerHTML = ""; return; }
 
     if (S.block && D.blk[S.block]) {
@@ -1010,6 +1171,7 @@
         row("Building Block", (sym.block_ids || []).map(function (id) {
           var bb = D.blk[id]; return '<button type="button" class="chip-btn" data-block="' + id + '">' + esc(bb ? bb.label : id) + '</button>';
         }).join(" ")) + '</dl>';
+    if (S.dtab === "code" && src.url) msCode(occ.symbol_id);
     if (S.dtab === "code") html +=
       (src.url ? '<a class="btn src" href="' + esc(src.url) + '" target="_blank" rel="noopener">GitHub 코드 보기 ↗</a><p class="meta">고정 커밋 링크라 강의 시점 코드 그대로 열립니다.<br><code>' + esc((src.path || "") + (src.start_line ? " L" + src.start_line + "–" + src.end_line : "")) + '</code></p>' : (src.status ? '<p class="meta">소스: ' + esc(src.status) + '</p>' : '<p class="muted">연결된 코드가 없어요</p>')) +
       (ver.status ? '<div class="label">검증</div><p class="meta"><i class="chip ' + (verOk ? "ok" : "warn") + '">' + esc(ver.status) + '</i> ' + esc(ver.note || "") + '</p>' : "");
@@ -1074,7 +1236,7 @@
     S.step = Math.max(0, Math.min(N, n));
     if (S.step) { var e = D.edge[scen().edge_ids[S.step - 1]]; if (e) { if (!$("drawer").hidden) { S.node = e.to; S.block = null; } reveal(e.from); reveal(e.to); } }
     if (S.blockView === "all" && S.step && !WIN) S.blockView = "focus";
-    markSeen();
+    markSeen(); msCheck();
     renderFlow(); renderBlocks(); renderDetail(); writeHash(); scrollToStep();
     if (S.listView) { var c = $("step-list").querySelector(".sl-row.on"); if (c) c.scrollIntoView({ block: "nearest" }); }
   }
@@ -1082,7 +1244,7 @@
   function stop() { S.playing = false; clearInterval(timer); }
   function togglePlay() {
     if (S.playing) { stop(); renderFlow(); return; }
-    S.playing = true;
+    S.playing = true; ensureDocked();
     if (S.step >= scen().edge_ids.length) S.step = 0;
     timer = setInterval(function () {
       if (S.step >= scen().edge_ids.length) { stop(); renderFlow(); return; }
@@ -1117,8 +1279,10 @@
   function verifyModal() {
     var r = D.release, groups = {};
     r.verification.forEach(function (v) { (groups[v.axis] = groups[v.axis] || []).push(v); });
-    modal('<p class="kicker">검증 상태 · ' + esc(r.release_id) + ' · ' + esc(r.release_status) + '</p><h2 id="modal-title">' + esc(r.title) + '</h2>' +
+    var sc0 = scen(), oc0 = (sc0 && sc0.outcome) || {};
+    modal('<p class="kicker">이 데이터에 대해 · ' + esc(r.release_id) + ' · ' + esc(r.release_status) + '</p><h2 id="modal-title">' + esc(r.title) + '</h2>' +
       '<p class="desc">' + esc(r.notes) + '</p>' +
+      (oc0.chain && oc0.chain !== "-" ? '<p class="meta">지금 시나리오의 체인: <b>' + esc(oc0.chain) + '</b></p>' : "") +
       Object.keys(groups).map(function (ax) {
         return '<div class="label">' + esc(ax) + '</div><ul class="vlist">' + groups[ax].map(function (v) {
           return '<li><i class="chip ' + (VSTAT[v.status] || "off") + '">' + esc(v.status) + '</i><b>' + esc(v.item) + '</b><span>' + esc(v.note) + '</span></li>';
@@ -1149,7 +1313,9 @@
       '<li><b>블록</b> 위쪽 줄은 이번 챕터에 관여하는 블록만 보여 줍니다. 전체 블록 보기를 누르면 16개 전체가 나옵니다. 관여 배지는 튜터님 데이터에서 계산합니다. 핵심 = 오늘 학습, 연결 = 이번 챕터 코드가 있는 블록, 참고 = 선택 실습·이전 인계만.</li>' +
       '<li><b>주소</b> 주소의 # 뒤를 복사하면 같은 화면을 다시 열 수 있습니다.</li>' +
       '<li><b>구간 카드</b> 흐름도 위 카드는 실행을 구간(질문 입력 → route → retrieve → generate_answer …)으로 나눈 것입니다. 카드 이름은 튜터님 query() 설명의 순서(route → retrieve → select_chat_model → generate_answer → build_response)를 쉬운 말로 옮긴 것이고, 마우스를 올리면 해당 코드 이름이 보입니다. 누르면 그 구간 처음으로 갑니다.</li>' +
-      '<li><b>추천 순서</b> 위쪽 줄은 이 경로의 시나리오를 볼 순서대로 놓은 것입니다. 끝 단계까지 본 시나리오에는 ✓가 붙어요(이 브라우저에만 저장).</li>' +
+      '<li><b>학습 미션</b> 튜터님 권장 학습 순서 6단계입니다. 미션을 누르면 화면이 그 미션에 맞게 바뀌고, 무엇을 보면 되는지 알려 줘요. 끝낸 미션에는 ✓가 붙어요(이 브라우저에만 저장).</li>' +
+      '<li><b>모드 비교</b> 모드 옆 버튼으로 두 모드의 기본 시나리오를 나란히 봅니다. 한쪽에서만 실행되는 상자는 흐름도에 파란 점선으로 표시돼요.</li>' +
+      '<li><b>전체 화면</b> 도구 막대의 전체 화면(F)으로 흐름도와 설명만 크게 봅니다. 설명 패널 왼쪽 경계를 끌면 폭이 바뀌어요.</li>' +
       '<li><b>갈림길</b> 오류·보류 시나리오를 고르면 같은 모드의 정상 답변과 처음 달라지는 단계를 알려 줍니다.</li>' +
       '<li><b>다음 단계 맞히기</b> 켜면 다음 단계에 일할 상자를 먼저 눌러 보고 정답을 확인합니다. 두 번 틀리면 정답으로 넘어가요.</li>' +
       '<li><b>단계 목록</b> 흐름도 대신 모든 단계를 문장으로 읽습니다. 좁은 화면에서는 이 보기로 시작해요.</li>' +
@@ -1198,8 +1364,6 @@
       if (!WIN && window.matchMedia("(max-width: 820px)").matches && !S.listView) setListView(true);
       requestAnimationFrame(function () {
         sizeCanvas(); fit(); if (S.step) scrollToStep();
-        var seen = true; try { seen = !!localStorage.getItem("edu-coach-v1"); } catch (e) {}
-        if (!seen && !WIN && S.view === "explorer") setTimeout(startCoach, 500);
       });
     }).catch(function (err) {
       $("loading").textContent = "튜터님 탐색기 데이터를 불러오지 못했습니다 (" + err.message + "). 잠시 뒤 새로고침해 주세요.";
@@ -1230,7 +1394,7 @@
     if (a.dataset.act === "coach") setTimeout(startCoach, 100);
   });
   $("st-more").addEventListener("click", function () { S.more = !S.more; renderTier3(); sizeCanvas(); });
-  $("timeline").addEventListener("click", function (ev) { var b = ev.target.closest("[data-step]"); if (b) { stop(); setStep(Number(b.dataset.step)); } });
+  $("timeline").addEventListener("click", function (ev) { var b = ev.target.closest("[data-step]"); if (b) { stop(); setStep(Number(b.dataset.step)); ensureDocked(); } });
   $("p-speed").addEventListener("click", function (ev) {
     var b = ev.target.closest("[data-speed]"); if (!b) return;
     S.speed = Number(b.dataset.speed) || 1;
@@ -1350,8 +1514,8 @@
   document.addEventListener("click", function (ev) { if (!ev.target.closest("#scen-dd")) closeDD(); });
 
   $("p-first").addEventListener("click", function () { stop(); setStep(0); });
-  $("p-prev").addEventListener("click", function () { stop(); setStep(S.step - 1); });
-  $("p-next").addEventListener("click", function () { stop(); setStep(S.step + 1); });
+  $("p-prev").addEventListener("click", function () { stop(); setStep(S.step - 1); ensureDocked(); });
+  $("p-next").addEventListener("click", function () { stop(); setStep(S.step + 1); ensureDocked(); });
   $("p-play").addEventListener("click", togglePlay);
   $("z-in").addEventListener("click", function () { zoomCenter(S.zoom * 1.2); });
   $("z-out").addEventListener("click", function () { zoomCenter(S.zoom / 1.2); });
@@ -1458,7 +1622,7 @@
   });
 
   function selectNode(id) {
-    S.node = id; S.block = null; reveal(id);
+    S.node = id; S.block = null; reveal(id); msCheck();
     renderFlow(); renderBlocks(); renderDetail(); writeHash();
   }
   function selectBlock(id, toggle) {
@@ -1514,7 +1678,7 @@
     if (/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName) || $("modal").open) return;
     if (S.view === "map" && ev.key === "/") { ev.preventDefault(); $("map-q").focus(); return; }
     if (S.view !== "explorer" || !D || !$("scen-list").hidden) return;
-    if (ev.key === "ArrowRight") { ev.preventDefault(); stop(); setStep(S.step + 1); }
+    if (ev.key === "ArrowRight") { ev.preventDefault(); stop(); setStep(S.step + 1); ensureDocked(); }
     if (ev.key === "ArrowLeft") { ev.preventDefault(); stop(); setStep(S.step - 1); }
   });
 
@@ -1524,9 +1688,6 @@
     if (b.dataset.resume !== "go") { writeHash(); return; }
     var h = {}; LAST.h.split("&").forEach(function (kv) { var p = kv.split("="); if (p[0]) h[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ""); });
     openChapter(h.ch || S.ch, { hash: h });
-  });
-  $("learn-path").addEventListener("click", function (ev) {
-    var b = ev.target.closest("[data-lp-scen]"); if (b) goScen(b.dataset.lpMode, b.dataset.lpScen);
   });
   $("branch").addEventListener("click", function (ev) { var b = ev.target.closest("[data-step]"); if (b) { stop(); setStep(Number(b.dataset.step)); } });
   $("quiz-bar").addEventListener("click", function (ev) {
@@ -1553,6 +1714,73 @@
     mm.addEventListener("pointerup", function () { down = false; });
     mm.addEventListener("pointercancel", function () { down = false; });
   })();
+  // ---------- 학습 미션 · 모드 비교 ----------
+  $("missions").addEventListener("click", function (ev) {
+    var a = ev.target.closest("[data-ms-act]");
+    if (a) {
+      var act = a.dataset.msAct;
+      if (act === "fold") { var m = msGet(); m.fold = !m.fold; msSave(m); renderMissions(); sizeCanvas(); }
+      if (act === "cmp") { if (S.cmp) { S.cmp = null; renderFlow(); sizeCanvas(); } else openCompare(["MOCK", "FIXTURE"]); }
+      if (act === "live") applyMission(4);
+      return;
+    }
+    var st = ev.target.closest("[data-step]"); if (st) { stop(); setStep(Number(st.dataset.step)); ensureDocked(); return; }
+    var oc = ev.target.closest("[data-occ]"); if (oc) { selectNode(oc.dataset.occ); scrollToStep(); ensureDocked(); return; }
+    var sc = ev.target.closest("[data-ms-scen]"); if (sc) { goTo(mainPipe(), D.flow.default_mode, sc.dataset.msScen); return; }
+    var b = ev.target.closest("[data-ms]"); if (b) applyMission(Number(b.dataset.ms));
+  });
+  $("open-compare").addEventListener("click", function () { if (S.cmp) { S.cmp = null; renderFlow(); sizeCanvas(); } else openCompare(); });
+  $("compare").addEventListener("click", function (ev) {
+    if (ev.target.closest("[data-cmp-close]")) { S.cmp = null; renderFlow(); sizeCanvas(); return; }
+    var p = ev.target.closest("[data-cmp-pair]"); if (p) { openCompare(p.dataset.cmpPair.split(",")); return; }
+    var g = ev.target.closest("[data-cmp-go]"); if (g) { setMode(g.dataset.cmpGo); return; }
+    var o = ev.target.closest("[data-cmp-occ]");
+    if (o) {
+      var mode = o.dataset.cmpMode;
+      if (S.mode !== mode || S.scen !== defaultScenario(S.pipe, mode).scenario_id) { S.mode = mode; S.scen = defaultScenario(S.pipe, mode).scenario_id; S.step = 0; stop(); renderExplorer(); }
+      selectNode(o.dataset.cmpOcc); scrollToStep(); ensureDocked();
+    }
+  });
+  $("detail").addEventListener("click", function (ev) {
+    var a = ev.target.closest("a.src"); if (a && S.node && D.occ[S.node]) msCode(D.occ[S.node].symbol_id);
+  }, true);
+
+  // ---------- 전체 화면: 흐름도와 설명만 ----------
+  function setFs(on) {
+    S.fs = on; document.body.classList.toggle("fs", on);
+    $("tb-fs").setAttribute("aria-pressed", on); $("tb-fs").setAttribute("aria-label", on ? "전체 화면 끝내기" : "전체 화면");
+    if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {});
+    if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+    requestAnimationFrame(function () { window.scrollTo(0, on ? 0 : window.scrollY); sizeCanvas(); if (on) window.scrollTo(0, $("dock").getBoundingClientRect().top + window.scrollY); });
+  }
+  $("tb-fs").addEventListener("click", function () { setFs(!S.fs); });
+  document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && S.fs) setFs(false); else sizeCanvas(); });
+  document.addEventListener("keydown", function (ev) {
+    if (S.view !== "explorer" || /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName) || $("modal").open || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.key === "f" || ev.key === "F") setFs(!S.fs);
+    if (ev.key === "Escape" && S.fs && !document.fullscreenElement) setFs(false);
+  });
+
+  // ---------- 설명 패널 폭 조절 ----------
+  (function () {
+    var grip = $("dw-grip"), dragging = false;
+    function setW(w) {
+      w = Math.round(Math.max(320, Math.min(Math.min(760, window.innerWidth - 480), w)));
+      document.documentElement.style.setProperty("--dw", w + "px");
+      try { localStorage.setItem("edu-dw", w); } catch (e) {}
+      sizeCanvas();
+    }
+    try { var w0 = Number(localStorage.getItem("edu-dw")); if (w0) document.documentElement.style.setProperty("--dw", w0 + "px"); } catch (e) {}
+    grip.addEventListener("pointerdown", function (ev) { dragging = true; grip.setPointerCapture(ev.pointerId); document.body.classList.add("dw-drag"); ev.preventDefault(); });
+    grip.addEventListener("pointermove", function (ev) { if (dragging) setW(window.innerWidth - ev.clientX); });
+    function end() { dragging = false; document.body.classList.remove("dw-drag"); }
+    grip.addEventListener("pointerup", end); grip.addEventListener("pointercancel", end);
+    grip.addEventListener("keydown", function (ev) {
+      if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+      ev.preventDefault(); ev.stopPropagation(); setW($("drawer").offsetWidth + (ev.key === "ArrowLeft" ? 40 : -40));
+    });
+  })();
+
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (D && S.view === "explorer") renderFlow(); });
 
   // ---------- 지식지도 ----------
