@@ -1944,3 +1944,23 @@ body.cls .ex-seg { display: none; }
 .sx-shot figcaption small { display: block; margin-top: 2px; font-size: 12px; color: #6B6B66; }
 .sx-shot figcaption small a { color: #3A3A38; }
 .sx-shots { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+
+/* ===== v41 · 세로 간격 기준: 큰 덩어리 사이 24, 덩어리 안 12 ===== */
+#missions { margin-bottom: 24px; }
+.block-strip { padding: 0 0 12px !important; margin: 0 !important; border-bottom: 1px solid var(--line); align-items: center; }
+.dock { padding-top: 12px !important; }
+#dock .pane-head { margin-bottom: 0; padding-bottom: 12px; }
+#timeline { margin: 0 0 12px; }
+.sl-wrap { align-items: center; margin-bottom: 12px; min-height: 44px; }
+.sl-wrap .step-line, .dock .sl-wrap .step-line { margin: 0 !important; }
+.ex-seg { margin-top: 0; }
+.ex-panel { margin: 0 0 12px; }
+
+/* 구간 카드: 제목 한 줄, 카드 높이는 내용만큼 */
+.stg-b { justify-content: space-between; gap: 4px; }
+.stg-nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.stg-top { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 용어 사전: 검색 줄을 제목 아래 고정 띠로 (위 16 · 아래 12 여백, 좌우 끝까지, 아래 구분선) */
+.m-gloss .modal-in { padding-top: 16px; }
+.gl-top { top: -16px; margin: -16px -24px 16px; padding: 16px 24px 12px; border-bottom: 1px solid var(--line); box-shadow: 0 4px 8px -6px rgba(0,0,0,.12); }

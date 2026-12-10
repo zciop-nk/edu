@@ -1302,7 +1302,7 @@
           [/^retrieve|Supabase|Embedding API/, "retrieve", "근거 문서 찾기", "질문과 관련된 근거를 검색해요"],
           [/근거 존재 확인|select_chat_model/, "model", "모델 고르기", "근거가 있을 때만 Chat Model을 준비해요"],
           [/^generate_answer|Chat API/, "gen", "답변 만들기", "LCEL 체인으로 답변을 만들고 출처를 검사해요"],
-          [/^build_response/, "resp", "응답 JSON 만들기", "답변·출처·사용량을 응답 형식으로 묶어요"],
+          [/^build_response/, "resp", "JSON 만들기", "답변·출처·사용량을 응답 형식으로 묶어요"],
           [/utf8_json/, "send", "응답 내보내기", "JSON 응답에 UTF-8을 붙여 보내요"],
           [/예외 처리|503/, "err", "오류 응답 만들기", "예외를 trace_id가 붙은 503으로 바꿔요"]
         ];
