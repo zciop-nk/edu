@@ -722,7 +722,7 @@
       ext: E.filter(function (x) { return x.e.from === model && x.e.kind === "EXTERNAL_REQUEST"; }),
       cb: E.filter(function (x) { return x.e.from === model && x.e.kind === "CALLBACK"; }) };
   }
-  function figChain(sc0) {
+  function figChain(sc0, horiz) {
     var mp = mainPipe(), want = S.figMode || (S.mode === "LIVE" ? "LIVE" : "FIXTURE");
     var cands = ["FIXTURE", "LIVE"].filter(function (m) { var s = defaultScenario(mp, m); return s && chainParts(s); });
     if (!cands.length) return "";
@@ -757,6 +757,24 @@
         '<div class="fc-row">' + arrow(P.oe ? edgeArg(P.oe.e.label) : "") + '<div></div></div>' +
         (P.ve ? '<div class="fc-row">' + card(P.ve.e.to, P.ve.i, "io out", "결과 검증") + '<div></div></div>' : "") +
       '</div>';
+    if (horiz) {
+      var brk = function (h) { return h.replace(/(<b>[^<]*<\/b>)/g, function (m) { return m.replace(/([_.(,])/g, "$1<wbr>").replace(/([a-z])([A-Z])/g, "$1<wbr>$2"); }); };
+      // 미션 안: 왼쪽 → 오른쪽 한 줄 (체인은 실행 순서가 한 방향이라 가로가 읽기 쉬움)
+      var ha = function (txt, cls) { return '<div class="fch-a' + (cls ? " " + cls : "") + '"><code title="' + esc(txt || "") + '">' + esc(txt || "") + '</code><i aria-hidden="true"></i></div>'; };
+      body = tabs + '<div class="fch">' +
+        (P.inv ? card(P.inv, P.ive ? P.ive.i : P.ie.i, "io", "시작") + ha(P.ive ? edgeArg(P.ive.e.label).replace(/^chain\.invoke/, "invoke") : "invoke()") : "") +
+        '<div class="fch-chain"><p class="fc-chain-h">LCEL 체인 · RunnableSequence</p><div class="fch-row">' +
+          card(P.input, P.ie.i, "prep", "입력 정리") + ha(edgeArg(P.ie.e.label)) +
+          card(P.prompt, P.pe.i, "prompt", "프롬프트") + ha(edgeArg(P.pe.e.label)) +
+          card(P.model, P.me.i, P.ext.length ? "model live" : "model", "모델") + ha(edgeArg(P.re.e.label)) +
+          card(P.parser, P.re.i, "parser", "파서") +
+        '</div>' +
+        '<div class="fch-side"><span class="fch-side-h">모델이 실행되는 동안</span>' + (sideItems || '<p class="fc-none">외부 호출 없음 · 미리 정한 답을 돌려줘요</p>') + '</div>' +
+        '</div>' +
+        (P.ve ? ha(P.oe ? edgeArg(P.oe.e.label) : "") + card(P.ve.e.to, P.ve.i, "io out", "결과 검증") : "") +
+      '</div>';
+      body = brk(body);
+    }
     return figWrap("LCEL 체인 한눈에", want + " · " + P.pe.i + "–" + P.re.i + "단계 · 상자를 누르면 그 단계로 가요", body,
       "실선 화살표 = 값이 넘어가는 방향, 화살표 옆 글자 = 넘어가는 값의 타입 · " + (P.ext.length ? "보라색 = 실제 외부 호출, 분홍 점선 = 실행 기록(콜백)" : "FIXTURE는 모델 자리에 가짜 모델이 들어가요"), "fig-chain");
   }
@@ -799,7 +817,7 @@
       var mp = mainPipe(), dm = D.flow.default_mode;
       if (n === 1) return figLanes(defaultScenario(mp, dm));
       if (n === 2) return figModes(modesFor(mp).filter(function (x) { return /MOCK|FIXTURE|LIVE/.test(x); }), "MOCK · FIXTURE · LIVE 나란히", "같은 질문 · 각 모드의 기본 시나리오");
-      if (n === 3) return figChain();
+      if (n === 3) return figChain(null, true);
       if (n === 4) { var sl = defaultScenario(mp, "LIVE"); return sl ? figExt(sl) : ""; }
       if (n === 6) return figTracks();
     } catch (e) { return ""; }
@@ -1051,7 +1069,7 @@
     else if (n === 2) { goTo(mp, "FIXTURE"); openCompare(["MOCK", "FIXTURE"]); }
     else if (n === 3) {
       S.cmp = null; goTo(mp, dm);
-      if (core) { D.flow.occurrences.forEach(function (o) { if (o.pipeline_id === S.pipe && blocksOfOcc(o).indexOf(core.block_id) !== -1) reveal(o.occurrence_id); }); selectBlock(core.block_id, false); }
+      if (core) { D.flow.occurrences.forEach(function (o) { if (o.pipeline_id === S.pipe && blocksOfOcc(o).indexOf(core.block_id) !== -1) reveal(o.occurrence_id); }); selectBlock(core.block_id, false, true); }
     }
     else if (n === 4) { S.cmp = null; goTo(mp, "LIVE"); }
     else if (n === 5) { S.dtab = "code"; renderDetail(); renderMissions(); }
@@ -1456,13 +1474,25 @@
   }
   function topBarH() { return S.fs ? 0 : document.querySelector(".tier1").offsetHeight + 1; }
   function wide() { return window.innerWidth > 820; }
+  // 설명 패널 위쪽 = 흐름도 위쪽 (미션·구간 카드·흐름도 머리줄을 가리지 않게). 넓은 화면에서만.
+  function placeDrawer() {
+    var dr = $("drawer"); if (!dr || dr.hidden) return;
+    if (window.innerWidth < 1100 || S.view !== "explorer" || !$("flow-wrap").offsetParent) { dr.style.top = dr.style.height = dr.style.maxHeight = ""; return; }
+    var dk = $("dock"), db = dk && dk.offsetParent ? dk.getBoundingClientRect().bottom : 0;
+    var t = Math.round(Math.max(topBarH(), $("flow-wrap").getBoundingClientRect().top, db)), h = Math.max(0, window.innerHeight - t);
+    dr.style.top = t + "px"; dr.style.height = dr.style.maxHeight = h + "px";
+    dr.style.visibility = h < 48 ? "hidden" : "";
+    $("flow-wrap").style.setProperty("--dov", drawerOver() + "px");
+  }
+  window.addEventListener("scroll", function () { placeDrawer(); }, { passive: true });
+  window.addEventListener("resize", function () { placeDrawer(); });
   function sizeCanvas() {
     var w = $("flow-wrap");
     if (!w.offsetParent) return;
     var leg = $("flow-foot").offsetHeight + 12;
     if (wide()) w.style.height = Math.max(360, window.innerHeight - topBarH() - $("dock").offsetHeight - leg - 12) + "px";
     else { var top = w.getBoundingClientRect().top + window.scrollY; w.style.height = Math.max(440, window.innerHeight - top - leg - 8) + "px"; }
-    applyPan();
+    applyPan(); placeDrawer();
   }
   // 흐름도를 보기 시작하면(재생·다음 단계) 재생 막대가 맨 위에 붙고 흐름도가 화면 남은 높이를 채우게 페이지를 옮긴다
   function ensureDocked() {
@@ -1569,6 +1599,14 @@
     applyPan();
   }
 
+  // 고른 상자가 설명 패널 밑에 들어가 있으면 보이는 쪽으로 옮긴다
+  function showBox(id) {
+    var el = document.querySelector('#flow .nd[data-occ="' + id + '"] > .bx'); if (!el) return;
+    var wr = $("flow-wrap").getBoundingClientRect(), r = el.getBoundingClientRect(), right = wr.right - drawerOver() - 24, left = wr.left + 24;
+    if (r.right > right) S.tx -= Math.min(r.right - right, r.left - left);
+    else if (r.left < left) S.tx += left - r.left;
+    applyPan();
+  }
   // ---------- 빌딩블록: 위쪽 칩 줄(이번 챕터 집중) + 전체 보기 ----------
   function selectedBlocks() {
     if (S.block) return [S.block];
@@ -1937,9 +1975,16 @@
   function renderDetail0() {
     var box = $("detail"), s = scen();
     var open = !!(S.block || S.node || S.cmp), was = !$("drawer").hidden;
-    $("explorer").classList.toggle("has-drawer", open);
+    // 본문 폭은 그대로 두고(has-drawer 안 씀) 패널은 흐름도 옆에 띄운다
+    $("explorer").classList.toggle("dw-open", open);
     $("drawer").hidden = !open;
-    if (open !== was) requestAnimationFrame(sizeCanvas);
+    if (open !== was) requestAnimationFrame(function () {
+      sizeCanvas(); placeDrawer();
+      if (!open) $("flow-wrap").style.setProperty("--dov", "0px");
+      // 패널이 흐름도 위에 뜨므로, 보이는 폭에 맞춰 칸을 다시 맞추고 고른 상자가 패널에 가리지 않게
+      if (fitLanes()) renderFlow();
+      if (open && S.node && layoutCache && layoutCache.pos[S.node]) showBox(S.node);
+    });
     if (!open) { box.innerHTML = ""; return; }
 
     if (S.block && D.blk[S.block]) {
@@ -2689,16 +2734,17 @@
     S.node = id; S.block = null; reveal(id); msCheck();
     renderFlow(); renderBlocks(); renderDetail(); writeHash();
   }
-  function selectBlock(id, toggle) {
+  function selectBlock(id, toggle, stay) {
     S.block = toggle && S.block === id ? null : id; S.node = null;
     renderFlow(); renderBlocks(); renderDetail(); writeHash();
-    if (S.block) focusBlock();
+    if (S.block) focusBlock(stay);
   }
   // 고른 블록을 쓰는 상자들이 한눈에 보이게 흐름도를 옮기고 맞춘다
-  function focusBlock() {
+  // stay: 페이지는 그대로 두고 흐름도 안에서만 옮김 (미션에서 부를 때 — 미션 안내를 읽는 중이라)
+  function focusBlock(stay) {
     if (S.listView) return;
     var els = document.querySelectorAll("#flow .nd.hl"); if (!els.length) return;
-    ensureDocked();
+    if (!stay) ensureDocked();
     requestAnimationFrame(function () {
       var wr = $("flow-wrap").getBoundingClientRect(), x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       Array.prototype.forEach.call(els, function (el) {

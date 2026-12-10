@@ -2477,3 +2477,64 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .edge.cur .etag, .edge:hover .etag { display: inline; }
 /* 실행 안 된 상자: 줌을 줄여도 점선 테두리가 보이게 */
 .nd.skip > .bx { stroke: var(--line-3); stroke-width: 1.25; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+
+/* ===== v53 · 설명 패널이 열려도 본문 폭은 그대로: 패널은 흐름도 옆에 떠 있음 ===== */
+@media (min-width: 1100px) {
+  #explorer .pane-flow { padding-right: 20px; }
+  #explorer.dw-open .drawer { border-left: 1px solid var(--line-2); }
+}
+/* 도구 상자: 패널에 가리지 않는 부분의 가운데 */
+#flow-wrap .canvas-tools { left: calc((100% - var(--dov, 0px)) / 2); }
+
+/* ===== v53 · 미션 안내 좌우 배치: 왼쪽 = 할 일 (안내·①②③·확인 질문), 오른쪽 = 그림 ===== */
+@media (min-width: 1200px) {
+  .ms-body:has(> .ms-fig) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 24px; row-gap: 12px; align-items: start; }
+  .ms-body:has(> .ms-fig) > * { grid-column: 1; min-width: 0; }
+  .ms-body:has(> .ms-fig) > .ms-fig { grid-column: 2; grid-row: 1 / span 6; align-self: start; }
+  .ms-body:has(> .ms-fig) .ms-steps li { grid-template-columns: minmax(0, 168px) minmax(0, 1fr); }
+  .ms-body:has(> .ms-fig) .mq-o { flex-wrap: wrap; }
+}
+
+/* ===== v53 · LCEL 체인 가로 그림 (미션 3) ===== */
+.fch { display: flex; align-items: center; gap: 0; overflow-x: auto; padding-bottom: 4px; }
+.fch > .fc-card, .fch-row > .fc-card, .fch-m { flex: 1 1 0; min-width: 132px; }
+.fch .fc-card { align-self: stretch; display: flex; flex-direction: column; }
+.fch .fc-card small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fch-chain { flex: 4 1 0; min-width: 0; padding: 8px 12px 12px; border: 1.5px dashed var(--line-3); }
+.fch-row { display: flex; align-items: stretch; }
+.fch-m { display: flex; flex-direction: column; gap: 8px; }
+.fch-m .fc-side { padding-left: 0; padding-top: 8px; border-left: 0; border-top: 1.5px dashed var(--e-state); }
+.fch-m .fc-side:has(.fc-none) { border-top-color: var(--line-2); }
+.fch-a { position: relative; flex: 0 0 72px; align-self: center; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 4px; }
+.fch-a code { max-width: 100%; padding: 0 4px; background: var(--sunken); font-size: 12px; line-height: 1.5; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fch-a code:empty { display: none; }
+.fch-a i { position: relative; width: 100%; height: 0; border-top: 1.5px solid var(--ink); }
+.fch-a i::after { content: ""; position: absolute; right: -1px; top: -5.5px; border: 4.5px solid transparent; border-left: 6px solid var(--ink); border-right: 0; }
+/* 미션 3은 그림이 가로로 길어서, 안내는 위 · 그림은 아래 전체 폭 */
+.ms-body:has(> .ms-fig .fch) { display: flex; flex-direction: column; align-items: stretch; }
+.ms-body:has(> .ms-fig .fch) > * { flex: none; width: 100%; }
+.fch-a { flex: 0 0 88px; width: 88px; min-width: 0; }
+.fch-a code { display: block; max-width: 80px; }
+.fch > .fc-card { flex: .8 1 0; min-width: 120px; }
+.fch-chain { flex: 4.6 1 0; }
+.fch .fc-card b { font-size: 13px; overflow-wrap: anywhere; }
+.fch-row > .fc-card, .fch-m { min-width: 0; }
+/* 모델 실행 중 일(기록·외부 호출)은 체인 아래 가로 띠로 */
+.fch-side { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-top: 12px; padding-top: 8px; border-top: 1.5px dashed var(--e-state); }
+.fch-side:has(.fc-none) { border-top-color: var(--line-2); }
+.fch-side-h { flex: 0 0 auto; align-self: center; font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.fch-side .fc-ext, .fch-side .fc-cb { flex: 1 1 180px; width: auto; }
+.fch .fc-card b, .fch-side b { overflow-wrap: normal; word-break: keep-all; }
+.fch-a { flex: 0 0 76px; width: 76px; }
+.fch-a code { max-width: 70px; }
+/* 좁아지면 위 → 아래 */
+.ms-fig { container-type: inline-size; }
+@container (max-width: 940px) {
+  .fch, .fch-row { flex-direction: column; align-items: stretch; }
+  .fch > .fc-card, .fch-row > .fc-card { flex: none; min-width: 0; }
+  .fch-chain { flex: none; }
+  .fch-a { flex: none; width: auto; height: 36px; flex-direction: row; justify-content: flex-start; gap: 12px; padding-left: 24px; }
+  .fch-a i { order: -1; width: 0; height: 100%; border-top: 0; border-left: 1.5px solid var(--ink); }
+  .fch-a i::after { right: auto; left: -5.5px; top: auto; bottom: -1px; border: 4.5px solid transparent; border-top: 6px solid var(--ink); border-bottom: 0; }
+  .fch-a code { max-width: none; }
+}
