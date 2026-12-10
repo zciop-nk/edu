@@ -199,8 +199,9 @@
     $("st-more").textContent = S.more ? "설명 접기" : "설명 보기";
     $("st-more").setAttribute("aria-expanded", S.more);
     var v = D.release.verification, pass = v.filter(function (x) { return x.status === "PASS"; }).length;
-    $("open-verify").innerHTML = '<i class="chip ok">검증 PASS ' + pass + '</i><i class="chip warn">미검증 ' + (v.length - pass) + '</i><span>' +
-      esc(D.release.release_id + " · " + D.release.release_status) + '</span>';
+    $("open-verify").innerHTML = '<span class="vb pass">✓ 검증 통과 ' + pass + '</span><span class="vb warn">! 미검증 ' + (v.length - pass) + '</span>' +
+      '<span class="vb-go">검증 상태 보기 ›</span>';
+    $("open-verify").title = D.release.release_id + " · " + D.release.release_status + " — 항목별 검증 결과를 엽니다";
   }
 
   // ---------- 실행 흐름 (중첩 노드) ----------
@@ -298,7 +299,9 @@
     var lanes = D.flow.lanes.map(function (ln) {
       var x = L.LX[ln.lane_id];
       return '<rect x="' + x + '" y="0" width="' + (LANE_W[ln.lane_id] || 300) + '" height="' + L.H + '" class="lane-bg"/>' +
-        '<text x="' + (x + 10) + '" y="28" class="lane-t">' + esc(ln.label) + '</text>';
+        '<rect x="' + x + '" y="0" width="' + (LANE_W[ln.lane_id] || 300) + '" height="38" class="lane-h lh-' + ln.lane_id + '"/>' +
+        '<rect x="' + x + '" y="0" width="4" height="38" class="lane-k lk-' + ln.lane_id + '"/>' +
+        '<text x="' + (x + 14) + '" y="24" class="lane-t">' + esc(ln.label) + '</text>';
     }).join("");
 
     var edges = "", curTag = "", k = 0;
@@ -345,7 +348,7 @@
       var id = o.occurrence_id, p = L.pos[id], sym = symOf(o), run = inScen(id);
       var nk = (T.kids[id] || []).length, folded = !!S.fold[id] && nk > 0, hc = descCount(id);
       var h = p.hasKids ? p.bottom - p.y : HEAD;
-      var cls = "nd " + (run ? "run" : "skip") + (p.hasKids ? " parent" : "") + (folded ? " folded" : "") +
+      var cls = "nd ln-" + o.lane + " " + (run ? "run" : "skip") + (p.hasKids ? " parent" : "") + (folded ? " folded" : "") +
         (errTargets[id] ? " err" : "") + (S.node === id ? " sel" : "") + (curEnds.indexOf(id) !== -1 ? " step" : "") +
         (selBlock && blocksOfOcc(o).indexOf(selBlock) !== -1 ? " hl" : "") +
         (sym.kind === "DECISION" ? " dec" : "") + (sym.kind === "EXTERNAL_SERVICE" ? " ext" : "");
@@ -777,38 +780,36 @@
     function chap(id) { return S.chapters.filter(function (c) { return c.chapter_id === id; })[0]; }
     function chNum(id) { var c = chap(id); return c ? c.number : 0; }
 
+    // 서말처럼: 가운데 챕터 하나와 그 개념만 또렷하게, 나머지 챕터는 흐리게 뒤에 둔다.
     function build() {
       nodes = []; byId = {};
       var F = S.focus, fNum = chNum(F);
-      var others = S.chapters.filter(function (c) { return c.chapter_id !== F; });
       var add = function (n) { nodes.push(n); byId[n.id] = n; };
+      var hasK = function (id) { return KMAP.concepts.some(function (k) { return k.ch === id; }); };
       add({ id: F, type: "ch", ch: F, x: 0, y: 0, role: "focus" });
-      // 다른 챕터: 바깥 고리. 앞 챕터는 왼쪽 위, 뒤 챕터는 오른쪽으로 이어지게.
-      // 바로 앞 챕터는 왼쪽(π), 그다음부터 시계 방향(위 → 오른쪽 → 아래)으로 이어진다.
-      others.forEach(function (c) {
-        var a = Math.PI + (c.number - (fNum - 1)) * (2 * Math.PI / S.chapters.length);
-        var role = c.number < fNum ? "prev" : (c.status === "PUBLISHED" ? "pub" : "next");
-        var hasK = KMAP.concepts.some(function (k) { return k.ch === c.chapter_id; });
-        var R = hasK ? 1.4 : 1;
-        add({ id: c.chapter_id, type: "ch", ch: c.chapter_id, x: 620 * R * Math.cos(a), y: 400 * R * Math.sin(a), ang: a, role: role });
+      var colL = [], colR = [];
+      S.chapters.forEach(function (c) {
+        if (c.chapter_id === F) return;
+        var d = c.number - fNum, role = d < 0 ? "prev" : "other";
+        if (hasK(c.chapter_id)) add({ id: c.chapter_id, type: "ch", ch: c.chapter_id, x: 820 * (d < 0 ? -1 : 1) * Math.min(Math.abs(d), 2), y: d < 0 ? 40 : -40, role: role, cluster: true });
+        else (d < 0 ? colL : colR).push(c);
       });
-      // 개념
+      // 개념이 아직 없는 챕터는 바깥쪽 세로 줄에 작게
+      [[colL, -1], [colR, 1]].forEach(function (pair) {
+        var list = pair[0], side = pair[1], n = list.length;
+        list.forEach(function (c, i) {
+          add({ id: c.chapter_id, type: "ch", ch: c.chapter_id, x: side * 640, y: (i - (n - 1) / 2) * 62, role: side < 0 ? "prev" : "next", col: true });
+        });
+      });
       var groups = {};
       KMAP.concepts.forEach(function (k) { (groups[k.ch] = groups[k.ch] || []).push(k); });
       Object.keys(groups).forEach(function (ch) {
         var list = groups[ch], host = byId[ch]; if (!host) return;
-        if (ch === F) {
-          list.forEach(function (k, i) {
-            var a = -Math.PI / 2 + (i + 0.5) * (2 * Math.PI / list.length);
-            add({ id: k.id, type: "k", ch: ch, k: k, x: 290 * Math.cos(a), y: 235 * Math.sin(a), ang: a, role: "focus" });
-          });
-        } else {
-          var base = host.ang, spread = Math.PI * 1.1;
-          list.forEach(function (k, i) {
-            var a = base - spread / 2 + spread * (list.length === 1 ? 0.5 : i / (list.length - 1));
-            add({ id: k.id, type: "k", ch: ch, k: k, x: host.x + 300 * Math.cos(a), y: host.y + 250 * Math.sin(a), ang: a, role: chNum(ch) < fNum ? "prev" : "other" });
-          });
-        }
+        var focus = ch === F, rx = focus ? 320 : 210, ry = focus ? 255 : 175;
+        list.forEach(function (k, i) {
+          var ang = -Math.PI / 2 + (i + 0.5) * (2 * Math.PI / list.length);
+          add({ id: k.id, type: "k", ch: ch, k: k, x: host.x + rx * Math.cos(ang), y: host.y + ry * Math.sin(ang), ang: ang, role: focus ? "focus" : host.role });
+        });
       });
     }
 
@@ -816,70 +817,75 @@
       if (n.type === "ch") { var c = chap(n.ch); return "Chapter " + (c.number < 10 ? "0" : "") + c.number + " · " + c.title; }
       return n.k.label;
     }
+    function ln(a, b, cls, mk, shrink) {
+      var dx = b.x - a.x, dy = b.y - a.y, L = Math.sqrt(dx * dx + dy * dy) || 1, s = shrink || 0;
+      return '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + (b.x - dx / L * s) + '" y2="' + (b.y - dy / L * s) + '" class="' + cls + '"' + (mk ? ' marker-end="url(#mh-' + mk + ')"' : "") + '/>';
+    }
 
     function render() {
       build();
       renderFocus(); renderList();
-      var F = S.focus, sel = S.mapSel, q = ($("map-q").value || "").trim();
-      var lines = "";
-      // 챕터 순서선
-      S.chapters.forEach(function (c, i) {
-        var nx = S.chapters[i + 1]; if (!nx) return;
-        var a = byId[c.chapter_id], b = byId[nx.chapter_id];
-        lines += '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" class="m-seq"/>';
+      var F = S.focus, sel = S.mapSel, q = ($("map-q").value || "").trim().toLowerCase();
+      var back = "", front = "";
+      // 챕터 사이: 앞 챕터 → 가운데 → 다음 챕터 (붉은 선 하나씩)
+      nodes.forEach(function (n) {
+        if (n.type !== "ch" || !n.cluster) return;
+        back += n.role === "prev" ? ln(n, byId[F], "m-chain", "cross", 34) : ln(byId[F], n, "m-chain dim", "cross", 22);
       });
-      // 개념 → 챕터
+      // 개념 → 자기 챕터 (서말처럼 화살표가 가운데로 모인다)
       nodes.forEach(function (n) {
         if (n.type !== "k") return;
-        var h = byId[n.ch];
-        lines += '<line x1="' + n.x + '" y1="' + n.y + '" x2="' + h.x + '" y2="' + h.y + '" class="m-own r-' + n.role + (sel === n.id ? " on" : "") + '" marker-end="url(#mh-' + n.role + ')"/>';
+        var h = byId[n.ch], line = ln(n, h, "m-own r-" + n.role + (sel === n.id ? " on" : ""), n.role === "focus" ? "focus" : "dim", n.ch === F ? 26 : 16);
+        if (n.ch === F) front += line; else back += line;
       });
-      // 챕터를 넘는 연결 (붉은 선)
-      KMAP.links.forEach(function (l) {
-        var a = byId[l[0]], b = byId[l[1]]; if (!a || !b) return;
-        var hot = a.ch === F || b.ch === F;
-        lines += '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" class="m-cross' + (hot ? " hot" : "") + ((sel === a.id || sel === b.id) ? " on" : "") + '" marker-end="url(#mh-cross)"/>';
+      // 개념끼리 챕터를 넘는 연결은 하나를 골랐을 때만 보여 준다
+      if (sel) KMAP.links.forEach(function (l) {
+        if (l[0] !== sel && l[1] !== sel) return;
+        var a = byId[l[0]], b = byId[l[1]]; if (a && b) front += ln(a, b, "m-cross on", "cross", 10);
       });
       var ns = nodes.map(function (n) {
-        var size = n.type === "ch" ? (n.role === "focus" ? 30 : 16) : (n.role === "focus" ? 14 : 10);
-        var match = q && label(n).toLowerCase().indexOf(q.toLowerCase()) !== -1;
-        var cls = "mn t-" + n.type + " r-" + n.role + (sel === n.id ? " sel" : "") + (match ? " match" : "") +
+        var focusCh = n.type === "ch" && n.role === "focus";
+        var size = n.type === "ch" ? (focusCh ? 44 : n.cluster ? 26 : 12) : (n.role === "focus" ? 16 : 11);
+        var lb = label(n), match = q && lb.toLowerCase().indexOf(q) !== -1;
+        var cls = "mn t-" + n.type + " r-" + n.role + (n.col ? " col" : "") + (sel === n.id ? " sel" : "") + (match ? " match" : "") +
           (n.type === "ch" && chap(n.ch).status !== "PUBLISHED" ? " prep" : "");
-        var lb = label(n), tx = n.x, ty = n.y - size / 2 - 7, anchor = "middle";
-        // 개념 노드는 바깥 방향으로 글자를 붙인다: 좌우에 있으면 옆, 위아래에 있으면 위·아래.
-        if (n.type === "k" && n.ang != null) {
+        var tx = n.x, ty = n.y - size / 2 - 9, anchor = "middle";
+        if (n.type === "k") {
           var cx = Math.cos(n.ang), cy = Math.sin(n.ang);
-          if (Math.abs(cx) > 0.2) { anchor = cx > 0 ? "start" : "end"; tx = n.x + (cx > 0 ? 1 : -1) * (size / 2 + 6); ty = n.y + 5; }
-          else if (cy > 0) { ty = n.y + size / 2 + 17; }
-        }
+          if (Math.abs(cx) > 0.2) { anchor = cx > 0 ? "start" : "end"; tx = n.x + (cx > 0 ? 1 : -1) * (size / 2 + 8); ty = n.y + 5; }
+          else if (cy > 0) ty = n.y + size / 2 + 20;
+        } else if (n.col) { anchor = n.x > 0 ? "start" : "end"; tx = n.x + (n.x > 0 ? 14 : -14); ty = n.y + 5; }
+        else if (focusCh) ty = n.y - size / 2 - 14;
         return '<g class="' + cls + '" data-id="' + n.id + '" tabindex="0" role="button" aria-label="' + esc(lb) + '">' +
           '<rect x="' + (n.x - size / 2) + '" y="' + (n.y - size / 2) + '" width="' + size + '" height="' + size + '"/>' +
           '<text x="' + tx + '" y="' + ty + '" text-anchor="' + anchor + '">' + esc(lb) + '</text></g>';
-      }).join("");
-      var mk = ["focus", "prev", "other", "cross"].map(function (r) {
-        return '<marker id="mh-' + r + '" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" class="mk-' + r + '"/></marker>';
+      });
+      var mk = ["focus", "dim", "cross"].map(function (r) {
+        return '<marker id="mh-' + r + '" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="mk-' + r + '"/></marker>';
       }).join("");
       if (!vb) focusView();
       var svg = $("map");
       svg.setAttribute("viewBox", vb.join(" "));
-      svg.innerHTML = '<defs>' + mk + '</defs>' + lines + ns;
+      // 흐린 것(다른 챕터)을 먼저, 가운데 챕터를 나중에 그린다
+      var dimNodes = ns.filter(function (x, i) { return nodes[i].ch !== F; }).join("");
+      var focusNodes = ns.filter(function (x, i) { return nodes[i].ch === F; }).join("");
+      svg.innerHTML = '<defs>' + mk + '</defs><g class="m-back">' + back + dimNodes + '</g>' + front + focusNodes;
       $("map-legend").innerHTML =
-        '<li><i class="ms r-focus big"></i>가운데 챕터</li><li><i class="ms r-focus"></i>이 챕터의 개념</li>' +
-        '<li><i class="ms r-prev"></i>이전 챕터와 개념</li><li><i class="ms r-next"></i>준비 중 챕터</li>' +
-        '<li><i class="eline cross"></i>앞 챕터에서 이어지는 개념</li><li class="muted">노드를 누르면 블로그·GitHub로 갈 수 있습니다. 끌어서 이동, 휠로 확대합니다.</li>';
+        '<li><i class="ms big"></i>가운데 챕터</li><li><i class="ms r-focus"></i>이 챕터에서 배우는 개념</li>' +
+        '<li><i class="ms r-prev"></i>다른 챕터 (흐리게)</li><li><i class="eline cross"></i>챕터 사이 이어짐</li>' +
+        '<li class="muted">개념을 누르면 블로그·GitHub로 가는 창이 열리고, 앞 챕터와 이어진 개념이 붉은 선으로 보입니다.</li>';
     }
 
-    // 서말처럼 처음에는 지금 챕터를 가운데 두고 가까이 보여 준다. 전체는 "화면 맞춤".
+    // 처음에는 가운데 챕터와 그 개념이 화면에 꽉 차게
     function focusView() {
       var el = $("map"), ar = (el.clientHeight || 600) / (el.clientWidth || 1000);
-      var w = 1800, h = w * ar;
-      if (h < 820) { h = 820; w = h / ar; }
-      var hasPrev = nodes.some(function (n) { return n.type === "k" && n.role === "prev"; });
-      vb = [hasPrev ? -w * 0.62 : -w / 2, -h / 2, w, h];
+      var w = 1250, h = w * ar;
+      if (h < 700) { h = 700; w = h / ar; }
+      vb = [-w / 2, -h / 2 + 10, w, h];
     }
     function fitMap(silent) {
       var xs = nodes.map(function (n) { return n.x; }), ys = nodes.map(function (n) { return n.y; });
-      var x0 = Math.min.apply(null, xs) - 260, x1 = Math.max.apply(null, xs) + 260;
+      var x0 = Math.min.apply(null, xs) - 300, x1 = Math.max.apply(null, xs) + 300;
       var y0 = Math.min.apply(null, ys) - 50, y1 = Math.max.apply(null, ys) + 40;
       vb = [x0, y0, x1 - x0, y1 - y0];
       if (!silent) $("map").setAttribute("viewBox", vb.join(" "));
