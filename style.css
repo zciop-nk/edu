@@ -2459,3 +2459,19 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 @media (prefers-reduced-motion: no-preference) {
   #explorer .pane-flow { transition: padding-right .22s ease; }
 }
+/* 선 종류 글자표: 색 + 글자 두 가지로 구분 */
+.etag rect { fill: #fff; stroke-width: 1.5; }
+.etag text { font-size: 12px; font-weight: 700; letter-spacing: .02em; pointer-events: none; }
+.etag { pointer-events: none; }
+.etag.g-http rect { stroke: var(--e-http); } .etag.g-http text { fill: var(--e-http); }
+.etag.g-ext rect { stroke: var(--e-ext); } .etag.g-ext text { fill: var(--e-ext); }
+.etag.g-db rect { stroke: var(--e-db); } .etag.g-db text { fill: var(--e-db); }
+.etag.g-cond rect { stroke: var(--e-cond); } .etag.g-cond text { fill: #8A5300; }
+.etag.g-err rect { stroke: var(--e-err); } .etag.g-err text { fill: var(--e-err); }
+.etag.g-state rect { stroke: var(--e-state); } .etag.g-state text { fill: var(--e-state); }
+.etag-l { display: inline-grid; place-items: center; height: 18px; padding: 0 4px; margin: 0 4px 0 -4px; border: 1.5px solid currentColor; background: #fff; font-size: 12px; font-style: normal; font-weight: 700; line-height: 1; }
+.etag-l.g-http { color: var(--e-http); } .etag-l.g-ext { color: var(--e-ext); } .etag-l.g-db { color: var(--e-db); }
+.etag-l.g-cond { color: #8A5300; } .etag-l.g-err { color: var(--e-err); } .etag-l.g-state { color: var(--e-state); }
+/* 종류 글자표는 평소엔 숨김: 지금 단계 선과 마우스를 올린 선에만 */
+.etag { display: none; }
+.edge.cur .etag, .edge:hover .etag { display: inline; }

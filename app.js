@@ -24,6 +24,16 @@
     CONDITIONAL: ["조건부 분기", "cond"], ERROR: ["오류", "err"],
     RENDER: ["렌더링", "state"], STATE_UPDATE: ["상태 변경", "state"]
   };
+  // 색만으로 구분하지 않게: 선 위에 종류 글자표 (함수 호출은 기본이라 표 없음)
+  var EDGE_TAG = { http: "HTTP", ext: "API", db: "DB", cond: "조건", err: "오류", state: "상태" };
+  function edgeBadge(grp, pts, isCur) {
+    var t = EDGE_TAG[grp]; if (!t || pts.length < 2) return "";
+    var best = 0, bi = 0; // 가장 긴 구간 가운데에 붙인다
+    for (var i = 0; i < pts.length - 1; i++) { var l = Math.abs(pts[i + 1][0] - pts[i][0]) + Math.abs(pts[i + 1][1] - pts[i][1]); if (l > best) { best = l; bi = i; } }
+    if (best < 36) return "";
+    var w = t.length * (/[가-힣]/.test(t) ? 13 : 8) + 10, cx = (pts[bi][0] + pts[bi + 1][0]) / 2, cy = (pts[bi][1] + pts[bi + 1][1]) / 2 + (isCur ? 24 : 0);
+    return '<g class="etag g-' + grp + '" aria-hidden="true"><rect x="' + (cx - w / 2) + '" y="' + (cy - 9) + '" width="' + w + '" height="18"/><text x="' + cx + '" y="' + (cy + 4) + '" text-anchor="middle">' + t + '</text></g>';
+  }
   var EDGE_GROUPS = [["call", "함수 호출"], ["http", "HTTP"], ["ext", "외부 API"], ["db", "DB(PostgreSQL)"], ["cond", "조건부"], ["err", "오류"], ["state", "상태·렌더링"]];
   var PIPE_KIND = { MAIN: "주 경로", HANDOFF: "설명용", AUX: "보조 실습", OPTIONAL: "선택 실습" };
   var MODE_DESC = { MOCK: "계약만 확인", FIXTURE: "합성 실행", LIVE: "실제 서비스 (설명용)", "DRY-RUN": "파싱만" };
@@ -419,6 +429,7 @@
       var d = pathD(pts);
       edges += '<g class="edge e-' + kind + ' g-' + grp + st + (ret ? " ret" : "") + '" data-step="' + n + '">' +
         '<path d="' + d + '" class="hit"/><path d="' + d + '" class="halo"/><path d="' + d + '" class="ln" marker-end="url(#' + (isCur ? (ret ? "ar-cur" : "ah-cur") : (ret ? "ar-" : "ah-") + grp) + ')"/>' +
+        edgeBadge(grp, pts, isCur) +
         '<title>' + esc(n + ". " + (EDGE[e.kind] || [e.kind])[0] + (ret ? " (결과 돌려주기)" : "") + " · " + (e.label || "")) + '</title></g>';
       if (isCur) {
         var m = Math.floor((pts.length - 1) / 2), p0 = pts[m], p1 = pts[m + 1] || p0;
@@ -2014,7 +2025,7 @@
       '<li><i class="lnest"></i>상자 안의 상자 = 안에서 부르는 함수</li>' +
       '<li><i class="eline g-call"></i>실선 = 부르기 · 값 넘기기</li>' +
       '<li><i class="eline g-call ret"></i>점선 = 결과 돌려주기</li>' +
-      EDGE_GROUPS.filter(function (g) { return g[0] !== "call"; }).map(function (g) { return '<li><i class="eline g-' + g[0] + '"></i>' + g[1] + '</li>'; }).join("") +
+      EDGE_GROUPS.filter(function (g) { return g[0] !== "call"; }).map(function (g) { return '<li><i class="eline g-' + g[0] + '"></i><em class="etag-l g-' + g[0] + '">' + EDGE_TAG[g[0]] + '</em>' + ({ http: "요청·응답", ext: "외부 서비스", db: "PostgreSQL", cond: "조건부 분기", err: "오류 경로", state: "상태·렌더링" }[g[0]] || g[1]) + '</li>'; }).join("") +
       '<li><i class="lbox skip"></i>이번 시나리오에서 실행 안 됨</li>';
     $("block-legend").innerHTML = '<li><span class="tg tg-core">오늘 핵심</span> 새로 배움</li><li><span class="tg tg-link">함께 사용</span> 오늘 코드가 이 블록 위에서 돌아감</li>' +
       '<li><span class="tg tg-ref">참고</span> 선택 실습·이전 인계만</li><li><span class="tg tg-prev">이전 학습</span></li><li><span class="tg tg-fut">후속 학습</span></li>' +
