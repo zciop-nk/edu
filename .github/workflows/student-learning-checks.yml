@@ -20,5 +20,22 @@ jobs:
           node --check screen-learning.js
           node --check gloss.js
           node --check kmap.js
+          node --check workspace.js
+          node --check workspace-core.js
+          node --check workspace-topics.js
+          node --check workspace-visual.js
+          node --check workspace-graph.js
       - name: Student support regression
         run: node --test tests/*.test.cjs
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/browser-smoke.cjs

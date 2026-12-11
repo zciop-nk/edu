@@ -1962,6 +1962,7 @@
     var box=document.createElement("details");box.className="ws-detail-figure";
     var summary=document.createElement("summary");summary.textContent="학습 포인트 · 왜 하는지 / 변경 영향 / 검증";box.appendChild(summary);
     $("detail").appendChild(box);
+    var a=document.createElement("a");a.href="index.html#view=concepts&ch="+encodeURIComponent(S.ch)+"&symbol="+encodeURIComponent(symbol.symbol_id);a.target="_blank";a.rel="noopener";a.textContent="학습 설명 별도 창";a.className="btn sm";$("detail").appendChild(a);
     box.addEventListener("toggle",function(){if(box.open&&box.childElementCount===1)window.WSVisual.draw(box,S.ch,symbol,D);});
   }
   function renderDetailOriginal() {
