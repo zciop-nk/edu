@@ -49,7 +49,7 @@
     node: null, block: null, lesson: null, speed: 1, dtab: "sum", quiz: false, quizMsg: null, quizTry: 0, score: { ok: 0, n: 0 }, listView: false, bsOpen: false, cmp: null, diff: null, fs: false, zoom: 1, tx: 40, ty: 46, tool: "select", hideSkip: false, playing: false, more: false, focus: "ch02", mapSel: null };
   // 블록 전용 새 창(?win=blocks)인지, 두 창을 잇는 채널
   var WIN = /(?:^|[?&])win=blocks(?:&|$)/.test(location.search) ? "blocks" : null;
-  var chan = ("BroadcastChannel" in window) ? new BroadcastChannel("edu-explorer") : null;
+  var chan = ("BroadcastChannel" in window) ? new BroadcastChannel("edu-workspace-preview") : null;
   function syncOut() {
     if (!chan || WIN || !D) return;
     chan.postMessage({ type: "state", ch: S.ch, pipe: S.pipe, mode: S.mode, scen: S.scen, node: S.node, block: S.block });
@@ -109,6 +109,7 @@
       try { localStorage.setItem("edu-last-v1", JSON.stringify({ h: s, label: (p0 ? p0.label : S.pipe) + " · " + S.mode + " · " + (sc0 ? sc0.label : "") + (S.step ? " · " + S.step + "단계" : ""), t: Date.now() })); } catch (e) {}
     }
     syncOut();
+    if ($("ws-levels")) $("ws-levels").href="index.html#view=architecture&ch="+encodeURIComponent(S.ch)+"&pipeline="+encodeURIComponent(S.pipe||"query")+"&mode="+encodeURIComponent(S.mode||"FIXTURE")+"&scenario="+encodeURIComponent(S.scen||"");
     if (window.EduStudy && !WIN) {
       try {
         window.EduStudy.update(S.view === "explorer" && D && scen() ? {
@@ -1121,7 +1122,7 @@
   }
   function renderMissions0() {
     var el = $("missions");
-    if (WIN || !D) { el.hidden = true; return; }
+    if (WIN || !D || S.ch !== "ch02") { el.hidden = true; return; }
     var m = msGet(), list = missionList(), cur = list.filter(function (x) { return x.n === m.cur; })[0] || list[0];
     var done = list.filter(function (x) { return m.done[x.n]; }).length, idx = list.indexOf(cur), next = list[idx + 1];
     el.hidden = false;
@@ -2388,12 +2389,12 @@
     opts = opts || {};
     var info = S.chapters.filter(function (c) { return c.chapter_id === ch; })[0];
     if (!info) return;
-    if (info.status !== "PUBLISHED") { S.focus = ch; S.ch = S.ch || ch; renderChapters(); setView("map"); return; }
+    if (info.status !== "PUBLISHED") { location.href="index.html#view=chapter&ch="+encodeURIComponent(ch); return; }
     if (ch === S.ch && D && cache[ch] === D && !opts.hash && !opts.block) { setView("explorer"); renderExplorer(); return; }
     S.ch = ch; renderChapters();
     if (!cache[ch]) $("loading").hidden = false;
     loadChapter(ch).then(function (d) {
-      D = d; $("loading").hidden = true;
+      if (S.ch !== ch) return; D = d; $("loading").hidden = true;
       var h = opts.hash || {};
       var pipes = D.flow.pipelines.map(function (p) { return p.pipeline_id; });
       S.pipe = pipes.indexOf(h.pipeline) !== -1 ? h.pipeline : (pipes.indexOf("query") !== -1 ? "query" : pipes[0]);
@@ -2428,8 +2429,8 @@
     if (!D || (info && info.status !== "PUBLISHED")) { openChapter("ch02"); return; }
     setView("explorer"); renderExplorer();
   });
-  $("view-map").addEventListener("click", function () { S.focus = S.ch; setView("map"); });
-  $("brand").addEventListener("click", function (ev) { ev.preventDefault(); openChapter("ch02"); });
+  $("view-map").addEventListener("click", function () { location.href="index.html#view=map&ch="+encodeURIComponent(S.ch); });
+  $("brand").addEventListener("click", function (ev) { ev.preventDefault(); location.href="index.html"; });
   $("open-help").addEventListener("click", helpModal);
   $("open-verify").addEventListener("click", verifyModal);
   $("modal-close").addEventListener("click", function () { $("modal").close(); });
@@ -2762,7 +2763,7 @@
     if (ev.target.closest("#bs-toggle")) { S.bsOpen = !S.bsOpen; try { localStorage.setItem("edu-bs-open", S.bsOpen ? "1" : ""); } catch (e) {} renderBlocks(); sizeCanvas(); return; }
     if (ev.target.closest("#blocks-all")) { S.blockView = S.blockView === "all" ? "focus" : "all"; renderBlocks(); if (S.blockView === "focus") { renderFlow(); sizeCanvas(); } return; }
     if (ev.target.closest("#blocks-win")) {
-      var w = window.open(location.pathname + "?win=blocks" + location.hash, "edu-blocks", "popup,left=0,top=0,width=" + Math.max(1120, (screen.availWidth || 1440) - 16) + ",height=" + Math.max(720, (screen.availHeight || 900) - 40));
+      var w = window.open(location.pathname + "?win=blocks" + location.hash, "edu-workspace-blocks", "popup,left=0,top=0,width=" + Math.max(1120, (screen.availWidth || 1440) - 16) + ",height=" + Math.max(720, (screen.availHeight || 900) - 40));
       if (w) w.focus(); setTimeout(syncOut, 600); return;
     }
     var b = ev.target.closest("[data-block]"); if (b) selectBlock(b.dataset.block, true);
@@ -2884,6 +2885,7 @@
     if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
     requestAnimationFrame(function () { window.scrollTo(0, on ? 0 : window.scrollY); sizeCanvas(); if (on) window.scrollTo(0, $("dock").getBoundingClientRect().top + window.scrollY); });
   }
+  $("ws-focus").addEventListener("click",function(){var on=document.body.classList.toggle("ws-focus");this.textContent=on?"학습 안내 펼치기":"캔버스 집중";this.setAttribute("aria-pressed",String(on));sizeCanvas();ensureDocked();});
   $("tb-fs").addEventListener("click", function () { setFs(!S.fs); });
   document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && S.fs) setFs(false); else sizeCanvas(); });
   document.addEventListener("keydown", function (ev) {
