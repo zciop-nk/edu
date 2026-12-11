@@ -233,7 +233,7 @@
       "flow": "행 ↔ Document(page_content, metadata)",
       "impact": "Row와 Document의 계약은 다르며 변환 과정에서 필요한 출처를 보존해요.",
       "verify": "ID·본문·페이지·순위·점수 종류의 보존 범위를 확인해요.",
-      "url": "https://reference.langchain.com/python/langchain_core/documents/"
+      "url": "https://reference.langchain.com/python/langchain-core/documents/base/Document"
     },
     "quality": {
       "title": "품질 Gate",

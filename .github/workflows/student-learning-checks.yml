@@ -37,5 +37,5 @@ jobs:
         with:
           node-version: "22"
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - run: google-chrome --version
       - run: node tests/browser-smoke.cjs

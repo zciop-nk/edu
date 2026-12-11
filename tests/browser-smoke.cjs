@@ -3,7 +3,7 @@ const { spawn } = require("node:child_process");
 const assert = require("node:assert/strict");
 (async()=>{
  const server=spawn("python3",["-m","http.server","8765","--bind","127.0.0.1"],{stdio:"ignore"});
- const browser=await chromium.launch({headless:true}); const url="http://127.0.0.1:8765/";
+ const browser=await chromium.launch({headless:true,channel:"chrome"}); const url="http://127.0.0.1:8765/";
  try{
  for(const [name,opts] of [["desktop",{viewport:{width:1920,height:1080}}],["tablet",{...devices["iPad (gen 7)"]}],["mobile",{...devices["iPhone 13"]}]]){
  const page=await browser.newPage(opts); const errors=[];page.on("pageerror",e=>errors.push(e.message));
