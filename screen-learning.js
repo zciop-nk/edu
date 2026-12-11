@@ -71,18 +71,32 @@ var table={};groups.forEach(function(g){g[0].split(" ").forEach(function(id){tab
 function build(c){
  var sc=c.scenario,ids=sc.edge_ids||[],n=Math.max(0,Math.min(ids.length,Number(c.step)||0)),id=ids[n-1],seen=ids.slice(0,n),has=function(k){return seen.indexOf(k)!==-1;};
  var edge=c.edges[id]||null,from=edge&&c.occurrences[edge.from],to=edge&&c.occurrences[edge.to],s=to&&c.symbols[to.symbol_id];
- var known=c.chapter==="ch02",specific=known&&table[id],p=sc.pipeline_id,query=known&&p==="query",lab=known&&p==="exec-compare";
+ var is3=c.chapter==="ch03",known=c.chapter==="ch02"||is3,p=sc.pipeline_id,specific=c.chapter==="ch02"&&table[id],query=known&&p==="query",lab=c.chapter==="ch02"&&p==="exec-compare";
+ if(is3&&id){
+   var topic=(edge?edge.from+" "+edge.to:"");
+   var why=[
+     [/build-context/,"검색 후보와 실제로 모델에 전달되는 근거는 다를 수 있어요. 정책과 예산에 따라 제외된 이유를 확인할 수 있어요."],
+     [/row-to-document|document-to-row|rows-retriever|retriever-invoke|get-relevant/,"관련 문서를 일관된 검색 인터페이스로 받아 이후 처리에 사용할 수 있게 해요."],
+     [/search-v2|db-ext-match|v2-corpus/,"활성 상태인 문서 청크에서 근거를 찾아요. 검색 후보가 반드시 정답이라는 뜻은 아니에요."],
+     [/i-split|i-rcts|i-page-doc/,"질문에 관련된 작은 문서 부분을 검색할 수 있게 준비해요. 아직 사용자 질문 화면이 실행되는 것은 아니에요."],
+     [/i-gate|i-doc-quality|i-ready-decision|i-check-budget/,"품질이나 예산 조건을 통과하지 못한 자료는 적재하지 않도록 해요."],
+     [/i-register|i-index-doc|i-activate|i-v2-corpus/,"적재 상태를 관리해 완료되지 않은 자료가 검색 결과에 섞이지 않도록 해요."],
+     [/validate-sources|parse-citations/,"검색 후보가 아니라 실제 Context 근거 안의 인용을 검증해요. 사실 정확성 전체를 검사하지는 않아요."],
+     [/evidence-decision/,"근거가 없다면 모델을 호출하지 않고 답변을 보류하는 흐름이에요."]
+   ].find(function(x){return x[0].test(topic);});
+   specific=[(s&&s.description)||(edge&&edge.label)||"공개 연결 정보를 확인해 보세요.",why?why[1]:p==="indexing"?"질문 전에 검색할 자료를 준비하는 별도 적재 단계예요.": "현재 공식 실행 단계의 내부 처리예요. 답변 화면 표시 여부와 구분해 보세요."];
+ }
  var phase="other",visible="이 경로의 사용자 화면 상태는 공식 데이터에서 확인되지 않아요.",badge="화면 상태 미확인",result="",fields=[];
  if(query){
-   phase="input";badge="질문 입력";visible="질문 입력칸과 질문 버튼이 있는 화면이에요.";
-   if(has("e-submit")){phase="busy";badge="요청 처리 중";visible="질문 버튼이 비활성화되고 요청 처리 중… 표시가 나와요.";}
+   phase="input";badge="질문 입력";visible=is3?"질문과 실행 모드를 선택해요. FIXTURE에서는 근거 묶음과 Context 정책을 선택할 수 있어요.":"질문 입력칸과 질문 버튼이 있는 화면이에요.";
+   if(has("e-submit")||(is3&&has("e-ask"))){phase="busy";badge="요청 처리 중";visible=is3?"질문을 보내고 결과를 기다리는 단계예요.":"질문 버튼이 비활성화되고 요청 처리 중… 표시가 나와요.";}
    if(has("e-status-ui")){phase="status";badge="응답 상태 표시";visible="응답 상태 줄이 표시되는 단계예요.";}
-   if(has("e-answer-ui")){phase="result";badge="결과 표시";visible="응답 본문에 따라 답변·근거·검증 또는 오류 상세가 표시돼요.";}
+   if(has("e-answer-ui")||(is3&&has("e-answer-render"))){phase="result";badge="결과 표시";visible="응답 본문에 따라 답변·근거·검증 또는 오류 상세가 표시돼요.";}
    if(phase==="status"||phase==="result"){
      var o=sc.outcome||{},bodyFail=has("e-body-read-fail"),net=has("e-err-network");
      result=net?"네트워크 오류 · HTTP 응답 없음":bodyFail?"HTTP "+(o.http_status==null?"상태 수신":o.http_status)+" · 응답 본문 수신 실패":(o.http_status==null?"응답 상태 미명시":"HTTP "+o.http_status);
      if(phase==="result"&&!bodyFail&&!net){
-       if(o.http_status===200){fields=["답변 또는 답변 보류","검색 후보와 실제 인용","검증 정보 및 외부 호출 수"];result+=" · "+(o.result||"");}
+       if(o.http_status===200){fields=["답변 또는 답변 보류","검색 후보와 실제 인용","검증 정보 및 외부 호출 수"];if(is3)fields.push("Retriever 호출 및 Context 선택·제외 요약");result+=" · "+(o.result||"");}
        else if(o.http_status!=null&&o.http_status>=400)fields=["서버가 제공한 오류 상세 (있는 경우)"];
      }
      if(net||bodyFail)visible="응답 본문을 사용할 수 없어 답변과 근거가 표시되지 않아요.";

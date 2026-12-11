@@ -68,6 +68,7 @@ function flow(p,c,x){
  add(s,"p","study-meta","공식 연결을 보여 줍니다. 실제 API나 DB는 호출하지 않아요.");
 }
 function guide(p,c){
+ if(c.chapter!=="ch02"){var g=section(p,"강의별 학습 순서"),a=link(g,"현재 강의 학습 공간","index.html#view=chapter&ch="+encodeURIComponent(c.chapter));a.target="_self";add(g,"p","","챕터에 맞는 학습 순서를 이용하세요.");return;}
  var s=section(p,"튜터님 권장 순서"),done=((typeof c.missionState==="function"?c.missionState():c.missionState)||{}).done||{},next=c.missions.find(function(m){return !done[m.n];});
  add(s,"p","","결석했거나 처음 배우는 경우 전체 흐름부터 시작해요. 기존 미션과 확인 질문으로 연결됩니다.");
  var rows=add(s,"ol","study-list");

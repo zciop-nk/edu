@@ -49,7 +49,7 @@
     node: null, block: null, lesson: null, speed: 1, dtab: "sum", quiz: false, quizMsg: null, quizTry: 0, score: { ok: 0, n: 0 }, listView: false, bsOpen: false, cmp: null, diff: null, fs: false, zoom: 1, tx: 40, ty: 46, tool: "select", hideSkip: false, playing: false, more: false, focus: "ch02", mapSel: null };
   // 블록 전용 새 창(?win=blocks)인지, 두 창을 잇는 채널
   var WIN = /(?:^|[?&])win=blocks(?:&|$)/.test(location.search) ? "blocks" : null;
-  var chan = ("BroadcastChannel" in window) ? new BroadcastChannel("edu-explorer") : null;
+  var chan = ("BroadcastChannel" in window) ? new BroadcastChannel("edu-workspace-preview") : null;
   function syncOut() {
     if (!chan || WIN || !D) return;
     chan.postMessage({ type: "state", ch: S.ch, pipe: S.pipe, mode: S.mode, scen: S.scen, node: S.node, block: S.block });
@@ -1122,7 +1122,7 @@
   }
   function renderMissions0() {
     var el = $("missions");
-    if (WIN || !D) { el.hidden = true; return; }
+    if (WIN || !D || S.ch !== "ch02") { el.hidden = true; return; }
     var m = msGet(), list = missionList(), cur = list.filter(function (x) { return x.n === m.cur; })[0] || list[0];
     var done = list.filter(function (x) { return m.done[x.n]; }).length, idx = list.indexOf(cur), next = list[idx + 1];
     el.hidden = false;
@@ -2763,7 +2763,7 @@
     if (ev.target.closest("#bs-toggle")) { S.bsOpen = !S.bsOpen; try { localStorage.setItem("edu-bs-open", S.bsOpen ? "1" : ""); } catch (e) {} renderBlocks(); sizeCanvas(); return; }
     if (ev.target.closest("#blocks-all")) { S.blockView = S.blockView === "all" ? "focus" : "all"; renderBlocks(); if (S.blockView === "focus") { renderFlow(); sizeCanvas(); } return; }
     if (ev.target.closest("#blocks-win")) {
-      var w = window.open(location.pathname + "?win=blocks" + location.hash, "edu-blocks", "popup,left=0,top=0,width=" + Math.max(1120, (screen.availWidth || 1440) - 16) + ",height=" + Math.max(720, (screen.availHeight || 900) - 40));
+      var w = window.open(location.pathname + "?win=blocks" + location.hash, "edu-workspace-blocks", "popup,left=0,top=0,width=" + Math.max(1120, (screen.availWidth || 1440) - 16) + ",height=" + Math.max(720, (screen.availHeight || 900) - 40));
       if (w) w.focus(); setTimeout(syncOut, 600); return;
     }
     var b = ev.target.closest("[data-block]"); if (b) selectBlock(b.dataset.block, true);
