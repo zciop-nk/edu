@@ -8,7 +8,7 @@
 <meta name="description" content="Architecture Explorer — Advanced RAG 강의 탐색기. 튜터님 Architecture Explorer의 공개 데이터를 그대로 불러와 실행 흐름, 빌딩블록, 검증 상태를 보여 주고, 강의 지식지도로 챕터 사이 연결을 보여 준다. 외부 서비스 호출 없음.">
 <link rel="stylesheet" href="style.css?v=59">
 <link rel="stylesheet" href="study.css?v=2">
-<link rel="stylesheet" href="workspace.css?v=1">
+<link rel="stylesheet" href="workspace.css?v=3">
 </head>
 <body class="ws-explorer">
 
@@ -74,7 +74,7 @@
       <div class="branch" id="branch" hidden></div>
       <div class="dock" id="dock">
       <div class="pane-head">
-        <h2 id="h-flow">실제 실행 흐름 · L3</h2><button type="button" class="ghost" id="ws-focus">캔버스 집중</button><a class="ghost" id="ws-levels" href="index.html#view=architecture">L1·L2 요약</a>
+        <h2 id="h-flow">실제 실행 흐름 · L3</h2><button type="button" class="ghost" id="ws-focus" aria-pressed="false">캔버스 집중</button><button type="button" class="ghost" id="ws-fit-node">선택 위치 맞춤</button><a class="ghost" id="ws-levels" href="index.html#view=architecture">L1·L2 요약</a>
         <button type="button" class="dock-ms" id="dock-ms" hidden title="학습 미션으로 올라가기"></button>
         <div class="player" role="group" aria-label="단계별 보기">
           <button type="button" class="ic" id="p-first" title="처음으로" aria-label="처음으로">⏮</button>
@@ -193,7 +193,7 @@
 </dialog>
 
 <footer class="foot">
-  실행 흐름·빌딩블록·검증 상태는 <a href="https://gilbertmoon.github.io/ai-agent-practice/architecture/" target="_blank" rel="noopener">튜터님 Architecture Explorer</a>의 공개 데이터를 그대로 불러옵니다. 지식지도는 강의 블로그(1강·2강) 기준입니다. 이 페이지는 모델·Embedding·DB·LangSmith에 어떤 요청도 보내지 않습니다.
+  실행 흐름·빌딩블록·검증 상태는 <a href="https://gilbertmoon.github.io/ai-agent-practice/architecture/" target="_blank" rel="noopener">튜터님 Architecture Explorer</a>의 공개 데이터를 그대로 불러옵니다. 지식지도 및 학습 설명은 공개 강의·함수 매핑을 기반으로 합니다. 이 페이지는 모델·Embedding·DB·LangSmith에 어떤 요청도 보내지 않습니다.
 </footer>
 
 <script src="kmap.js?v=59"></script>
@@ -201,6 +201,6 @@
 <dialog id="study-dialog" class="study-dialog" aria-labelledby="study-title"></dialog>
 <script src="study.js?v=1"></script>
 <script src="screen-learning.js?v=1"></script>
-<script src="app.js?v=62"></script>
+<script src="workspace-topics.js?v=1"></script><script src="workspace-visual.js?v=1"></script><script src="app.js?v=65"></script>
 </body>
 </html>

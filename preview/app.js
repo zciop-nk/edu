@@ -1472,7 +1472,8 @@
     var w = $("flow-wrap");
     if (!w.offsetParent) return;
     var leg = $("flow-foot").offsetHeight + 12;
-    if (wide()) w.style.height = Math.max(360, window.innerHeight - topBarH() - $("dock").offsetHeight - leg - 12) + "px";
+    if (document.body.classList.contains("ws-focus")) w.style.height = Math.max(320, window.innerHeight - topBarH() - $("dock").offsetHeight - leg - 12) + "px";
+    else if (wide()) w.style.height = Math.max(360, window.innerHeight - topBarH() - $("dock").offsetHeight - leg - 12) + "px";
     else { var top = w.getBoundingClientRect().top + window.scrollY; w.style.height = Math.max(440, window.innerHeight - top - leg - 8) + "px"; }
     applyPan(); placeDrawer();
   }
@@ -1955,6 +1956,16 @@
       (c ? '<p class="gl-easy-f">' + tipChip(c.id, c.t + " 비교") + '</p>' : "");
   }
   function renderDetail0() {
+    renderDetailOriginal();
+    if (!D || !window.WSVisual || !$("detail") || $("drawer").hidden || !S.node || !D.occ[S.node]) return;
+    var symbol=D.sym[D.occ[S.node].symbol_id]; if(!symbol)return;
+    var box=document.createElement("details");box.className="ws-detail-figure";
+    var summary=document.createElement("summary");summary.textContent="학습 포인트 · 왜 하는지 / 변경 영향 / 검증";box.appendChild(summary);
+    $("detail").appendChild(box);
+    var a=document.createElement("a");a.href="index.html#view=concepts&ch="+encodeURIComponent(S.ch)+"&symbol="+encodeURIComponent(symbol.symbol_id);a.target="_blank";a.rel="noopener";a.textContent="학습 설명 별도 창";a.className="btn sm";$("detail").appendChild(a);
+    box.addEventListener("toggle",function(){if(box.open&&box.childElementCount===1)window.WSVisual.draw(box,S.ch,symbol,D);});
+  }
+  function renderDetailOriginal() {
     var box = $("detail"), s = scen();
     var open = !!(S.block || S.node || S.cmp), was = !$("drawer").hidden;
     // 본문 폭은 그대로 두고(has-drawer 안 씀) 패널은 흐름도 옆에 띄운다
@@ -2885,6 +2896,7 @@
     if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
     requestAnimationFrame(function () { window.scrollTo(0, on ? 0 : window.scrollY); sizeCanvas(); if (on) window.scrollTo(0, $("dock").getBoundingClientRect().top + window.scrollY); });
   }
+  $("ws-fit-node").addEventListener("click",function(){if(S.node&&layoutCache){reveal(S.node);renderFlow();showBox(S.node);}else fit();});
   $("ws-focus").addEventListener("click",function(){var on=document.body.classList.toggle("ws-focus");this.textContent=on?"학습 안내 펼치기":"캔버스 집중";this.setAttribute("aria-pressed",String(on));sizeCanvas();ensureDocked();});
   $("tb-fs").addEventListener("click", function () { setFs(!S.fs); });
   document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && S.fs) setFs(false); else sizeCanvas(); });
