@@ -1,0 +1,38 @@
+/* Learning Workspace: existing SUIT / Notebook palette; spacing multiples of 4. */
+.ws-home{margin:0;background:var(--page,#fff);color:var(--ink,#1a1a1a);font-size:14px;line-height:24px;letter-spacing:-.005em}
+.ws-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 32px;border-bottom:1px solid var(--line,#ddd);background:var(--page,#fff);position:sticky;top:0;z-index:10;flex-wrap:wrap}
+.ws-header nav,.ws-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ws-brand{font-size:18px;font-weight:700;color:inherit;text-decoration:none;letter-spacing:-.02em}
+.ws-header nav a,.ws-link,.ws-back{color:var(--ink,#1a1a1a);text-decoration:underline;text-underline-offset:4px}
+.ws-main{max-width:1600px;margin:auto;padding:32px;min-height:75vh}
+.ws-main h1{font-size:32px;line-height:40px;letter-spacing:-.02em;margin:8px 0 12px}
+.ws-main h2{font-size:20px;line-height:28px;margin:0 0 12px}
+.ws-main h3{font-size:16px;line-height:24px;margin:4px 0 8px}
+.ws-main p{margin:0 0 8px;overflow-wrap:anywhere}
+.ws-kicker,.ws-meta{font-size:12px;line-height:16px;color:var(--ink-3,#666)}
+.ws-section{border-top:1px solid var(--line,#ddd);padding:24px 0;margin-top:24px}
+.ws-actions{padding:12px 0}
+.ws-main .ws-link{display:inline-block;margin:4px 12px 4px 0;font-weight:600}
+.ws-button,.ws-main select,.ws-main input:not([type=range]){font:inherit;font-size:13px;line-height:20px;min-height:36px;padding:8px 12px;border:1px solid var(--line-2,#bbb);border-radius:0;background:var(--page,#fff);color:inherit;max-width:100%}
+.ws-button{cursor:pointer;margin:4px 4px 4px 0}
+.ws-button:hover{border-color:var(--ink,#1a1a1a);background:var(--sunken,#f5f5f4)}
+.ws-main :focus-visible{outline:2px solid var(--ink,#1a1a1a);outline-offset:2px}
+.ws-course,.ws-grid,.ws-stagegrid,.ws-catalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.ws-cell,.ws-group{border:1px solid var(--line-2,#ddd);padding:16px;min-width:0;overflow-wrap:anywhere}
+.ws-group{padding:12px;margin-top:8px}
+.ws-main summary{cursor:pointer;font-weight:600}
+.ws-row{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--line,#ddd);padding:12px 0}
+.ws-footer{border-top:1px solid var(--line,#ddd);padding:16px 32px;font-size:12px;color:var(--ink-3,#666)}
+.ws-map-shell{display:grid;grid-template-columns:minmax(0,1fr) 320px;border:1px solid var(--line-2,#ddd);min-height:560px}
+.ws-map-viewport{position:relative;min-width:0;background:var(--sunken,#f5f5f4)}
+.ws-map-viewport svg{display:block;width:100%;height:clamp(440px,68vh,880px);touch-action:none;cursor:grab}
+.ws-map-viewport g[role=button]{cursor:pointer}
+.ws-map-tools{position:absolute;bottom:8px;left:8px;display:flex;gap:4px}
+.ws-map-detail{padding:16px;border-left:1px solid var(--line-2,#ddd);overflow-wrap:anywhere}
+.ws-text{width:100%;font:inherit;padding:12px;border:1px solid var(--line-2,#ddd);border-radius:0;box-sizing:border-box}
+.ws-track{background:var(--sunken,#eee);height:24px;margin:8px 0;overflow:hidden}
+.ws-track span{display:block;background:#64717d;color:#fff;height:24px;padding-left:4px;box-sizing:border-box}
+.ws-explorer.ws-focus #resume,.ws-explorer.ws-focus #missions,.ws-explorer.ws-focus #study-entry,.ws-explorer.ws-focus #block-strip,.ws-explorer.ws-focus #lesson-strip{display:none!important}
+.ws-explorer .ws-back{font-size:12px;white-space:nowrap}
+@media(max-width:1024px){.ws-main{padding:24px}.ws-map-shell{grid-template-columns:minmax(0,1fr) 256px}.ws-header{padding:12px 24px}}
+@media(max-width:760px){.ws-header{position:static;padding:12px 16px;gap:8px}.ws-header nav{gap:12px;width:100%;overflow:auto;flex-wrap:nowrap;white-space:nowrap}.ws-main{padding:16px}.ws-main h1{font-size:24px;line-height:32px}.ws-map-shell{display:block;min-height:0}.ws-map-detail{border-left:0;border-top:1px solid var(--line-2,#ddd)}.ws-map-viewport svg{height:52dvh;min-height:320px}.ws-button,.ws-main select,.ws-main input:not([type=range]){min-height:44px}.ws-actions{gap:8px}.ws-footer{padding:16px}.ws-stagegrid,.ws-catalog{grid-template-columns:1fr}}
