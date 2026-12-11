@@ -13,7 +13,7 @@ const assert = require("node:assert/strict");
  await page.goto(url+"#view=map");await page.locator(".ws-map-viewport svg .ws-graph-node").first().waitFor({timeout:45000});const n=page.locator(".ws-map-viewport svg .ws-graph-node").first();await n.click();await page.locator(".ws-map-detail h2").waitFor();
  await page.goto(url+"#view=concepts&ch=ch03&symbol=sym.chains.build_context");await page.locator(".ws-catalog .ws-figure").first().waitFor({timeout:45000});assert.ok(await page.locator(".ws-catalog .ws-figure").count()>0);
  await page.goto(url+"#view=lab&ch=ch03");await page.getByRole("heading",{name:"Context 정책 비교"}).waitFor();await page.getByRole("button",{name:"DUPLICATE",exact:true}).click();await page.getByText("SKIPPED · 임베딩 0",{exact:true}).waitFor();
- await page.goto(url+"explorer.html#view=explorer&ch=ch03");await page.locator("#flow svg").first().waitFor({timeout:45000});assert.equal(await page.locator("#loading").isVisible(),false);
+ await page.goto(url+"explorer.html#view=explorer&ch=ch03");await page.locator("#flow svg").first().waitFor({state:"attached",timeout:45000});await page.locator("#loading").waitFor({state:"hidden"});if(await page.locator("#step-list").isVisible()){await page.locator("#v-flow").click();}await page.locator("#flow svg").first().waitFor({state:"visible"});
  assert.deepEqual(errors,[],name+" page errors");console.log(name+" browser smoke PASS");await page.close();
  }
  }finally{await browser.close();server.kill();}
