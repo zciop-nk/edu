@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture Explorer · Advanced RAG</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="description" content="Architecture Explorer — Advanced RAG 강의 탐색기. 튜터님 Architecture Explorer의 공개 데이터를 그대로 불러와 실행 흐름, 빌딩블록, 검증 상태를 보여 주고, 강의 지식지도로 챕터 사이 연결을 보여 준다. 외부 서비스 호출 없음.">
+<link rel="stylesheet" href="style.css?v=59">
+<link rel="stylesheet" href="study.css?v=2">
+</head>
+<body>
+
+<header class="gbar" role="presentation">
+  <!-- 1층: 전역 — 어디에 있나 -->
+  <div class="tier tier1" role="banner">
+    <a class="brand" href="#" id="brand"><svg class="logo" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" fill="#1A1A1A"/><rect x="11" y="11" width="8" height="8" fill="#D9620F"/><path d="M5 9v6h6" fill="none" stroke="#1A1A1A" stroke-width="1.6"/></svg><span>Architecture Explorer</span></a>
+    <nav class="chapters" id="chapters" aria-label="챕터 선택"></nav>
+    <div class="views" role="tablist" aria-label="보기">
+      <button type="button" role="tab" id="view-explorer" aria-selected="true">탐색기</button>
+      <button type="button" role="tab" id="view-map" aria-selected="false">지식지도</button>
+    </div>
+    <button type="button" class="find-btn" id="open-gloss" title="처음 보는 용어와 헷갈리기 쉬운 짝 비교">용어 사전</button>
+    <button type="button" class="find-btn" id="open-find" title="함수 이름이나 오류로 찾기">찾기 <kbd>/</kbd></button>
+    <button type="button" class="help-btn" id="open-help" aria-label="도움말" title="도움말">?</button>
+  </div>
+
+  <!-- 2층: 무엇을, 어떤 조건으로 -->
+  <div class="tier tier2" id="tier2">
+    <div class="field">
+      <span class="field-l" id="pipe-l">경로</span>
+      <div class="seg" id="pipelines" role="radiogroup" aria-labelledby="pipe-l"></div>
+    </div>
+    <div class="field">
+      <span class="field-l" id="mode-l">모드</span>
+      <div class="seg" id="modes" role="radiogroup" aria-labelledby="mode-l"></div>
+      <span class="mode-note" id="mode-note"></span>
+      <button type="button" class="ghost cmp-btn" id="open-compare" aria-pressed="false" title="같은 경로의 두 모드를 나란히 놓고, 한쪽에서만 실행되는 상자를 보여 줘요">모드 비교</button>
+    </div>
+    <div class="field">
+      <span class="field-l" id="scen-l">시나리오</span>
+      <div class="dd" id="scen-dd">
+        <button type="button" class="dd-btn" id="scen-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="scen-l scen-btn"></button>
+        <ul class="dd-list" id="scen-list" role="listbox" aria-labelledby="scen-l" hidden></ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3층: 지금 결과 -->
+  <div class="tier tier3" id="tier3">
+    <div class="status-main">
+      <strong id="st-title"></strong>
+      <button type="button" class="cond-btn" id="cond-toggle" aria-controls="tier2" aria-expanded="false">경로·모드·시나리오 바꾸기<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+      <span class="chips" id="st-chips"></span>
+      <button type="button" class="text-btn" id="st-more" aria-expanded="false">시나리오 설명</button>
+    </div>
+    <div class="status-tools">
+      <button type="button" class="chip-btn" id="open-verify"></button>
+    </div>
+    <p class="st-desc" id="st-desc" hidden></p>
+  </div>
+</header>
+
+<main id="explorer" class="layout">
+  <section class="pane pane-flow" aria-labelledby="h-flow">
+    <div class="resume" id="resume" role="status" hidden></div>
+    <section id="study-entry" class="study-entry" aria-label="학습 지원" hidden></section>
+    <section class="missions" id="missions" aria-label="학습 미션" hidden></section>
+    <div class="block-strip" id="block-strip" aria-label="이번 챕터 빌딩블록"></div>
+        <div class="block-strip lesson-strip" id="lesson-strip" aria-label="강의안에서 찾기" hidden></div>
+
+    <div id="flow-area">
+      <div class="branch" id="branch" hidden></div>
+      <div class="dock" id="dock">
+      <div class="pane-head">
+        <h2 id="h-flow">실제 실행 흐름</h2>
+        <button type="button" class="dock-ms" id="dock-ms" hidden title="학습 미션으로 올라가기"></button>
+        <div class="player" role="group" aria-label="단계별 보기">
+          <button type="button" class="ic" id="p-first" title="처음으로" aria-label="처음으로">⏮</button>
+          <button type="button" class="ic" id="p-prev" title="이전 단계" aria-label="이전 단계">◀</button>
+          <button type="button" class="ic wide" id="p-play">▶ 재생</button>
+          <button type="button" class="ic" id="p-next" title="다음 단계" aria-label="다음 단계">▶</button>
+          <div class="speed" id="p-speed" role="radiogroup" aria-label="재생 속도"><button type="button" role="radio" aria-checked="false" data-speed="0.5">0.5×</button><button type="button" role="radio" aria-checked="true" data-speed="1">1×</button><button type="button" role="radio" aria-checked="false" data-speed="2">2×</button></div>
+          <span class="step-count" id="p-count"></span>
+          <span class="key-hint" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> 이동 · <kbd>/</kbd> 찾기</span>
+          <button type="button" class="ghost quiz-btn" id="p-quiz" aria-pressed="false" title="다음 단계에 일할 상자를 먼저 골라 보고 정답을 확인해요">다음 단계 맞히기</button>
+        </div>
+        <div class="vtoggle" role="group" aria-label="보기 방식">
+          <button type="button" id="v-flow" aria-pressed="true">흐름도</button>
+          <button type="button" id="v-list" aria-pressed="false">단계 목록</button>
+        </div>
+      </div>
+      <div class="timeline" id="timeline" role="group"></div>
+      <div class="sl-wrap"><p class="step-line" id="step-line" aria-live="polite"></p>
+        <div class="seg ex-seg" id="ex-seg" role="radiogroup" aria-label="설명 보기 방식"><button type="button" role="radio" data-ex="base">기본</button><button type="button" role="radio" data-ex="easy">쉽게 보기</button><button type="button" role="radio" data-ex="screen">화면으로 보기</button></div></div>
+      <div class="ex-panel" id="ex-panel" hidden></div>
+      <div class="quiz-bar" id="quiz-bar" role="status" aria-live="polite" hidden></div>
+      </div>
+      <div class="flow-wrap" id="flow-wrap">
+        <div id="flow"></div>
+        <div class="lane-heads" id="lane-heads" aria-hidden="true"></div>
+        <div class="canvas-tools" role="toolbar" aria-label="캔버스 도구">
+          <button type="button" class="tb" id="tb-select" aria-pressed="true" aria-label="선택 도구" title="선택 (V) — 상자를 눌러 설명 보기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3l6.5 17 2.4-7.1L20 10.5z"/></svg></button>
+          <button type="button" class="tb" id="tb-hand" aria-pressed="false" aria-label="손 도구" title="손 (H) — 끌어서 이동. 스페이스를 누른 채 끌어도 됩니다"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/></svg></button>
+          <span class="tb-sep" aria-hidden="true"></span>
+          <div class="tb-play" id="tb-play" role="group" aria-label="단계별 재생" hidden></div>
+          <span class="tb-sep tb-play-sep" aria-hidden="true"></span>
+          <button type="button" class="tb" id="z-out" aria-label="축소" title="축소 (Ctrl/⌘ + 휠)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <button type="button" class="tb tb-val" id="z-val" title="100%로 보기">100%</button>
+          <button type="button" class="tb" id="z-in" aria-label="확대" title="확대 (Ctrl/⌘ + 휠)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+          <button type="button" class="tb tb-txt" id="z-fit" title="흐름 전체가 보이게">화면 맞춤</button>
+          <span class="tb-sep" aria-hidden="true"></span>
+          <button type="button" class="tb tb-txt" id="tb-memo" aria-pressed="false" title="메모 (M) — 흐름도 위 원하는 자리를 누르면 메모가 붙습니다. 이 브라우저에만 저장돼요"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z"/><path d="M15 3v6h6"/></svg>메모</button>
+          <button type="button" class="tb" id="tb-fs" aria-pressed="false" aria-label="전체 화면" title="전체 화면 (F) — 흐름도와 설명만 크게. Esc로 돌아와요"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fs-in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+          <button type="button" class="tb" id="tb-more" aria-label="더 보기" aria-haspopup="menu" aria-expanded="false" title="메모 내보내기·불러오기, 처음 안내"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+        </div>
+        <div class="pins" id="pins"></div>
+        <div class="minimap" id="minimap" title="미니맵 — 눌러서 그 자리로 이동" hidden><svg id="mm-svg" preserveAspectRatio="none" aria-hidden="true"></svg><i id="mm-view"></i></div>
+        <div class="tb-menu" id="tb-menu" role="menu" hidden>
+          <button type="button" role="menuitem" data-menu="gloss">용어 사전 열기</button>
+          <button type="button" role="menuitem" data-menu="class">수업 화면 (화면 공유용 · P)</button>
+          <button type="button" role="menuitem" data-menu="md">복습 노트 받기 (.md) · 미션·용어·메모</button>
+          <button type="button" role="menuitem" data-menu="export">내 메모 내보내기 (.json)</button>
+          <button type="button" role="menuitem" data-menu="import">메모 파일 불러오기</button>
+          <button type="button" role="menuitem" data-menu="coach">처음 안내 다시 보기</button>
+        </div>
+        <input type="file" id="memo-file" accept="application/json,.json" hidden>
+        <div class="hovertip" id="hovertip" role="tooltip" hidden></div>
+        <div class="memo-pop" id="memo-pop" role="dialog" aria-label="내 메모" hidden></div>
+        <p class="canvas-hint" aria-hidden="true">휠 이동 · Shift+휠 좌우 · Ctrl/⌘+휠 확대 · 스페이스+끌기 · M 메모</p>
+      </div>
+      <div class="step-list" id="step-list" hidden></div>
+      <div class="flow-foot" id="flow-foot">
+        <div class="view-opts" role="group" aria-label="보기 옵션">
+          <label class="tog" title="함수가 일을 마치고 결과를 부른 쪽에 돌려주는 흐름입니다. 끄면 실선(부르기·값 넘기기)만 남습니다."><input type="checkbox" id="show-ret" checked> 결과 돌려주기 선 <span class="muted">(점선)</span></label>
+          <label class="tog"><input type="checkbox" id="hide-skip"> 이번에 실행 안 된 상자 숨기기</label>
+          <label class="tog" title="A·B·C 칸 너비는 그대로 두고, 지금 단계와 상관없는 칸만 흐리게 보여요"><input type="checkbox" id="lane-focus"> 지금 단계 칸만 진하게</label>
+          <button type="button" class="ghost" id="fold-all">안쪽 모두 펼치기</button>
+        </div>
+        <ul class="legend" id="legend"></ul>
+      </div>
+    </div>
+
+    <section id="blocks-full" class="blocks-full" hidden aria-labelledby="h-blocks">
+      <div class="win-bar" id="win-bar"></div>
+      <div class="pane-head">
+        <h2 id="h-blocks">강의안 Building Block 전체</h2>
+      </div>
+      <div id="blocks"></div>
+      <ul class="legend small" id="block-legend"></ul>
+    </section>
+  </section>
+
+  <aside class="pane drawer" id="drawer" aria-label="자세히" hidden>
+    <div class="dw-grip" id="dw-grip" role="separator" aria-orientation="vertical" aria-label="자세히 패널 폭 조절 (←/→)" tabindex="0" title="끌어서 패널 폭 바꾸기"></div>
+    <div class="drawer-head"><span class="kicker">자세히 <span class="dh-note">패널이 열려 있으면 단계를 넘길 때 그 단계 상자로 바뀌어요</span></span><button type="button" class="ic" id="drawer-close" aria-label="닫기">✕</button></div>
+    <section class="compare" id="compare" aria-label="모드 비교" hidden></section>
+    <div id="detail" class="detail" aria-live="polite"></div>
+  </aside>
+</main>
+
+<main id="mapview" class="mapview" hidden>
+  <aside class="map-side">
+    <label class="visually" for="map-q">개념 검색</label>
+    <input id="map-q" type="search" placeholder="검색 (단축키 /)" autocomplete="off">
+    <ul id="map-list" class="map-list"></ul>
+  </aside>
+  <section class="map-main" aria-labelledby="h-map">
+    <div class="pane-head">
+      <h2 id="h-map">강의 지식지도</h2>
+      <div class="seg" id="map-focus" role="radiogroup" aria-label="가운데에 둘 챕터"></div>
+      <div class="zoom">
+        <button type="button" class="ic" id="m-out" aria-label="축소">−</button>
+        <button type="button" class="ic" id="m-in" aria-label="확대">+</button>
+        <button type="button" class="ghost" id="m-fit">화면 맞춤</button>
+      </div>
+    </div>
+    <div class="map-wrap" id="map-wrap"><svg id="map" role="img" aria-label="강의 지식지도"></svg></div>
+    <ul class="legend" id="map-legend"></ul>
+  </section>
+</main>
+
+<div class="coach" id="coach" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div class="gpop" id="gpop" role="dialog" aria-label="용어 설명" hidden></div>
+<div class="loading" id="loading" role="status">튜터님 탐색기 데이터를 불러오는 중…</div>
+
+<dialog id="modal" aria-labelledby="modal-title">
+  <div class="modal-head" id="modal-head"></div>
+  <button type="button" class="ic modal-x" id="modal-close" aria-label="닫기" title="닫기 (Esc)">✕</button>
+  <div class="modal-in" id="modal-body"></div>
+</dialog>
+
+<footer class="foot">
+  실행 흐름·빌딩블록·검증 상태는 <a href="https://gilbertmoon.github.io/ai-agent-practice/architecture/" target="_blank" rel="noopener">튜터님 Architecture Explorer</a>의 공개 데이터를 그대로 불러옵니다. 지식지도는 강의 블로그(1강·2강) 기준입니다. 이 페이지는 모델·Embedding·DB·LangSmith에 어떤 요청도 보내지 않습니다.
+</footer>
+
+<script src="kmap.js?v=59"></script>
+<script src="gloss.js?v=59"></script>
+<dialog id="study-dialog" class="study-dialog" aria-labelledby="study-title"></dialog>
+<script src="study.js?v=1"></script>
+<script src="screen-learning.js?v=1"></script>
+<script src="app.js?v=61"></script>
+</body>
+</html>
