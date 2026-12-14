@@ -1,0 +1,2 @@
+# r9 UI audit
+Common spacing on filters, figures, detail panels, resources, dropdowns and glossary. Custom select keeps native values and change handlers, supports pointer and keyboard interaction, and uses an accessible listbox. Graph focus uses node stroke instead of a rectangular outline. Existing root is not modified. Full physical-device and manual visual inspection remain separate.
