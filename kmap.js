@@ -15,7 +15,6 @@ var KMAP = {
   chapterLinks: {
     ch01: {
       blog: [
-        { label: "첫 강의 글", href: "https://blog.naver.com/dev-dog/224367815224" },
         { label: "Chapter 01 — RAG Basic 복습 및 실제 데이터", href: "https://blog.naver.com/dev-dog/224506802569" }
       ],
       github: { label: "튜터님 실습 저장소", href: "https://github.com/GilbertMoon/ai-agent-practice" }
@@ -23,6 +22,12 @@ var KMAP = {
     ch02: {
       blog: [{ label: "Chapter 02 — LangChain 기초", href: "https://blog.naver.com/dev-dog/224509489270" }],
       github: { label: "튜터님 Chapter 02 완료 코드", href: "https://github.com/GilbertMoon/ai-agent-practice/tree/092a8e177066fc3d1613f68f3d5e381940e99f37/completed-examples/advanced-rag/chapter02" }
+    },
+    ch03: {
+      blog: [
+        { label: "Chapter 03 — 파트 1", href: "https://blog.naver.com/dev-dog/224512307818" },
+        { label: "Chapter 03 — 파트 2", href: "https://blog.naver.com/dev-dog/224512310854" }
+      ]
     }
   },
 

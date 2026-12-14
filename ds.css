@@ -216,3 +216,11 @@
 /* 키 표시 */
 .ds kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 var(--s-1); border: 1px solid var(--line-strong);
   background: var(--bg); font: 600 12px/1 var(--font); color: var(--text-3); }
+
+/* 셀렉트 화살표는 어떤 부모 안에서도 16px. 스크롤 막대는 얇고 조용하게 */
+.ws-select-arrow { width: var(--icon); height: var(--icon); flex: none; }
+.ws-select-menu, .ds-popover, .ws-pop, .ws-palette-body, .ws-concept-list, .ws-map-detail, .ws-lesson-side { scrollbar-width: thin; scrollbar-color: var(--gray-300) transparent; }
+.ws-select-menu::-webkit-scrollbar, .ds-popover::-webkit-scrollbar, .ws-palette-body::-webkit-scrollbar, .ws-concept-list::-webkit-scrollbar, .ws-map-detail::-webkit-scrollbar, .ws-lesson-side::-webkit-scrollbar { width: 8px; height: 8px; }
+.ws-select-menu::-webkit-scrollbar-thumb, .ds-popover::-webkit-scrollbar-thumb, .ws-palette-body::-webkit-scrollbar-thumb, .ws-concept-list::-webkit-scrollbar-thumb, .ws-map-detail::-webkit-scrollbar-thumb, .ws-lesson-side::-webkit-scrollbar-thumb { background: var(--gray-300); border: 2px solid var(--bg); }
+.ws-select-menu::-webkit-scrollbar-button, .ds-popover::-webkit-scrollbar-button, .ws-palette-body::-webkit-scrollbar-button, .ws-concept-list::-webkit-scrollbar-button, .ws-map-detail::-webkit-scrollbar-button, .ws-lesson-side::-webkit-scrollbar-button { display: none; height: 0; }
+.ws-select-menu::-webkit-scrollbar-track { background: transparent; }
