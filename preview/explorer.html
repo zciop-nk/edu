@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="style.css?v=59">
 <link rel="stylesheet" href="study.css?v=2">
 <link rel="stylesheet" href="workspace.css?v=10">
-<link rel="stylesheet" href="workspace-unified.css?v=3">
+<link rel="stylesheet" href="workspace-unified.css?v=5">
 </head>
 <body class="ws-explorer">
 
@@ -92,7 +92,7 @@
           <button type="button" id="v-list" aria-pressed="false">단계 목록</button>
         </div>
       </div>
-      <div class="timeline" id="timeline" role="group"></div><div class="ws-scrubber"><label for="ws-step-range">실행 위치</label><input id="ws-step-range" type="range" min="0" max="1" value="0"></div>
+      <div class="timeline" id="timeline" role="group"></div><div class="ws-scrubber"><label for="ws-step-range">실행 위치</label><input id="ws-step-range" type="range" min="0" max="1" value="0"><button id="ws-timeline-toggle" type="button" class="ghost" aria-controls="ws-timeline-expanded" aria-expanded="false">단계 펼치기</button></div><div id="ws-timeline-expanded" class="ws-timeline-expanded" hidden></div>
       <div class="sl-wrap"><p class="step-line" id="step-line" aria-live="polite"></p>
         <div class="seg ex-seg" id="ex-seg" role="radiogroup" aria-label="설명 보기 방식"><button type="button" role="radio" data-ex="base">기본</button><button type="button" role="radio" data-ex="easy">쉽게 보기</button><button type="button" role="radio" data-ex="screen">화면으로 보기</button></div></div>
       <div class="ex-panel" id="ex-panel" hidden></div>
@@ -202,6 +202,6 @@
 <dialog id="study-dialog" class="study-dialog" aria-labelledby="study-title"></dialog>
 <script src="study.js?v=1"></script>
 <script src="screen-learning.js?v=1"></script>
-<script src="workspace-topics.js?v=3"></script><script src="workspace-visual.js?v=5"></script><script src="workspace-core.js?v=2"></script><script src="workspace-graph.js?v=9"></script><script src="app.js?v=70"></script>
+<script src="workspace-topics.js?v=3"></script><script src="workspace-visual.js?v=7"></script><script src="workspace-core.js?v=2"></script><script src="workspace-state.js?v=2"></script><script src="workspace-graph.js?v=11"></script><script src="app.js?v=72"></script>
 </body>
 </html>
