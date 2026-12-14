@@ -299,7 +299,8 @@
 .ws-map-viewport { position: relative; min-width: 0; background: var(--bg-subtle);
   background-image: radial-gradient(var(--gray-200) 1px, transparent 1px); background-size: 24px 24px; }
 .ws-map-viewport > svg { display: block; width: 100%; height: clamp(560px, calc(100dvh - 340px), 880px); touch-action: none; user-select: none; cursor: grab; }
-.ws-map-viewport > svg:active { cursor: grabbing; }
+.ws-map-viewport > svg:active, .ws-map-viewport > svg.is-dragging, .ws-map-viewport > svg.is-dragging .ws-graph-node { cursor: grabbing; }
+.ws-map-viewport .ws-graph-node[data-id] { cursor: grab; }
 .ws-graph-node { cursor: pointer; }
 .ws-graph-node:focus, .ws-graph-node:focus-visible { outline: none; }
 .ws-graph-node:focus-visible circle:first-of-type { stroke: var(--text); stroke-width: 3px; }
@@ -578,3 +579,17 @@
   .ws-symbol-facts dt { padding-bottom: 0; border-bottom: 0; }
 }
 .ws-symbol-facts .ws-code { background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+
+/* ── 가독성 2차 ── */
+.ws-prose { max-width: none; }
+.ws-code, .ws-symbol-facts .ws-code { font: 500 0.875em/1 var(--mono); padding: 2px 4px; background: rgba(0, 0, 0, .06); box-shadow: none; white-space: normal; }
+.ws-symbol-facts .ws-symbol-name.is-text { font-family: var(--font); font-size: 17px; }
+.ws-prose-steps li > span { min-width: 0; }
+.ws-group > .ws-prose { margin: var(--s-1) 0 var(--s-3); }
+.ws-group .ws-prose p { font: 400 14px/22px var(--font); }
+.ws-group .ws-prose .ws-prose-lead { font: 500 14px/22px var(--font); }
+.ws-group .ws-prose-steps li { font: 400 14px/22px var(--font); }
+.ws-group[open] > .ws-link { padding: var(--s-2) 0; border-top: 1px solid var(--line); font: var(--t-ui-strong); }
+.ws-group[open] > .ws-meta { padding-top: var(--s-2); border-top: 1px solid var(--line); }
+.ws-group > summary code { font-size: 14px; }
+.ws-map-hint { margin: 0 0 var(--s-2); }
