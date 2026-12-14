@@ -1,4 +1,4 @@
-/* Review registry for official CH02/CH03 symbol IDs. Educational explanations, not measured results. */
+/* Reviewed instructional topic registry. Official descriptions remain distinct from teaching explanations. */
 (function(root){const data={
   "topics": {
     "input": {
@@ -288,6 +288,105 @@
       "impact": "ACTIVE 청크만 match_v2 검색 대상이에요.",
       "verify": "예상 청크 수·벡터 유효성·활성 상태·정합성을 확인해요.",
       "url": null
+    },
+    "filter": {
+      "title": "검색 전 권한·버전 필터",
+      "type": "branch",
+      "why": "검색하기 전에 접근 가능한 활성 문서만 남겨야 해요.",
+      "flow": "전체 문서 → 활성 판·역할 확인 → 허용 문서",
+      "impact": "검색 후 제거하는 것과 달리 후보에 권한 밖 자료가 들어오는 것을 방지해요.",
+      "verify": "필터 적용 전후 후보 ID와 누출 여부를 확인해요.",
+      "url": null
+    },
+    "keyword": {
+      "title": "BM25 키워드 검색",
+      "type": "rank",
+      "why": "문서와 질문의 토큰 일치를 점수로 계산해요.",
+      "flow": "질문 토큰 → 희귀도·길이 보정 → 후보",
+      "impact": "정확한 코드나 수량에 강점이 있지만 표현이 다르면 놓칠 수 있어요.",
+      "verify": "같은 질문에서 BM25와 벡터 후보를 비교해요.",
+      "url": null
+    },
+    "rewrite": {
+      "title": "질문 재작성",
+      "type": "transform",
+      "why": "표현 차이로 검색이 실패하는 경우 후보를 넓힐 수 있어요.",
+      "flow": "원 질문 → 동의어 추가 → 검색",
+      "impact": "공식 실습에서는 원문을 유지하고 숫자·부정이 있으면 변경하지 않아요.",
+      "verify": "원 질문 및 재작성 질문으로 얻은 후보를 각각 확인해요.",
+      "url": null
+    },
+    "fusion": {
+      "title": "순위 결합 RRF",
+      "type": "compare",
+      "why": "서로 다른 검색 점수를 직접 비교하지 않고 순위로 결합해요.",
+      "flow": "BM25 순위 / Vector 순위 → RRF",
+      "impact": "두 목록의 후보를 합치지만 정답을 보장하지 않아요.",
+      "verify": "1/(c+rank)의 합과 결합 순위를 확인해요.",
+      "url": null
+    },
+    "rerank": {
+      "title": "재정렬 · Top-K",
+      "type": "rank",
+      "why": "여러 후보를 모은 뒤 더 관련된 순서로 배치해요.",
+      "flow": "후보 결합 → 재정렬 → Top-K",
+      "impact": "공식 실습은 개념 일치와 코드 일치 규칙을 사용하며 실제 Cross-Encoder가 아니에요.",
+      "verify": "재정렬 전후와 K에 따른 누락·상충을 비교해요.",
+      "url": null
+    },
+    "sufficient": {
+      "title": "근거 충분성 검증",
+      "type": "branch",
+      "why": "관련 문서가 있어도 모든 질문에 답할 근거가 충분하지 않을 수 있어요.",
+      "flow": "후보 → facet·값·상충 확인 → 답변 또는 보류",
+      "impact": "복합 질문의 일부만 충족되거나 값이 상충하면 보류할 수 있어요.",
+      "verify": "일곱 상태와 각 시나리오의 기대 결과를 대조해요.",
+      "url": null
+    },
+    "injection": {
+      "title": "문서 속 지시와 근거",
+      "type": "branch",
+      "why": "검색된 자료는 신뢰할 지시가 아니라 검증할 데이터예요.",
+      "flow": "후보 문서 → 지시 검사 → 근거 제외",
+      "impact": "후보에 포함된 문서라도 답변의 근거로 쓰지 않을 수 있어요.",
+      "verify": "실습의 규칙 검증이 일반적인 공격 방어 전체를 보장하지 않음을 확인해요.",
+      "url": null
+    },
+    "evaluation": {
+      "title": "검색·답변 평가",
+      "type": "compare",
+      "why": "검색 성공과 올바른 답변·보류를 별도로 평가해야 해요.",
+      "flow": "합성 질문 → 프로필별 실행 → 지표",
+      "impact": "Hit@K, Recall@K, Precision@K, MRR, nDCG와 상태 일치 수를 구분해요.",
+      "verify": "공식 11문항 실습의 분모와 실제 성능의 차이를 확인해요.",
+      "url": null
+    },
+    "agent": {
+      "title": "Agent 계획과 위임",
+      "type": "flow",
+      "why": "하위 Agent에 검색과 검증을 맡기고 결과를 제출하도록 역할을 나눠요.",
+      "flow": "계획 → 검색 위임 → 검증 위임 → 제출",
+      "impact": "FIXTURE 대본 모델의 실행이며 실제 모델 성능이 아니에요.",
+      "verify": "계획 횟수, 하위 Agent 역할, 제출 여부를 비교해요.",
+      "url": null
+    },
+    "guard": {
+      "title": "Agent 권한·실행 한도",
+      "type": "branch",
+      "why": "허용된 도구와 실행 예산을 제한하면 반복 실행과 불필요한 호출을 막을 수 있어요.",
+      "flow": "역할·한도 검사 → 실행 / 거부·보류",
+      "impact": "모델·도구·검색·토큰·시간 상한은 별개예요.",
+      "verify": "한도 초과와 금지 도구 거부 시 종료 상태를 확인해요.",
+      "url": null
+    },
+    "reverify": {
+      "title": "Agent 제출과 재검증",
+      "type": "branch",
+      "why": "Agent가 제출한 근거를 실행기가 다시 검증해야 해요.",
+      "flow": "근거 ID 제출 → 재검증 → LCEL → 최종 검토",
+      "impact": "검증을 통과하지 못하면 답변 모델 없이 보류할 수 있어요.",
+      "verify": "검색된 ID, 근거 충분성, 출처·값 검토를 구분해요.",
+      "url": null
     }
   },
   "coverage": {
@@ -463,6 +562,71 @@
       "sym.db.connect.indexing": "db",
       "sym.db.verify_identity.indexing": "db",
       "sym.ext.openai_embeddings.indexing": "embedding"
+    },
+    "ch04": {
+      "sym.lab.main": "orchestration",
+      "sym.lab.ask": "orchestration",
+      "sym.deep.main": "orchestration",
+      "sym.deep.run_summary": "orchestration",
+      "sym.deep.run_deep_agent": "orchestration",
+      "sym.lab.pool": "filter",
+      "sym.lab.DOCS": "filter",
+      "sym.lab.allowed": "filter",
+      "sym.lab.rewrite": "rewrite",
+      "sym.lab.bm25": "keyword",
+      "sym.lab.tokens": "keyword",
+      "sym.lab.doc_tokens": "keyword",
+      "sym.lab.avgdl": "keyword",
+      "sym.lab.vector": "embedding",
+      "sym.lab.concepts": "embedding",
+      "sym.lab.CONCEPTS": "embedding",
+      "sym.lab.doc_concepts": "embedding",
+      "sym.lab.rrf": "fusion",
+      "sym.lab.rerank": "rerank",
+      "sym.lab.codes": "rerank",
+      "sym.lab.topk": "rerank",
+      "sym.lab.search": "retrieve",
+      "sym.deep.LabBackend": "retrieve",
+      "sym.deep.hybrid": "retrieve",
+      "sym.deep.retriever": "retrieve",
+      "sym.deep.search_evidence": "retrieve",
+      "sym.lab.verify": "sufficient",
+      "sym.lab.facets": "sufficient",
+      "sym.lab.covers": "sufficient",
+      "sym.lab.status": "sufficient",
+      "sym.lab.abstain": "sufficient",
+      "sym.lab.injection": "injection",
+      "sym.lab.answer": "evidence",
+      "sym.lab.compare": "evaluation",
+      "sym.lab.metrics": "evaluation",
+      "sym.lab.QUESTIONS": "evaluation",
+      "sym.ch03.indexing": "ingest",
+      "sym.ext.supabase_v2": "ingest",
+      "sym.deep.build_agent": "agent",
+      "sym.lib.create_deep_agent": "agent",
+      "sym.deep.invoke": "agent",
+      "sym.deep.planner": "agent",
+      "sym.lib.write_todos": "agent",
+      "sym.lib.task": "agent",
+      "sym.deep.verifier": "agent",
+      "sym.deep.AgentLimits": "guard",
+      "sym.deep.Budget": "guard",
+      "sym.deep.build_tools": "guard",
+      "sym.deep.GuardMiddleware": "guard",
+      "sym.deep.BudgetCallback": "guard",
+      "sym.deep.reject": "guard",
+      "sym.deep.BudgetExceeded": "guard",
+      "sym.deep.ScriptedAgentModel": "model",
+      "sym.deep.build_live_model": "model",
+      "sym.deep.FixtureAnswerModel": "model",
+      "sym.deep.verify_evidence": "reverify",
+      "sym.deep.lab_verify": "reverify",
+      "sym.deep.submit_evidence": "reverify",
+      "sym.deep.reverify": "reverify",
+      "sym.deep.generate_verified_answer": "reverify",
+      "sym.deep.review_answer": "reverify",
+      "sym.deep.ABSTAIN_TEXT": "reverify",
+      "sym.deep.build_answer_chain": "chain"
     }
   }
 };if(typeof module==='object'&&module.exports)module.exports=data;else root.WSTopics=data;})(typeof window!=='undefined'?window:globalThis);
