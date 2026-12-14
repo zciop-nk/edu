@@ -13,7 +13,7 @@ function draw(parent,ch,s,d){const t=topic(ch,s),box=node(parent,"section",null,
  if(t.type==="register"){const a=node(box,"div",null,"ws-actions");const o=node(box,"p","등록 결과를 선택해 보세요.","ws-meta");[["NEW_DOCUMENT","누락 청크 임베딩 → 저장 → 활성화"],["DUPLICATE","SKIPPED · 임베딩 0"],["VERSION_CHANGE_DEFERRED","BLOCKED · 임베딩 0"]].forEach(([k,v])=>action(a,k,()=>{o.textContent=v;}));}
  if(t.type==="chunk"||t.type==="context"){const a=node(box,"a","설정 변경을 직접 비교하기 ↗","ws-link");a.href="index.html#view=lab&ch="+encodeURIComponent(ch);}
  if(t.type==="screen"){const a=node(box,"div",null,"ws-screen-example");node(a,"strong","사용자 화면과 내부 처리");node(a,"p",t.impact);}
- const grid=node(box,"div",null,"ws-grid");for(const [k,v] of [["왜 중요한가요?",t.impact],["어떻게 검증하나요?",t.verify]]){const a=node(grid,"div",null,"ws-cell");node(a,"strong",k);node(a,"p",v);}
+ const grid=node(box,"div",null,"ws-explain-list");for(const [k,v] of [["왜 중요한가요?",t.impact],["어떻게 검증하나요?",t.verify]]){const a=node(grid,"div",null,"ws-explain-row");node(a,"strong",k);node(a,"p",v);}
  node(box,"p","공식 심볼의 실제 역할: "+(s.description||"미명시"),"ws-meta");
  if(t.url){const a=node(box,"a","관련 기술 문서 ↗","ws-link");a.href=t.url;a.target="_blank";a.rel="noopener noreferrer";}
  node(box,"p","학습 보조 설명 · 실제 코드 실행이나 품질 실측이 아니에요.","ws-meta");
