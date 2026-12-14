@@ -1,0 +1,2 @@
+# Visual review r10
+Reviewed r9 CI screenshot contact sheets (24 captures, desktop/tablet/mobile). Issues: excessive centered whitespace, tall repeated catalog, small flow nodes due to full-height fit, mobile navigation overhead, inconsistent content density. Revised editorial reading layout, independent concept browser, graph first-position framing and selected neighborhood framing, scope controls and responsive typography. No dashboard cards. No original root edits. Actual new screenshots and physical-device review are separate gates.
