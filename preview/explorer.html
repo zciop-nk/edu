@@ -10,21 +10,28 @@
 <link rel="stylesheet" href="study.css?v=2">
 <link rel="stylesheet" href="explorer-workspace.css?v=10">
 <link rel="stylesheet" href="workspace-unified.css?v=5">
+<link rel="stylesheet" href="explorer-shell.css?v=1">
 </head>
 <body class="ws-explorer">
 
 <header class="gbar" role="presentation">
   <!-- 1층: 전역 — 어디에 있나 -->
-  <div class="tier tier1" role="banner">
-    <a class="brand" href="#" id="brand"><svg class="logo" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" fill="#1A1A1A"/><rect x="11" y="11" width="8" height="8" fill="#D9620F"/><path d="M5 9v6h6" fill="none" stroke="#1A1A1A" stroke-width="1.6"/></svg><span>Learning Workspace</span></a>
-    <nav class="chapters" id="chapters" aria-label="챕터 선택"></nav>
-    <div class="views" role="tablist" aria-label="보기">
-      <a class="ws-back" href="index.html#course=advanced-rag">강의 노트</a><button type="button" role="tab" id="view-explorer" aria-selected="true">탐색기</button>
-      <button type="button" role="tab" id="view-map" aria-selected="false">지식지도</button>
+  <div class="tier tier1 xs-header" role="banner"><div class="xs-header-inner">
+    <a class="xs-brand" href="index.html" id="brand"><span class="xs-mark" aria-hidden="true"></span><span>Learning Workspace</span></a>
+    <nav class="xs-gnb" aria-label="주 메뉴"><a href="index.html#view=home" aria-current="page">학습</a><a href="index.html#view=map">지식지도</a><a href="index.html#view=progress">나의 학습</a></nav>
+    <button type="button" class="xs-search" id="open-find" title="함수 이름이나 오류로 찾기"><svg class="xs-ico" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM14 14l-3.5-3.5"/></svg><span class="xs-search-text">이 실행 흐름에서 함수·오류 찾기</span><kbd>/</kbd></button>
+  </div></div>
+  <div class="xs-chapter" id="xs-chapter">
+    <nav class="xs-crumb" aria-label="현재 위치"><a href="index.html#view=home">학습</a><span aria-hidden="true">/</span><a href="index.html#view=course&amp;course=advanced-rag">Advanced RAG</a></nav>
+    <div class="xs-title-row">
+      <div class="xs-title-copy"><p class="xs-kicker" id="xs-kicker">강의</p><h1 class="xs-title" id="xs-title">실행 흐름</h1></div>
+      <div class="xs-switch"><button type="button" class="xs-switch-btn" id="xs-switch" aria-expanded="false" aria-controls="chapters"><svg class="xs-ico" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h10M3 8h10M3 12h10"/></svg><span>강의 목록</span><svg class="xs-ico" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></button>
+        <nav class="chapters xs-chapters" id="chapters" aria-label="강의 선택" hidden></nav></div>
     </div>
-    <button type="button" class="find-btn" id="open-gloss" title="처음 보는 용어와 헷갈리기 쉬운 짝 비교">용어 사전</button>
-    <button type="button" class="find-btn" id="open-find" title="함수 이름이나 오류로 찾기">찾기 <kbd>/</kbd></button>
-    <button type="button" class="help-btn" id="open-help" aria-label="도움말" title="도움말">?</button>
+    <div class="xs-tabs-row">
+      <nav class="xs-tabs views" aria-label="강의 화면"><a class="ws-back xs-tab" href="index.html#course=advanced-rag">강의 노트</a><span class="xs-tab" aria-current="page" id="view-explorer" role="tab" aria-selected="true">실행 흐름</span><a class="xs-tab" id="xs-tab-concepts" href="index.html">개념과 코드</a><a class="xs-tab" id="xs-tab-map" href="index.html">지식지도</a><a class="xs-tab" id="xs-tab-lab" href="index.html">비교 실습</a><button type="button" id="view-map" hidden aria-selected="false">지식지도</button></nav>
+      <div class="xs-tools"><button type="button" class="find-btn" id="open-gloss" title="처음 보는 용어와 헷갈리기 쉬운 짝 비교">용어 사전</button><button type="button" class="help-btn" id="open-help" aria-label="도움말" title="도움말">?</button></div>
+    </div>
   </div>
 
   <!-- 2층: 무엇을, 어떤 조건으로 -->
@@ -75,7 +82,7 @@
       <div class="branch" id="branch" hidden></div>
       <div class="dock" id="dock">
       <div class="pane-head">
-        <h2 id="h-flow">실제 실행 흐름 · L3</h2><button type="button" class="ghost" id="ws-focus" aria-pressed="false">캔버스 집중</button><button type="button" class="ghost" id="ws-fit-node">선택 위치 맞춤</button><div id="ws-levels" class="ws-levels" role="group" aria-label="실행 상세도"><button type="button" data-level="1" aria-pressed="false">L1 요약</button><button type="button" data-level="2" aria-pressed="false">L2 기본</button><button type="button" data-level="3" aria-pressed="true">L3 상세</button></div>
+        <h2 id="h-flow">실행 흐름</h2><button type="button" class="ghost" id="ws-focus" aria-pressed="false">캔버스 집중</button><button type="button" class="ghost" id="ws-fit-node">선택 위치 맞춤</button><div id="ws-levels" class="ws-levels" role="group" aria-label="실행 상세도"><button type="button" data-level="1" aria-pressed="false">L1 요약</button><button type="button" data-level="2" aria-pressed="false">L2 기본</button><button type="button" data-level="3" aria-pressed="true">L3 상세</button></div>
         <button type="button" class="dock-ms" id="dock-ms" hidden title="학습 미션으로 올라가기"></button>
         <div class="player" role="group" aria-label="단계별 보기">
           <button type="button" class="ic" id="p-first" title="처음으로" aria-label="처음으로">⏮</button>
@@ -197,11 +204,11 @@
   실행 흐름·빌딩블록·검증 상태는 <a href="https://gilbertmoon.github.io/ai-agent-practice/architecture/" target="_blank" rel="noopener">튜터님 Architecture Explorer</a>의 공개 데이터를 그대로 불러옵니다. 지식지도 및 학습 설명은 공개 강의·함수 매핑을 기반으로 합니다. 이 페이지는 모델·Embedding·DB·LangSmith에 어떤 요청도 보내지 않습니다.
 </footer>
 
-<script src="kmap.js?v=59"></script>
+<script src="kmap.js?v=60"></script>
 <script src="gloss.js?v=59"></script>
 <dialog id="study-dialog" class="study-dialog" aria-labelledby="study-title"></dialog>
 <script src="study.js?v=1"></script>
 <script src="screen-learning.js?v=1"></script>
-<script src="workspace-topics.js?v=3"></script><script src="workspace-visual.js?v=7"></script><script src="workspace-core.js?v=2"></script><script src="workspace-state.js?v=2"></script><script src="workspace-graph.js?v=11"></script><script src="app.js?v=72"></script>
+<script src="workspace-topics.js?v=3"></script><script src="workspace-visual.js?v=8"></script><script src="workspace-core.js?v=2"></script><script src="workspace-state.js?v=2"></script><script src="workspace-graph.js?v=11"></script><script src="app.js?v=73"></script><script src="explorer-shell.js?v=1"></script>
 </body>
 </html>

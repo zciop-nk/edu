@@ -44,7 +44,7 @@
 .ws-main h1 { font: var(--t-display); letter-spacing: -.01em; }
 .ws-lede { margin-top: var(--s-3); font: var(--t-body); color: var(--text-2); max-width: var(--reading); }
 .ws-tabs { margin: 0 0 var(--s-10); }
-.ws-tab-run { margin-left: auto; color: var(--text-2); }
+.ws-tab-run { }
 .ws-tab-run .ds-icon { width: 16px; height: 16px; }
 .ws-pager { display: flex; align-items: center; gap: var(--s-2); }
 .ws-pager .ds-meta { margin-right: var(--s-2); }
@@ -298,8 +298,8 @@
 .ws-map-shell { display: grid; grid-template-columns: minmax(0, 1fr) 400px; border: 1px solid var(--line-strong); background: var(--bg); }
 .ws-map-viewport { position: relative; min-width: 0; background: var(--bg-subtle);
   background-image: radial-gradient(var(--gray-200) 1px, transparent 1px); background-size: 24px 24px; }
-.ws-map-viewport svg { display: block; width: 100%; height: clamp(560px, calc(100dvh - 340px), 880px); touch-action: none; user-select: none; cursor: grab; }
-.ws-map-viewport svg:active { cursor: grabbing; }
+.ws-map-viewport > svg { display: block; width: 100%; height: clamp(560px, calc(100dvh - 340px), 880px); touch-action: none; user-select: none; cursor: grab; }
+.ws-map-viewport > svg:active { cursor: grabbing; }
 .ws-graph-node { cursor: pointer; }
 .ws-graph-node:focus, .ws-graph-node:focus-visible { outline: none; }
 .ws-graph-node:focus-visible circle:first-of-type { stroke: var(--text); stroke-width: 3px; }
@@ -313,7 +313,7 @@
 .ws-graph-tools { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; padding: var(--s-2) var(--s-3); border-top: 1px solid var(--line); background: var(--bg); }
 .ws-zoom-value { min-width: 48px; text-align: center; font: var(--t-caption); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .ws-graph-max { position: fixed !important; inset: 0 !important; z-index: 100; background: var(--bg); display: flex; flex-direction: column; }
-.ws-graph-max svg { flex: 1; min-height: 0; height: auto !important; }
+.ws-graph-max > svg { flex: 1; min-height: 0; height: auto !important; }
 .ws-graph-edge-flow { stroke-dasharray: 8 10; animation: ws-flow 1s linear infinite; pointer-events: none; }
 @keyframes ws-flow { to { stroke-dashoffset: -36; } }
 .ws-sequence { padding: var(--s-4); border-top: 1px solid var(--line); background: var(--bg); display: grid; gap: var(--s-3); }
@@ -462,7 +462,7 @@
   .ws-lesson-footer { display: grid; grid-template-columns: 1fr 1fr; }
   .ws-lesson-footer .ws-mark-done { grid-column: 1 / -1; order: -1; }
   .ws-lesson-footer .btn { width: 100%; }
-  .ws-map-viewport svg { height: 56dvh; min-height: 360px; }
+  .ws-map-viewport > svg { height: 56dvh; min-height: 360px; }
   .ws-map-legend { display: none; }
   .ws-map-search { width: 100%; }
   .ws-resume { grid-template-columns: auto minmax(0, 1fr) auto; }
@@ -488,4 +488,29 @@
 @media (max-width: 767px) {
   .ws-facts { display: grid; gap: var(--s-1); }
   .ws-facts li + li::before { content: none; }
+}
+
+/* ── 학습 프로젝트(홈) ─────────────────────────── */
+.ws-home-resume { margin-bottom: var(--s-10); }
+.ws-project-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-4); }
+.ws-project { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--s-12); align-items: center; padding: var(--s-8); border: 1px solid var(--line-strong);
+  color: var(--text); text-decoration: none; background: var(--bg); transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease); }
+.ws-project:hover { border-color: var(--text); background: var(--bg-subtle); }
+.ws-project-copy { min-width: 0; }
+.ws-project-copy .ws-kicker { margin-bottom: var(--s-1); }
+.ws-project-copy h3 { font: 700 24px/34px var(--font); letter-spacing: -.01em; }
+.ws-project-copy > p:not(.ws-kicker):not(.ws-index-chain) { margin-top: var(--s-2); font: var(--t-ui); color: var(--text-2); max-width: 680px; }
+.ws-project-facts { display: grid; grid-template-columns: repeat(2, minmax(112px, auto)); gap: var(--s-4) var(--s-8); margin: 0; }
+.ws-project-facts dt { font: var(--t-caption); color: var(--text-3); }
+.ws-project-facts dd { margin: 0; font: 700 18px/26px var(--font); }
+.ws-project-go { display: inline-flex; align-items: center; gap: var(--s-2); font: var(--t-ui-strong); white-space: nowrap; }
+.ws-project:hover .ws-project-go .ds-icon { transform: translateX(2px); }
+.ws-project-go .ds-icon { transition: transform var(--dur) var(--ease); }
+.ws-projects > .ws-meta { margin-top: var(--s-4); }
+.ws-hero-copy .ws-breadcrumb { margin-bottom: var(--s-4); }
+@media (max-width: 1199px) { .ws-project { grid-template-columns: minmax(0, 1fr) auto; } .ws-project-go { grid-column: 1 / -1; } }
+@media (max-width: 767px) {
+  .ws-project { grid-template-columns: minmax(0, 1fr); gap: var(--s-5); padding: var(--s-5); }
+  .ws-project-copy h3 { font: 700 20px/28px var(--font); }
+  .ws-project-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
