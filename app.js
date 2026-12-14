@@ -109,6 +109,7 @@
       try { localStorage.setItem("edu-last-v1", JSON.stringify({ h: s, label: (p0 ? p0.label : S.pipe) + " · " + S.mode + " · " + (sc0 ? sc0.label : "") + (S.step ? " · " + S.step + "단계" : ""), t: Date.now() })); } catch (e) {}
     }
     syncOut();
+    if (document.querySelector(".ws-back")) document.querySelector(".ws-back").href="index.html#view=chapter&ch="+encodeURIComponent(S.ch);
     if ($("ws-levels")) $("ws-levels").href="index.html#view=architecture&ch="+encodeURIComponent(S.ch)+"&pipeline="+encodeURIComponent(S.pipe||"query")+"&mode="+encodeURIComponent(S.mode||"FIXTURE")+"&scenario="+encodeURIComponent(S.scen||"");
     if (window.EduStudy && !WIN) {
       try {
