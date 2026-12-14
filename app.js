@@ -2193,7 +2193,7 @@
 
   // ---------- 시나리오 드롭다운 ----------
   function openDD() {
-    $("scen-list").hidden = false; $("scen-btn").setAttribute("aria-expanded", "true");
+    $("scen-list").hidden = false;var dd=$("scen-list"),r=$("scen-btn").getBoundingClientRect(),w=Math.min(Math.max(r.width,320),innerWidth-24);dd.style.width=w+"px";dd.style.left=Math.min(0,innerWidth-12-r.left-w)+"px"; $("scen-btn").setAttribute("aria-expanded", "true");
     var on = $("scen-list").querySelector('[aria-selected="true"]') || $("scen-list").querySelector('[role="option"]');
     if (on) on.focus();
   }
@@ -2474,6 +2474,7 @@
       renderLegends();
       setView(opts.view || "explorer");
       renderExplorer();
+      if(!WIN&&ch!=="ch02"&&!h.mission)setWorkspaceFocus(true);else setWorkspaceFocus(false);
       if(ch==="ch02"&&[1,2,3,4,5,6].includes(Number(h.mission))&&missionList().some(function(m){return m.n===Number(h.mission);}))applyMission(Number(h.mission));
       if (!WIN && window.matchMedia("(max-width: 820px)").matches && !S.listView) setListView(true);
       requestAnimationFrame(function () {
@@ -2949,8 +2950,8 @@
     if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
     requestAnimationFrame(function () { window.scrollTo(0, on ? 0 : window.scrollY); sizeCanvas(); if (on) window.scrollTo(0, $("dock").getBoundingClientRect().top + window.scrollY); });
   }
-  $("ws-fit-node").addEventListener("click",function(){if(S.node&&layoutCache){reveal(S.node);renderFlow();showBox(S.node);}else fit();});
-  $("ws-focus").addEventListener("click",function(){var on=document.body.classList.toggle("ws-focus");this.textContent=on?"학습 안내 펼치기":"캔버스 집중";this.setAttribute("aria-pressed",String(on));sizeCanvas();ensureDocked();});
+  $("ws-fit-node").addEventListener("click",function(){if(S.level!==3&&levelGraph){levelGraph.fit();return;}if(S.node&&layoutCache){reveal(S.node);renderFlow();showBox(S.node);}else fit();});
+  function setWorkspaceFocus(on){document.body.classList.toggle("ws-focus",on);$("ws-focus").textContent=on?"학습 안내 펼치기":"캔버스 집중";$("ws-focus").setAttribute("aria-pressed",String(on));} $("ws-focus").addEventListener("click",function(){setWorkspaceFocus(!document.body.classList.contains("ws-focus"));sizeCanvas();ensureDocked();});
   $("tb-fs").addEventListener("click", function () { setFs(!S.fs); });
   document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && S.fs) setFs(false); else sizeCanvas(); });
   document.addEventListener("keydown", function (ev) {

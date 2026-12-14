@@ -12,5 +12,14 @@ function setMission(store,ch,index,done){const a=read(store,"ws-learn-v1",{});a[
 function camera(v){return Array.isArray(v)&&v.length===4&&v.every(Number.isFinite)&&v[2]>0&&v[3]>0?v.slice():null;}
 function courseRegistry(items){const ids=new Set(),out=[];for(const c of items){if(!c||typeof c.id!=="string"||!/^[a-z0-9-]+$/.test(c.id)||ids.has(c.id)||!Array.isArray(c.lessons)||typeof c.title!=="string")throw Error("invalid course");ids.add(c.id);const lessonIds=new Set();for(const l of c.lessons){if(!l||typeof l.id!=="string"||lessonIds.has(l.id)||typeof l.title!=="string"||!Array.isArray(l.tools)||l.tools.some(t=>!["architecture","interactive","reading"].includes(t)))throw Error("invalid lesson");lessonIds.add(l.id);}out.push({...c,lessons:c.lessons.map(l=>({...l,tools:[...l.tools]}))});}return out;}
 function courseFromRegistry(chapters){return courseRegistry([{id:"advanced-rag",title:"Advanced RAG",lessons:chapters.map(c=>({id:c.chapter_id,title:c.title,status:c.status,tools:c.status==="PUBLISHED"?["reading","architecture","interactive"]:["reading"]}))}]);}
-const api={read,write,returnRoute,routeKey,saveView,getView,missionDone,setMission,camera,courseRegistry,courseFromRegistry};if(typeof module==="object"&&module.exports)module.exports=api;else root.WSState=api;
+function figurePolicy(ch,s,topic){
+if(!topic)return "official-only";
+const id=s.symbol_id||"";
+if(["DATA_OBJECT","OBJECT","CALLBACK","REACT_HOOK","UI_ELEMENT"].includes(s.kind)&&!/RAG_PROMPT|ANSWER_PARSER|planner|retriever$|verifier$|ui\.question|ui\.answer|ui\.ask_button/.test(id))return "reference";
+if(/embedding_model_name|hash_embed|validate_rows|parse_error_summary|parse_citations|utf8_json|source_view|build_response|\.tokens$|\.avgdl$|\.doc_tokens$|\.doc_concepts$|\.codes$|\.facets$|\.covers$|\.check_chunk_ids$/.test(id))return "reference";
+if(topic.type==="screen"&&s.location!=="BROWSER")return "reference";
+if(id==="sym.lab.topk")return "topk";
+return "concept";
+}
+const api={read,write,returnRoute,routeKey,saveView,getView,missionDone,setMission,camera,courseRegistry,courseFromRegistry,figurePolicy};if(typeof module==="object"&&module.exports)module.exports=api;else root.WSState=api;
 })(typeof window!=="undefined"?window:globalThis);

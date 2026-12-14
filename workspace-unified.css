@@ -26,3 +26,17 @@
 .ws-symbol-facts{padding:16px;border-left:2px solid var(--ink);background:var(--sunken);min-width:0;overflow-wrap:anywhere}.ws-symbol-facts dl{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px 12px;margin:12px 0}.ws-symbol-facts dt{color:var(--meta);font-size:13px}.ws-symbol-facts dd{margin:0;font-size:14px;line-height:22px}.ws-vector-example{width:100%;max-height:240px;background:var(--sunken)}
 @media(max-width:760px){:root{--ws-control:44px;--ws-body:16px;--ws-body-line:26px}.ws-timeline-expanded{grid-template-columns:1fr;max-height:28dvh}.ws-timeline-expanded button{min-height:44px}.ws-scrubber{flex-wrap:wrap}.ws-scrubber input{min-width:100px}.ws-concept-dialog{padding:16px}.ws-symbol-facts{padding:12px}}
 @media(prefers-reduced-motion:reduce){.ws-home *,.ws-explorer *{scroll-behavior:auto!important}.ws-graph-edge-flow{animation:none!important}}
+
+/* Visual QA: avoid the conflicting detail-grid .dd selector in the scenario selector. */
+.ws-explorer #scen-dd{display:block;position:relative;min-width:0;max-width:100%}
+.ws-explorer #scen-list{display:block;right:auto;max-width:calc(100vw - 24px);min-width:0;max-height:min(60dvh,480px);overflow:auto;white-space:normal;overscroll-behavior:contain}
+.ws-explorer #scen-list[hidden]{display:none!important}
+.ws-explorer #scen-list [role=option]{display:grid;grid-template-columns:8px minmax(0,1fr) auto 14px;gap:8px;min-height:44px;padding:8px 12px;align-items:center}
+.ws-explorer #scen-list [role=option]>span{overflow-wrap:break-word;word-break:normal;white-space:normal;min-width:0;line-height:20px}
+.ws-explorer #scen-btn{display:flex;align-items:center;min-width:0;max-width:100%;padding:0 12px;gap:8px}
+.ws-explorer #scen-btn>span:nth-child(2){min-width:0}
+.ws-explorer #scen-list .dd-group{padding:8px 12px;color:var(--meta);font-size:12px}
+.ws-transform-cell{border-top:2px solid var(--ink);padding:12px 0;min-width:0;overflow-wrap:anywhere}.ws-transform-cell p{margin-top:8px;line-height:24px}
+.ws-explorer .ws-unified-graph svg{min-height:0!important}
+.ws-home .ws-figure h3{font-size:18px;line-height:28px}.ws-home .ws-symbol-facts strong{font-size:15px;line-height:24px}.ws-home .ws-symbol-facts>p{font-size:14px;line-height:24px;margin-top:8px}.ws-home .ws-lesson-content .ws-figure{margin-top:12px}
+@media(max-width:760px){.ws-explorer #scen-dd{flex:1}.ws-explorer #scen-btn{width:100%;min-height:44px}.ws-explorer .pane-head{gap:8px}.ws-explorer .ws-scrubber{gap:8px}.ws-explorer .ws-levels button{padding:8px 10px}.ws-explorer .ws-focus .pane-head h2{font-size:16px}.ws-explorer .ws-scrubber input{flex:1;min-width:0}.ws-home .ws-map-detail{max-height:none}.ws-home .ws-lesson-outline{gap:8px}.ws-home .ws-lesson-outline .ws-link{width:40px;height:44px}}
