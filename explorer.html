@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="style.css?v=59">
 <link rel="stylesheet" href="study.css?v=2">
 <link rel="stylesheet" href="workspace.css?v=10">
+<link rel="stylesheet" href="workspace-unified.css?v=1">
 </head>
 <body class="ws-explorer">
 
@@ -18,7 +19,7 @@
     <a class="brand" href="#" id="brand"><svg class="logo" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" fill="#1A1A1A"/><rect x="11" y="11" width="8" height="8" fill="#D9620F"/><path d="M5 9v6h6" fill="none" stroke="#1A1A1A" stroke-width="1.6"/></svg><span>Learning Workspace</span></a>
     <nav class="chapters" id="chapters" aria-label="챕터 선택"></nav>
     <div class="views" role="tablist" aria-label="보기">
-      <a class="ws-back" href="index.html#course=advanced-rag">강의 홈</a><button type="button" role="tab" id="view-explorer" aria-selected="true">탐색기</button>
+      <a class="ws-back" href="index.html#course=advanced-rag">강의 노트</a><button type="button" role="tab" id="view-explorer" aria-selected="true">탐색기</button>
       <button type="button" role="tab" id="view-map" aria-selected="false">지식지도</button>
     </div>
     <button type="button" class="find-btn" id="open-gloss" title="처음 보는 용어와 헷갈리기 쉬운 짝 비교">용어 사전</button>
@@ -74,7 +75,7 @@
       <div class="branch" id="branch" hidden></div>
       <div class="dock" id="dock">
       <div class="pane-head">
-        <h2 id="h-flow">실제 실행 흐름 · L3</h2><button type="button" class="ghost" id="ws-focus" aria-pressed="false">캔버스 집중</button><button type="button" class="ghost" id="ws-fit-node">선택 위치 맞춤</button><a class="ghost" id="ws-levels" href="index.html#view=architecture">L1·L2 요약</a>
+        <h2 id="h-flow">실제 실행 흐름 · L3</h2><button type="button" class="ghost" id="ws-focus" aria-pressed="false">캔버스 집중</button><button type="button" class="ghost" id="ws-fit-node">선택 위치 맞춤</button><div id="ws-levels" class="ws-levels" role="group" aria-label="실행 상세도"><button type="button" data-level="1" aria-pressed="false">L1 요약</button><button type="button" data-level="2" aria-pressed="false">L2 기본</button><button type="button" data-level="3" aria-pressed="true">L3 상세</button></div>
         <button type="button" class="dock-ms" id="dock-ms" hidden title="학습 미션으로 올라가기"></button>
         <div class="player" role="group" aria-label="단계별 보기">
           <button type="button" class="ic" id="p-first" title="처음으로" aria-label="처음으로">⏮</button>
@@ -91,14 +92,14 @@
           <button type="button" id="v-list" aria-pressed="false">단계 목록</button>
         </div>
       </div>
-      <div class="timeline" id="timeline" role="group"></div>
+      <div class="timeline" id="timeline" role="group"></div><div class="ws-scrubber"><label for="ws-step-range">실행 위치</label><input id="ws-step-range" type="range" min="0" max="1" value="0"></div>
       <div class="sl-wrap"><p class="step-line" id="step-line" aria-live="polite"></p>
         <div class="seg ex-seg" id="ex-seg" role="radiogroup" aria-label="설명 보기 방식"><button type="button" role="radio" data-ex="base">기본</button><button type="button" role="radio" data-ex="easy">쉽게 보기</button><button type="button" role="radio" data-ex="screen">화면으로 보기</button></div></div>
       <div class="ex-panel" id="ex-panel" hidden></div>
-      <div class="quiz-bar" id="quiz-bar" role="status" aria-live="polite" hidden></div>
+      <details id="ws-official-step" class="ws-official-step" hidden></details><div class="quiz-bar" id="quiz-bar" role="status" aria-live="polite" hidden></div>
       </div>
       <div class="flow-wrap" id="flow-wrap">
-        <div id="flow"></div>
+        <div id="flow"></div><div id="ws-summary-graph" class="ws-architecture-graph ws-unified-graph" hidden></div><span id="ws-level-note" class="ws-level-note"></span>
         <div class="lane-heads" id="lane-heads" aria-hidden="true"></div>
         <div class="canvas-tools" role="toolbar" aria-label="캔버스 도구">
           <button type="button" class="tb" id="tb-select" aria-pressed="true" aria-label="선택 도구" title="선택 (V) — 상자를 눌러 설명 보기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3l6.5 17 2.4-7.1L20 10.5z"/></svg></button>
@@ -201,6 +202,6 @@
 <dialog id="study-dialog" class="study-dialog" aria-labelledby="study-title"></dialog>
 <script src="study.js?v=1"></script>
 <script src="screen-learning.js?v=1"></script>
-<script src="workspace-topics.js?v=3"></script><script src="workspace-visual.js?v=4"></script><script src="app.js?v=66"></script>
+<script src="workspace-topics.js?v=3"></script><script src="workspace-visual.js?v=4"></script><script src="workspace-core.js?v=2"></script><script src="workspace-graph.js?v=8"></script><script src="app.js?v=67"></script>
 </body>
 </html>

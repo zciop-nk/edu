@@ -45,7 +45,7 @@
   var VSTAT = { PASS: "ok", NOT_VERIFIED: "warn", FAIL: "err" };
 
   // ---------- 상태 ----------
-  var S = { chapters: [], ch: "ch02", view: "explorer", pipe: null, mode: null, scen: null, step: 0, fold: {}, showRet: true, blockView: "focus",
+  var S = { level:3, chapters: [], ch: "ch02", view: "explorer", pipe: null, mode: null, scen: null, step: 0, fold: {}, showRet: true, blockView: "focus",
     node: null, block: null, lesson: null, speed: 1, dtab: "sum", quiz: false, quizMsg: null, quizTry: 0, score: { ok: 0, n: 0 }, listView: false, bsOpen: false, cmp: null, diff: null, fs: false, zoom: 1, tx: 40, ty: 46, tool: "select", hideSkip: false, playing: false, more: false, focus: "ch02", mapSel: null };
   // 블록 전용 새 창(?win=blocks)인지, 두 창을 잇는 채널
   var WIN = /(?:^|[?&])win=blocks(?:&|$)/.test(location.search) ? "blocks" : null;
@@ -97,7 +97,7 @@
   function writeHash() {
     var h = { view: S.view, ch: S.ch };
     if (S.view === "explorer" && D) {
-      h.pipeline = S.pipe; h.mode = S.mode; h.scenario = S.scen;
+      h.pipeline = S.pipe; h.mode = S.mode; h.scenario = S.scen; h.level=S.level;
       if (S.step) h.step = S.step;
       if (S.node) h.node = S.node;
       if (S.block) h.block = S.block;
@@ -110,7 +110,7 @@
     }
     syncOut();
     if (document.querySelector(".ws-back")) document.querySelector(".ws-back").href="index.html#view=chapter&ch="+encodeURIComponent(S.ch);
-    if ($("ws-levels")) $("ws-levels").href="index.html#view=architecture&ch="+encodeURIComponent(S.ch)+"&pipeline="+encodeURIComponent(S.pipe||"query")+"&mode="+encodeURIComponent(S.mode||"FIXTURE")+"&scenario="+encodeURIComponent(S.scen||"");
+    
     if (window.EduStudy && !WIN) {
       try {
         window.EduStudy.update(S.view === "explorer" && D && scen() ? {
@@ -144,8 +144,7 @@
       d.flow.occurrences.forEach(function (o) { d.occ[o.occurrence_id] = o; });
       d.flow.edges.forEach(function (e) { d.edge[e.edge_id] = e; });
       d.blocks.blocks.forEach(function (b) { d.blk[b.block_id] = b; });
-      cache[ch] = d;
-      return d;
+      return getJSON(BASE+info.route+"public_abstraction.json").then(function(a){if(a.chapter_id===ch&&a.release_id===d.release.release_id)d.abs=a;return d;}).catch(function(){return d;}).then(function(){cache[ch]=d;return d;});
     });
   }
 
@@ -514,7 +513,7 @@
     var anyFold = Object.keys(S.fold).some(function (x) { return S.fold[x]; });
     $("fold-all").textContent = anyFold ? "안쪽 모두 펼치기" : "안쪽 묶음 접기";
 
-    var n = steps.length;
+    var n = steps.length; if($("ws-step-range")){$("ws-step-range").max=n;$("ws-step-range").value=cur;$("ws-step-range").setAttribute("aria-valuetext",cur+" / "+n+" 단계");}
     $("p-count").textContent = cur ? "단계 " + cur + " / " + n : "전체 " + n + "단계";
     if (cur && curEdge) {
       var f = D.occ[curEdge.from], t = D.occ[curEdge.to], rt = curEdge.direction === "RETURN";
@@ -528,7 +527,49 @@
     $("p-play").textContent = S.playing ? "❚❚ 정지" : "▶ 재생";
     renderBranch(); renderQuiz(); renderMinimap(); renderMissions(); renderCompare(true); renderExplain();
     if (S.listView) renderStepList();
+    renderUnifiedLevel(); renderOfficialStep();
   }
+
+
+  // Single execution state for every abstraction level. Original L3 renderer remains authoritative.
+  var levelGraph=null,levelKey="",levelLastStep=-1,levelLastNode=null;
+  function renderUnifiedLevel(){
+    var host=$("ws-summary-graph");if(!host||!D||!window.WSCore||!window.WSGraph)return;
+    var available=!!(D.abs&&D.abs.pipelines.some(function(p){return p.pipeline_id===S.pipe&&p.levels.some(function(l){return l.level===S.level;});}));
+    var use=S.level!==3&&available;
+    if(S.level!==3&&!available)S.level=3;
+    document.body.classList.toggle("ws-summary-mode",use);
+    host.hidden=!use;
+    $("h-flow").textContent="실행 흐름 · L"+S.level;
+    Array.from($("ws-levels").querySelectorAll("button")).forEach(function(b){var n=Number(b.dataset.level);b.disabled=n!==3&&!(D.abs&&D.abs.pipelines.some(function(p){return p.pipeline_id===S.pipe&&p.levels.some(function(l){return l.level===n;});}));b.setAttribute("aria-pressed",String(n===S.level));});
+    if(!use)return;
+    var key=[S.ch,D.release.release_id,S.pipe,S.scen,S.mode,S.level].join("|");
+    var data;
+    try{data=window.WSCore.maps(D.flow,D.abs,S.pipe,S.level,scen());}catch(err){S.level=3;document.body.classList.remove("ws-summary-mode");host.hidden=true;$("h-flow").textContent="실행 흐름 · L3";return;}
+    if(!data)return;
+    if(key!==levelKey||!levelGraph){
+      host.replaceChildren();levelKey=key;levelLastStep=-1;levelLastNode=null;
+      levelGraph=window.WSGraph.architecture(host,data,{onSelect:function(g){
+        var current=scen(),members=g.member_occurrence_ids,edge=S.step?D.edge[current.edge_ids[S.step-1]]:null;
+        var id=edge&&members.includes(edge.to)?edge.to:members.includes(S.node)?S.node:current.occurrence_ids.find(function(x){return members.includes(x);})||g.representative_occurrence_id;
+        if(id&&D.occ[id])selectNode(id);
+      }});
+    }
+    var edge=S.step?D.edge[scen().edge_ids[S.step-1]]:null,id=S.node||(edge&&edge.to),g=window.WSCore.groupFor(data,id);
+    var follow=levelLastStep!==S.step||levelLastNode!==id;levelLastStep=S.step;levelLastNode=id;
+    levelGraph.update(g&&g.group_id,S.step,follow);
+    var note=$("ws-level-note");note.textContent="공식 "+(S.level===1?"요약":"기본")+" 그룹 · 원본 실행 순번 유지";
+  }
+  function renderOfficialStep(){
+    var box=$("ws-official-step");if(!box||!D)return;
+    box.replaceChildren();var sc=scen(),e=S.step&&D.edge[sc.edge_ids[S.step-1]],id=S.node||(e&&(e.direction==="RETURN"?e.from:e.to));
+    var rows=window.WSCore.stepRecords(sc,id);
+    box.hidden=!rows.length;if(!rows.length)return;
+    var title=document.createElement("summary");title.textContent="공식 실행 결과 · "+(D.occ[id]?.label||id);box.append(title);
+    rows.forEach(function(r){var dl=document.createElement("dl");for(var pair of [["입력",r.input],["출력",r.output],["판정",r.verdict],["사유",r.reason],["다음 처리",r.next],["근거 종류",r.evidence]]){if(pair[1]==null)continue;var dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=pair[0];dd.textContent=typeof pair[1]==="string"?pair[1]:JSON.stringify(pair[1]);dl.append(dt,dd);}box.append(dl);});
+  }
+  $("ws-step-range").addEventListener("input",function(){if(D){stop();setStep(Number(this.value));}});
+  $("ws-levels").addEventListener("click",function(e){var b=e.target.closest("[data-level]");if(!b||b.disabled||!D)return;stop();S.level=Number(b.dataset.level);if(S.listView&&S.level!==3)setListView(false);renderFlow();renderDetail();writeHash();sizeCanvas();});
 
   var MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 
@@ -1572,6 +1613,7 @@
     applyPan();
   }
   function scrollToStep() {
+    if(S.level!==3)return;
     var ce = S.step && layoutCache ? D.edge[scen().edge_ids[S.step - 1]] : null, tv = ce ? layoutCache.vis(ce.to) : null;
     var el = (tv && document.querySelector('#flow .nd[data-occ="' + tv + '"]')) || document.querySelector("#flow .nd.sel") || document.querySelector("#flow .nd.step");
     if (!el) return;
@@ -1585,6 +1627,7 @@
 
   // 고른 상자가 설명 패널 밑에 들어가 있으면 보이는 쪽으로 옮긴다
   function showBox(id) {
+    if(S.level!==3)return;
     var el = document.querySelector('#flow .nd[data-occ="' + id + '"] > .bx'); if (!el) return;
     var wr = $("flow-wrap").getBoundingClientRect(), r = el.getBoundingClientRect(), right = wr.right - drawerOver() - 24, left = wr.left + 24;
     if (r.right > right) S.tx -= Math.min(r.right - right, r.left - left);
@@ -2114,7 +2157,7 @@
   function setStep(n) {
     var N = scen().edge_ids.length;
     S.step = Math.max(0, Math.min(N, n));
-    if (S.step) { var e = D.edge[scen().edge_ids[S.step - 1]]; if (e) { if (!$("drawer").hidden) { S.node = e.to; S.block = null; } reveal(e.from); reveal(e.to); } }
+    if (S.step) { var e = D.edge[scen().edge_ids[S.step - 1]]; if (e) { if (!$("drawer").hidden || S.level!==3) { S.node = e.to; S.block = null; } reveal(e.from); reveal(e.to); } }
     if (S.blockView === "all" && S.step && !WIN) S.blockView = "focus";
     markSeen(); msCheck();
     renderFlow(); renderBlocks(); renderDetail(); writeHash(); scrollToStep();
@@ -2407,7 +2450,7 @@
     if (!cache[ch]) $("loading").hidden = false;
     loadChapter(ch).then(function (d) {
       if (S.ch !== ch) return; D = d; $("loading").hidden = true;
-      var h = opts.hash || {};
+      var h = opts.hash || {}; S.level=[1,2,3].includes(Number(h.level))?Number(h.level):3;
       var pipes = D.flow.pipelines.map(function (p) { return p.pipeline_id; });
       S.pipe = pipes.indexOf(h.pipeline) !== -1 ? h.pipeline : (pipes.indexOf("query") !== -1 ? "query" : pipes[0]);
       var avail = modesFor(S.pipe), hm = (h.mode || "").toUpperCase();

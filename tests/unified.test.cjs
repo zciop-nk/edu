@@ -1,0 +1,4 @@
+const test=require("node:test"),a=require("node:assert/strict"),C=require("../workspace-core.js");
+test("official step records preserve source and never infer missing output",()=>{const row={occurrence_id:"a",input:"X",output:"Y",verdict:"PASS"};a.deepEqual(C.stepRecords({step_details:[row]},"a"),[row]);a.deepEqual(C.stepRecords({step_details:[row]},"b"),[]);a.deepEqual(C.stepRecords({},"a"),[]);});
+test("group lookup preserves actual occurrence membership",()=>{const g={group_id:"g",member_occurrence_ids:["a","b"]};a.equal(C.groupFor({groups:[g]},"b"),g);a.equal(C.groupFor({groups:[g]},"c"),null);});
+test("context link cannot fabricate an inactive node",()=>{const flow={occurrences:[{occurrence_id:"a",pipeline_id:"query"}],edges:[]},sc={pipeline_id:"query",scenario_id:"s",modes:["FIXTURE"],occurrence_ids:["a"],edge_ids:[]};a.equal(C.contextLink("ch02",flow,sc,"FIXTURE",["b"]),"");a.match(C.contextLink("ch02",flow,sc,"FIXTURE",["a"]),/node=a/);});
