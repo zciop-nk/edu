@@ -44,7 +44,7 @@
 .ws-main h1 { font: var(--t-display); letter-spacing: -.01em; }
 .ws-lede { margin-top: var(--s-3); font: var(--t-body); color: var(--text-2); max-width: var(--reading); }
 .ws-tabs { margin: 0 0 var(--s-10); }
-.ws-tab-run { margin-left: auto; color: var(--text-2); }
+.ws-tab-run { }
 .ws-tab-run .ds-icon { width: 16px; height: 16px; }
 .ws-pager { display: flex; align-items: center; gap: var(--s-2); }
 .ws-pager .ds-meta { margin-right: var(--s-2); }
