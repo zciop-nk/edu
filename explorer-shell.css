@@ -86,3 +86,17 @@
   .ws-explorer .xs-tools { display: none; }
   .ws-explorer .xs-chapters { width: calc(100vw - 32px); }
 }
+
+/* 탐색기 본문 토큰을 학습 공간(ds.css)의 중립 회색·의미색으로 맞춘다. 연결선 종류 색(--e-*)은 의미가 있어 그대로 둔다. */
+body.ws-explorer {
+  --page: #FFFFFF; --surface: #FAFAFA; --sunken: #F5F5F5; --fut-bg: #F5F5F5;
+  --line: #E2E2E2; --line-2: #CFCFCF; --line-3: #A3A3A3; --line-s: #CFCFCF; --rule: #E2E2E2; --rule2: #CFCFCF;
+  --selected: #EDEDED; --sel-bg: #EDEDED;
+  --ink: #171717; --ink-2: #3D3D3D; --ink2: #3D3D3D; --ink-3: #5C5C5C; --ink3: #5C5C5C; --meta: #5C5C5C; --dim: #767676; --fut: #767676;
+  --edge-call: #5C5C5C; --on-dark-2: #CFCFCF;
+  --cur: #C2560A; --cur-strong: #A8480A; --cur-bg: #FDF1E7; --prev: #2459C9; --prev-bg: #EBF0FB;
+  --pass: #1C6B3F; --pass-bg: #E8F3EC; --fail: #B3261E; --fail-bg: #FBEAE8;
+  font-family: var(--xs-font);
+}
+.ws-explorer .xs-gnb a[aria-current=page]::after, .ws-explorer .xs-tab[aria-current=page]::after { background: #C2560A; }
+.ws-explorer .xs-kicker { color: #C2560A; }
