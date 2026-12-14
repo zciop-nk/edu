@@ -539,14 +539,14 @@
     var use=S.level!==3&&available;
     if(S.level!==3&&!available)S.level=3;
     document.body.classList.toggle("ws-summary-mode",use);
-    host.hidden=!use;
+    host.hidden=!use;placePlayer();
     $("h-flow").textContent="실행 흐름 · L"+S.level;
     Array.from($("ws-levels").querySelectorAll("button")).forEach(function(b){var n=Number(b.dataset.level);b.disabled=n!==3&&!(D.abs&&D.abs.pipelines.some(function(p){return p.pipeline_id===S.pipe&&p.levels.some(function(l){return l.level===n;});}));b.setAttribute("aria-pressed",String(n===S.level));});
     if(!use)return;
     var key=[S.ch,D.release.release_id,S.pipe,S.scen,S.mode,S.level].join("|");
     var data;
     try{data=window.WSCore.maps(D.flow,D.abs,S.pipe,S.level,scen());}catch(err){S.level=3;document.body.classList.remove("ws-summary-mode");host.hidden=true;$("h-flow").textContent="실행 흐름 · L3";return;}
-    if(!data)return;
+    if(!data){host.hidden=true;S.level=3;document.body.classList.remove("ws-summary-mode");placePlayer();return;}
     if(key!==levelKey||!levelGraph){
       host.replaceChildren();levelKey=key;levelLastStep=-1;levelLastNode=null;
       levelGraph=window.WSGraph.architecture(host,data,{onSelect:function(g){
@@ -1425,7 +1425,7 @@
   function placePlayer() {
     var box = $("tb-play"), home = document.querySelector(".player"), anchor = home && home.querySelector(".key-hint");
     if (!box || !home) return;
-    var inTools = !S.listView && !WIN && window.innerWidth > 820;
+    var inTools = S.level===3 && !S.listView && !WIN && window.innerWidth > 820;
     ["p-first", "p-prev", "p-play", "p-next", "p-speed", "p-count"].forEach(function (id) {
       var el = $(id); if (!el) return;
       if (inTools) { if (el.parentNode !== box) box.appendChild(el); }
