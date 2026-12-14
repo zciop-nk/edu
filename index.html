@@ -1,1 +1,63 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Learning Workspace · 기술 학습 공간</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="style.css?v=59"><link rel="stylesheet" href="workspace.css?v=10"><link rel="stylesheet" href="workspace-unified.css?v=5"></head><body class="ws-home"><header class="ws-header"><a href="index.html" class="ws-brand"><span class="ws-mark" aria-hidden="true"></span>Learning Workspace</a><nav aria-label="학습 공간"><a href="#view=home">학습</a><a href="#view=map">지식지도</a><a href="#view=progress">나의 학습</a><button type="button" class="ws-search-open" id="ws-search-open">개념 찾기 <kbd>/</kbd></button></nav></header><dialog id="ws-search-dialog" class="ws-search-dialog" aria-labelledby="ws-search-title"><div class="ws-dialog-head"><h2 id="ws-search-title">개념과 함수 찾기</h2><button type="button" id="ws-search-close" aria-label="닫기">×</button></div><input type="search" id="ws-search-input" placeholder="예: Retriever, 근거 충분성" aria-label="개념과 함수 검색"><div id="ws-search-results" aria-live="polite"></div></dialog><dialog id="ws-concept-dialog" class="ws-search-dialog ws-concept-dialog" aria-labelledby="ws-concept-title"><div class="ws-dialog-head"><h2 id="ws-concept-title">개념 상세</h2><button type="button" id="ws-concept-close" aria-label="닫기">×</button></div><div id="ws-concept-body"></div></dialog><div class="ws-layout"><aside id="ws-sidebar" class="ws-sidebar" aria-label="강의 목록"></aside><main id="workspace" class="ws-main" aria-live="polite"><p>공식 챕터 데이터를 불러오는 중…</p></main></div><footer class="ws-footer">수강생 학습 보조 도구 · <a href="https://gilbertmoon.github.io/ai-agent-practice/architecture/" target="_blank" rel="noopener">튜터님 원본</a> · 실제 모델·DB 호출 없음 · UI r14</footer><script src="kmap.js?v=59"></script><script src="workspace-core.js?v=2"></script><script src="workspace-state.js?v=2"></script><script src="workspace-topics.js?v=3"></script><script src="workspace-visual.js?v=7"></script><script src="workspace-graph.js?v=11"></script><script src="workspace-controls.js?v=1"></script><script src="workspace.js?v=14"></script></body></html>
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Learning Workspace · 기술 학습 공간</title>
+<meta name="description" content="Advanced RAG 수강생이 개념, 실제 코드, 공식 실행 흐름을 연결해 공부하는 학습 공간">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="ds.css?v=1">
+<link rel="stylesheet" href="workspace.css?v=15">
+</head>
+<body class="ds ws-home">
+<a class="ws-skip" href="#workspace">본문으로 건너뛰기</a>
+<header class="ws-header">
+  <div class="ws-header-inner">
+    <a href="#view=home" class="ws-brand"><span class="ws-mark" aria-hidden="true"></span><span>Learning Workspace</span></a>
+    <nav class="ws-gnb" aria-label="주 메뉴">
+      <a href="#view=home">학습</a>
+      <a href="#view=map">지식지도</a>
+      <a href="#view=progress">나의 학습</a>
+    </nav>
+    <button type="button" class="ws-search-trigger" id="ws-search-open" aria-haspopup="dialog" aria-label="통합 검색 열기">
+      <svg class="ds-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM14 14l-3.5-3.5"/></svg>
+      <span class="ws-search-placeholder">개념, 함수, 학습 주제 검색</span>
+      <kbd>/</kbd>
+    </button>
+  </div>
+</header>
+
+<dialog id="ws-search-dialog" class="ds-dialog ws-search-dialog" aria-labelledby="ws-search-title">
+  <h2 id="ws-search-title" class="ds-sr">통합 검색</h2>
+  <div class="ws-palette-head">
+    <svg class="ds-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM14 14l-3.5-3.5"/></svg>
+    <input type="search" id="ws-search-input" placeholder="개념, 함수, 학습 주제 검색" aria-label="개념과 함수 검색" autocomplete="off" spellcheck="false">
+    <button type="button" id="ws-search-close" class="btn btn-sm btn-ghost" aria-label="닫기"><kbd>Esc</kbd></button>
+  </div>
+  <div id="ws-search-results" class="ws-palette-body" aria-live="polite"></div>
+</dialog>
+
+<dialog id="ws-concept-dialog" class="ds-dialog ws-concept-dialog" aria-labelledby="ws-concept-title">
+  <div class="ds-dialog-head"><h2 id="ws-concept-title">개념 상세</h2><button type="button" id="ws-concept-close" class="btn btn-sm btn-ghost btn-icon" aria-label="닫기"><svg class="ds-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+  <div id="ws-concept-body" class="ds-dialog-body"></div>
+</dialog>
+
+<div class="ws-layout"><aside id="ws-sidebar" hidden></aside>
+<main id="workspace" class="ws-main" tabindex="-1"><p class="ds-loading">공식 강의 목록을 불러오는 중이에요.</p></main>
+</div>
+
+<footer class="ws-footer">
+  <p>수강생 학습 보조 도구 · 튜터님 공개 자료를 그대로 불러와요. 실제 모델·DB를 호출하지 않아요.</p>
+  <a class="ds-inline-link" href="https://gilbertmoon.github.io/ai-agent-practice/architecture/" target="_blank" rel="noopener">튜터님 원본 탐색기</a>
+</footer>
+
+<nav class="ws-tabbar" aria-label="주 메뉴">
+  <a href="#view=home"><svg class="ds-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 3h4.5v10.5H2.5zM9 3h4.5v10.5H9z"/></svg><span>학습</span></a>
+  <a href="#view=map"><svg class="ds-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM12 5.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM8 13.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM5 5.3l2.2 5M11 5.3l-2.2 5M5.5 4h5"/></svg><span>지식지도</span></a>
+  <a href="#view=progress"><svg class="ds-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4 2.5h8v11H4zM6 6h4M6 9h4"/></svg><span>나의 학습</span></a>
+  <button type="button" data-open-search><svg class="ds-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM14 14l-3.5-3.5"/></svg><span>검색</span></button>
+</nav>
+
+<script src="kmap.js?v=59"></script><script src="workspace-core.js?v=2"></script><script src="workspace-state.js?v=2"></script><script src="workspace-topics.js?v=3"></script><script src="workspace-visual.js?v=7"></script><script src="workspace-graph.js?v=11"></script><script src="workspace-controls.js?v=1"></script><script src="workspace.js?v=15"></script>
+</body>
+</html>
