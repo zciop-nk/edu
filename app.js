@@ -1434,6 +1434,7 @@
     box.hidden = !inTools; document.body.classList.toggle("play-in-tools", inTools);
   }
   function setListView(on) {
+    if(!D)return;
     S.listView = on;
     $("v-flow").setAttribute("aria-pressed", !on); $("v-list").setAttribute("aria-pressed", on);
     $("flow-wrap").hidden = on; $("legend").hidden = on; $("step-list").hidden = !on;
@@ -2754,7 +2755,7 @@
     document.addEventListener("keyup", function (ev) {
       if (ev.key === " " && space) { space = false; wrap.classList.toggle("tool-hand", S.tool === "hand"); }
     });
-    window.addEventListener("resize", function () { if (S.view === "explorer") { sizeCanvas(); if (!S.listView && fitLanes()) renderFlow(); } placePlayer(); });
+    window.addEventListener("resize", function () { if (D && S.view === "explorer") { sizeCanvas(); if (!S.listView && fitLanes()) renderFlow(); } placePlayer(); });
   })();
   $("hide-skip").addEventListener("change", function () { S.hideSkip = $("hide-skip").checked; renderFlow(); });
   $("show-ret").addEventListener("change", function () { S.showRet = $("show-ret").checked; renderFlow(); });
