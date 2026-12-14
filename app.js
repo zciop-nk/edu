@@ -45,6 +45,7 @@
   var VSTAT = { PASS: "ok", NOT_VERIFIED: "warn", FAIL: "err" };
 
   // ---------- 상태 ----------
+  var U=window.WSState,backRoute="",pendingCamera=null;
   var S = { level:3, chapters: [], ch: "ch02", view: "explorer", pipe: null, mode: null, scen: null, step: 0, fold: {}, showRet: true, blockView: "focus",
     node: null, block: null, lesson: null, speed: 1, dtab: "sum", quiz: false, quizMsg: null, quizTry: 0, score: { ok: 0, n: 0 }, listView: false, bsOpen: false, cmp: null, diff: null, fs: false, zoom: 1, tx: 40, ty: 46, tool: "select", hideSkip: false, playing: false, more: false, focus: "ch02", mapSel: null };
   // 블록 전용 새 창(?win=blocks)인지, 두 창을 잇는 채널
@@ -97,7 +98,7 @@
   function writeHash() {
     var h = { view: S.view, ch: S.ch };
     if (S.view === "explorer" && D) {
-      h.pipeline = S.pipe; h.mode = S.mode; h.scenario = S.scen; h.level=S.level;
+      h.pipeline = S.pipe; h.mode = S.mode; h.scenario = S.scen; h.level=S.level;if(backRoute)h.back=backRoute.slice(1);
       if (S.step) h.step = S.step;
       if (S.node) h.node = S.node;
       if (S.block) h.block = S.block;
@@ -109,7 +110,7 @@
       try { localStorage.setItem("edu-last-v1", JSON.stringify({ h: s, label: (p0 ? p0.label : S.pipe) + " · " + S.mode + " · " + (sc0 ? sc0.label : "") + (S.step ? " · " + S.step + "단계" : ""), t: Date.now() })); } catch (e) {}
     }
     syncOut();
-    if (document.querySelector(".ws-back")) document.querySelector(".ws-back").href="index.html#view=chapter&ch="+encodeURIComponent(S.ch);
+    if (document.querySelector(".ws-back")) document.querySelector(".ws-back").href="index.html"+(backRoute||"#view=chapter&ch="+encodeURIComponent(S.ch));
     
     if (window.EduStudy && !WIN) {
       try {
@@ -513,7 +514,7 @@
     var anyFold = Object.keys(S.fold).some(function (x) { return S.fold[x]; });
     $("fold-all").textContent = anyFold ? "안쪽 모두 펼치기" : "안쪽 묶음 접기";
 
-    var n = steps.length; if($("ws-step-range")){$("ws-step-range").max=n;$("ws-step-range").value=cur;$("ws-step-range").setAttribute("aria-valuetext",cur+" / "+n+" 단계");}
+    var n = steps.length; if($("ws-timeline-expanded")&&!$("ws-timeline-expanded").hidden){var p=$("ws-timeline-expanded");p.replaceChildren();steps.forEach(function(id,i){var e=D.edge[id],b=document.createElement("button");b.type="button";b.dataset.step=i+1;b.textContent=(i+1)+" · "+(e?shortName(D.occ[e.from]?.label||e.from)+" → "+shortName(D.occ[e.to]?.label||e.to):id);if(i+1===cur)b.setAttribute("aria-current","step");p.append(b);});} if($("ws-step-range")){$("ws-step-range").max=n;$("ws-step-range").value=cur;$("ws-step-range").setAttribute("aria-valuetext",cur+" / "+n+" 단계");}
     $("p-count").textContent = cur ? "단계 " + cur + " / " + n : "전체 " + n + "단계";
     if (cur && curEdge) {
       var f = D.occ[curEdge.from], t = D.occ[curEdge.to], rt = curEdge.direction === "RETURN";
@@ -568,6 +569,8 @@
     var title=document.createElement("summary");title.textContent="공식 실행 결과 · "+(D.occ[id]?.label||id);box.append(title);
     rows.forEach(function(r){var dl=document.createElement("dl");for(var pair of [["입력",r.input],["출력",r.output],["판정",r.verdict],["사유",r.reason],["다음 처리",r.next],["근거 종류",r.evidence]]){if(pair[1]==null)continue;var dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=pair[0];dd.textContent=typeof pair[1]==="string"?pair[1]:JSON.stringify(pair[1]);dl.append(dt,dd);}box.append(dl);});
   }
+  $("ws-timeline-toggle").addEventListener("click",function(){var p=$("ws-timeline-expanded");p.hidden=!p.hidden;this.setAttribute("aria-expanded",String(!p.hidden));this.textContent=p.hidden?"단계 펼치기":"단계 접기";if(D){renderFlow();sizeCanvas();}});
+  $("ws-timeline-expanded").addEventListener("click",function(e){var b=e.target.closest("[data-step]");if(b&&D){stop();setStep(Number(b.dataset.step));}});
   $("ws-step-range").addEventListener("input",function(){if(D){stop();setStep(Number(this.value));}});
   $("ws-levels").addEventListener("click",function(e){var b=e.target.closest("[data-level]");if(!b||b.disabled||!D)return;stop();S.level=Number(b.dataset.level);if(S.listView&&S.level!==3)setListView(false);renderFlow();renderDetail();writeHash();sizeCanvas();});
 
@@ -636,7 +639,7 @@
   // 자동으로 체크하지 않는다: 해 볼 것을 다 했는지만 알아채고, 체크는 수강생이 직접
   function msDone(n) { var m = msGet(); if (m.met[n]) return; m.met[n] = Date.now(); msSave(m); renderMissions(); }
   function msToggle(n) {
-    var m = msGet(); if (m.done[n]) delete m.done[n]; else m.done[n] = Date.now(); msSave(m); S.finHide = false; renderMissions();
+    var m = msGet(); if (m.done[n]) m.done[n]=false; else m.done[n] = Date.now(); msSave(m);U.setMission(localStorage,S.ch,n-1,!!m.done[n]); S.finHide = false; renderMissions();
     if (m.done[n]) { var list = missionList(), i = list.map(function (x) { return x.n; }).indexOf(n), nx = list[i + 1];
       toast('<b>' + (i + 1) + '. ' + esc(list[i].t) + '</b> 체크했어요' + (nx ? ' <button type="button" class="btn sm primary" data-ms-next="' + nx.n + '">다음 미션 · ' + esc(nx.t) + ' →</button>' : ' · 이번 챕터 미션을 모두 마쳤어요 <button type="button" class="btn sm primary" data-ms-fin>정리 보기</button>')); }
   }
@@ -1165,7 +1168,7 @@
   function renderMissions0() {
     var el = $("missions");
     if (WIN || !D || S.ch !== "ch02") { el.hidden = true; return; }
-    var m = msGet(), list = missionList(), cur = list.filter(function (x) { return x.n === m.cur; })[0] || list[0];
+    var m = msGet(), list = missionList();list.forEach(function(x){if(U.missionDone(localStorage,S.ch,x.n-1)&&!m.done[x.n])m.done[x.n]=true;});var cur = list.filter(function (x) { return x.n === m.cur; })[0] || list[0];
     var done = list.filter(function (x) { return m.done[x.n]; }).length, idx = list.indexOf(cur), next = list[idx + 1];
     el.hidden = false;
     var todo = list.filter(function (x) { return !m.done[x.n]; })[0], all = done === list.length, fin = all && !S.finHide && !m.fold;
@@ -1475,6 +1478,10 @@
     var c = sz.h - H - 70, d = HEADS;
     S.ty = Math.min(Math.max(c, d), Math.max(Math.min(c, d), S.ty));
   }
+  function cameraKey(){return D?[S.ch,D.release.release_id,S.pipe,S.mode,S.scen,S.level,S.step,S.node||"",S.block||""].join("|"):"";}
+  function saveExplorerCamera(){if(!D||WIN)return;var v={zoom:S.zoom,tx:S.tx,ty:S.ty,list:S.listView,y:scrollY};if(S.level!==3&&levelGraph)v.summary=levelGraph.snapshot();U.saveView(sessionStorage,"camera:"+cameraKey(),v);}
+  function restoreExplorerCamera(){if(!D||WIN)return;var v=U.getView(sessionStorage,"camera:"+cameraKey());if(!v)return;if(typeof v.list==="boolean"&&S.listView!==v.list)setListView(v.list);if([v.zoom,v.tx,v.ty].every(Number.isFinite)){S.zoom=Math.max(.25,Math.min(2,v.zoom));S.tx=v.tx;S.ty=v.ty;applyPan();}if(S.level!==3&&levelGraph&&U.camera(v.summary))levelGraph.restore(v.summary);if(Number.isFinite(v.y))scrollTo(0,v.y);}
+  window.addEventListener("pagehide",saveExplorerCamera);
   function applyPan() {
     clampPan();
     $("flow").style.transform = "translate(" + S.tx + "px," + S.ty + "px) scale(" + S.zoom + ")";
@@ -2451,7 +2458,7 @@
     if (!cache[ch]) $("loading").hidden = false;
     loadChapter(ch).then(function (d) {
       if (S.ch !== ch) return; D = d; $("loading").hidden = true;
-      var h = opts.hash || {}; S.level=[1,2,3].includes(Number(h.level))?Number(h.level):3;
+      var h = opts.hash || {}; backRoute=U.returnRoute(h.back,ch); S.level=[1,2,3].includes(Number(h.level))?Number(h.level):3;
       var pipes = D.flow.pipelines.map(function (p) { return p.pipeline_id; });
       S.pipe = pipes.indexOf(h.pipeline) !== -1 ? h.pipeline : (pipes.indexOf("query") !== -1 ? "query" : pipes[0]);
       var avail = modesFor(S.pipe), hm = (h.mode || "").toUpperCase();
@@ -2467,9 +2474,10 @@
       renderLegends();
       setView(opts.view || "explorer");
       renderExplorer();
+      if(ch==="ch02"&&[1,2,3,4,5,6].includes(Number(h.mission))&&missionList().some(function(m){return m.n===Number(h.mission);}))applyMission(Number(h.mission));
       if (!WIN && window.matchMedia("(max-width: 820px)").matches && !S.listView) setListView(true);
       requestAnimationFrame(function () {
-        sizeCanvas(); fit(); if (S.step) scrollToStep();
+        sizeCanvas(); fit(); if (S.step) scrollToStep();restoreExplorerCamera();
       });
     }).catch(function (err) {
       $("loading").textContent = "튜터님 탐색기 데이터를 불러오지 못했습니다 (" + err.message + "). 잠시 뒤 새로고침해 주세요.";
@@ -2954,14 +2962,14 @@
 
   // ---------- 설명 패널 폭 조절 ----------
   (function () {
-    var grip = $("dw-grip"), dragging = false;
+    var grip = $("dw-grip"), dragging = false;grip.setAttribute("aria-valuemin","320");grip.setAttribute("aria-valuemax","760");grip.setAttribute("aria-valuenow","420");
     function setW(w) {
       w = Math.round(Math.max(320, Math.min(Math.min(760, window.innerWidth - 480), w)));
-      document.documentElement.style.setProperty("--dw", w + "px");
+      document.documentElement.style.setProperty("--dw", w + "px");grip.setAttribute("aria-valuenow",String(w));
       try { localStorage.setItem("edu-dw", w); } catch (e) {}
       sizeCanvas();
     }
-    try { var w0 = Number(localStorage.getItem("edu-dw")); if (w0) document.documentElement.style.setProperty("--dw", w0 + "px"); } catch (e) {}
+    try { var w0 = Number(localStorage.getItem("edu-dw")); if (w0) setW(w0); } catch (e) {}
     grip.addEventListener("pointerdown", function (ev) { dragging = true; grip.setPointerCapture(ev.pointerId); document.body.classList.add("dw-drag"); ev.preventDefault(); });
     grip.addEventListener("pointermove", function (ev) { if (dragging) setW(window.innerWidth - ev.clientX); });
     function end() { dragging = false; document.body.classList.remove("dw-drag"); }

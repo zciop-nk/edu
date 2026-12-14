@@ -26,6 +26,7 @@ jobs:
           node --check workspace-visual.js
           node --check workspace-graph.js
           node --check workspace-controls.js
+          node --check workspace-state.js
       - name: Student support regression
         run: node --test tests/*.test.cjs
 
