@@ -1493,7 +1493,7 @@
   }
   function zoomCenter(nz) { var sz = wrapSize(); zoomAt(sz.w / 2, sz.h / 2, nz); }
   function drawerOver() {
-    if ($("drawer").hidden) return 0;
+    if ($("drawer").hidden || window.innerWidth < 1100) return 0;
     return Math.max(0, $("flow-wrap").getBoundingClientRect().right - $("drawer").getBoundingClientRect().left);
   }
   function topBarH() { return S.fs ? 0 : document.querySelector(".tier1").offsetHeight + 1; }
@@ -1501,7 +1501,7 @@
   // 설명 패널 위쪽 = 흐름도 위쪽 (미션·구간 카드·흐름도 머리줄을 가리지 않게). 넓은 화면에서만.
   function placeDrawer() {
     var dr = $("drawer"); if (!dr || dr.hidden) return;
-    if (window.innerWidth < 1100 || S.view !== "explorer" || !$("flow-wrap").offsetParent) { dr.style.top = dr.style.height = dr.style.maxHeight = ""; return; }
+    if (window.innerWidth < 1100 || S.view !== "explorer" || !$("flow-wrap").offsetParent) { dr.style.top = dr.style.height = dr.style.maxHeight = ""; dr.style.visibility=""; $("flow-wrap").style.setProperty("--dov","0px"); return; }
     var dk = $("dock"), db = dk && dk.offsetParent ? dk.getBoundingClientRect().bottom : 0;
     var t = Math.round(Math.max(topBarH(), $("flow-wrap").getBoundingClientRect().top, db)), h = Math.max(0, window.innerHeight - t);
     dr.style.top = t + "px"; dr.style.height = dr.style.maxHeight = h + "px";
@@ -2157,7 +2157,7 @@
   function setStep(n) {
     var N = scen().edge_ids.length;
     S.step = Math.max(0, Math.min(N, n));
-    if (S.step) { var e = D.edge[scen().edge_ids[S.step - 1]]; if (e) { if (!$("drawer").hidden || S.level!==3) { S.node = e.to; S.block = null; } reveal(e.from); reveal(e.to); } }
+    if (S.step) { var e = D.edge[scen().edge_ids[S.step - 1]]; if (e) { if (!$("drawer").hidden) { S.node = e.to; S.block = null; } reveal(e.from); reveal(e.to); } }
     if (S.blockView === "all" && S.step && !WIN) S.blockView = "focus";
     markSeen(); msCheck();
     renderFlow(); renderBlocks(); renderDetail(); writeHash(); scrollToStep();
