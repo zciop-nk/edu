@@ -514,3 +514,43 @@
   .ws-project-copy h3 { font: 700 20px/28px var(--font); }
   .ws-project-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* 지식지도 노드 이름은 어떤 배율에서도 화면에서 12px 이상 */
+.ws-map-viewport > svg .ws-node-label { font-size: max(14px, calc(var(--ws-upp, 1) * 12px)); }
+
+/* ── 색 포인트: 주황 = 지금 위치·진행, 파랑 = 관계 방향 ─────────── */
+.ws-gnb a[aria-current=page]::after, .ws-main .ds-tab[aria-current=page]::after { background: var(--run); }
+.ws-step.is-current .ws-step-dot { background: var(--run); border-color: var(--run); }
+.ws-step.is-current .ws-step-label { color: var(--text); }
+.ws-continue { border-left: 3px solid var(--run); }
+.ws-continue > .ws-kicker:first-child { color: var(--run); }
+.ws-resume { border-left: 3px solid var(--run); }
+.ws-pagehead .ws-kicker { color: var(--run); }
+.ws-project { border-top: 3px solid var(--text); }
+.ws-project-copy .ws-kicker { color: var(--run); }
+.ws-lsec-num { background: var(--text); color: #fff; border-color: var(--text); }
+.ws-task { border-left-color: var(--run); background: var(--run-bg); }
+.ws-task-label { color: var(--run); }
+.ws-topic-tags { margin-top: var(--s-2); display: flex; gap: var(--s-2); flex-wrap: wrap; }
+
+/* 강의 흐름 띠 */
+.ws-path { margin-bottom: var(--s-12); }
+.ws-path .ws-section-head { margin-bottom: var(--s-3); }
+.ws-path-legend { display: flex; flex-wrap: wrap; gap: var(--s-4); }
+.ws-path-key { display: inline-flex; align-items: center; gap: var(--s-2); }
+.ws-path-key i { width: 12px; height: 12px; border: 1.5px solid var(--text); background: var(--bg); }
+.ws-path-key i.is-current { background: var(--run); border-color: var(--run); }
+.ws-path-key i.is-soon { border-style: dashed; border-color: var(--gray-500); }
+.ws-path-track { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: var(--s-1); counter-reset: none; }
+.ws-path-step { position: relative; display: grid; gap: var(--s-1); align-content: start; min-height: 88px; padding: var(--s-3); border: 1.5px solid var(--text); background: var(--bg); color: var(--text); text-decoration: none; transition: background var(--dur) var(--ease); }
+.ws-path-step:hover { background: var(--bg-subtle); }
+.ws-path-step.is-current { background: var(--run); border-color: var(--run); color: #fff; }
+.ws-path-step.is-current:hover { background: #A8480A; }
+.ws-path-step.is-soon { border: 1.5px dashed var(--gray-400); color: var(--text-3); }
+.ws-path-num { font: 700 13px/20px var(--font); }
+.ws-path-label { font: 600 13px/18px var(--font); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 1199px) { .ws-path-track { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 767px) {
+  .ws-path-track { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 128px; overflow-x: auto; margin: 0 calc(var(--page-x) * -1); padding: 0 var(--page-x) var(--s-1); scrollbar-width: none; }
+  .ws-path-step { min-height: 80px; }
+}
