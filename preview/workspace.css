@@ -554,3 +554,27 @@
   .ws-path-track { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 128px; overflow-x: auto; margin: 0 calc(var(--page-x) * -1); padding: 0 var(--page-x) var(--s-1); scrollbar-width: none; }
   .ws-path-step { min-height: 80px; }
 }
+
+/* ── 가독성: 공식 설명 문단 ── */
+.ws-prose { display: grid; gap: var(--s-2); max-width: 72ch; }
+.ws-prose p { font: 400 15px/26px var(--font); color: var(--text-2); }
+.ws-prose .ws-prose-lead { font: 500 16px/28px var(--font); color: var(--text); }
+.ws-prose-steps { list-style: none; counter-reset: step; margin: var(--s-1) 0; padding: 0; display: grid; gap: 0; border: 1px solid var(--line); background: var(--bg); }
+.ws-prose-steps li { counter-increment: step; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--s-3); align-items: start; padding: var(--s-2) var(--s-3); font: 400 15px/24px var(--font); color: var(--text); border-top: 1px solid var(--line); }
+.ws-prose-steps li:first-child { border-top: 0; }
+.ws-prose-steps li::before { content: counter(step); display: grid; place-items: center; width: 24px; height: 24px; background: var(--text); color: var(--text-on-dark); font: 600 12px/1 var(--font); }
+.ws-code { font: 500 13px/20px var(--mono); padding: 1px var(--s-1); background: var(--gray-100, #F0F0F0); color: var(--text); overflow-wrap: anywhere; }
+.ws-symbol-facts { display: grid; gap: var(--s-3); padding: var(--s-5); }
+.ws-symbol-facts .ws-symbol-name { font: 600 16px/24px var(--mono); color: var(--text); overflow-wrap: anywhere; }
+.ws-symbol-facts dl { grid-template-columns: 80px minmax(0, 1fr); gap: 0; margin: 0; border-top: 1px solid var(--line-strong); }
+.ws-symbol-facts dt, .ws-symbol-facts dd { padding: var(--s-2) 0; border-bottom: 1px solid var(--line); }
+.ws-symbol-facts dt { font: 600 13px/24px var(--font); color: var(--text-2); }
+.ws-symbol-facts dd { font: 400 15px/24px var(--font); color: var(--text); }
+.ws-symbol-facts > .ws-meta { font: var(--t-meta); color: var(--text-3); }
+.ws-symbol > .ws-prose { margin: var(--s-3) 0; }
+@media (max-width: 767px) {
+  .ws-symbol-facts { padding: var(--s-4); }
+  .ws-symbol-facts dl { grid-template-columns: 1fr; }
+  .ws-symbol-facts dt { padding-bottom: 0; border-bottom: 0; }
+}
+.ws-symbol-facts .ws-code { background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }

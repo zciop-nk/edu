@@ -20,9 +20,19 @@ function labFigure(box,t,ch,d){
  demo.remove();return false;
 }
 
+
+const CIRC="①②③④⑤⑥⑦⑧⑨⑩";
+function inline(parent,text){const re=/([A-Za-z_][\w.]*\(\)|\/api\/[\w\/{}-]+|[A-Za-z_][\w-]*(?:\.[\w-]+)+)/g;let at=0,m;while((m=re.exec(text))){if(m.index>at)parent.append(text.slice(at,m.index));node(parent,"code",m[0],"ws-code");at=m.index+m[0].length;}if(at<text.length)parent.append(text.slice(at));}
+function sentences(text){return text.split(/(?<=[다요]\.|[.!?])\s+(?=\S)/).map(x=>x.trim()).filter(Boolean);}
+function prose(parent,text){const box=node(parent,"div",null,"ws-prose");text=String(text||"").trim();if(!text){node(box,"p","공식 설명 미제공");return box;}
+ const first=[...text].findIndex(c=>CIRC.includes(c));let head=text,steps=[],tail="";
+ if(first>=0){head=[...text].slice(0,first).join("");const rest=[...text].slice(first).join("");const parts=rest.split(new RegExp("["+CIRC+"]")).map(x=>x.trim()).filter(Boolean);if(parts.length>1){const last=parts.pop(),cut=last.search(/(?<=[다요]\.)\s/);if(cut>0){parts.push(last.slice(0,cut).trim());tail=last.slice(cut).trim();}else parts.push(last);steps=parts;}else head=text;}
+ const hs=sentences(head);hs.forEach((x,i)=>{const p=node(box,"p",null,i===0?"ws-prose-lead":null);inline(p,x);});
+ if(steps.length){const ol=node(box,"ol",null,"ws-prose-steps");steps.forEach(x=>{const li=node(node(ol,"li"),"span");inline(li,x.replace(/^[,·]\s*/,""));});}
+ sentences(tail).forEach(x=>{const p=node(box,"p");inline(p,x);});return box;}
 function draw(parent,ch,s,d){const t=topic(ch,s),box=node(parent,"section",null,"ws-figure"),policy=window.WSState?.figurePolicy(ch,s,t)||"concept";node(box,"p","학습 포인트 · "+(t?.title||"공식 정보"),"ws-kicker");
  if(!t){node(box,"p","추가 교육 콘텐츠 검토 전이에요. 아래 공식 설명과 입출력을 먼저 확인하세요.");return;}
- node(box,"h3",policy==="reference"?"이 구성 요소가 담당하는 역할":t.why);const source=node(box,"div",null,"ws-symbol-facts");node(source,"strong",s.display_name||s.name);node(source,"p",s.description||"공식 설명 미제공");const dl=node(source,"dl");for(const [k,v] of [["입력",s.input],["출력",s.output],["실행 조건",s.condition]]){node(dl,"dt",k);node(dl,"dd",typeof v==="string"?v:JSON.stringify(v??"미명시"));}node(source,"p","공식 함수 매핑 · "+(s.source?.status||"출처 상태 미명시"),"ws-meta");
+ node(box,"h3",policy==="reference"?"이 구성 요소가 담당하는 역할":t.why);const source=node(box,"div",null,"ws-symbol-facts");node(source,"strong",s.display_name||s.name,"ws-symbol-name");prose(source,s.description);const dl=node(source,"dl");for(const [k,v] of [["입력",s.input],["출력",s.output],["실행 조건",s.condition]]){node(dl,"dt",k);inline(node(dl,"dd"),typeof v==="string"?v:JSON.stringify(v??"미명시"));}node(source,"p","공식 함수 매핑 · "+(s.source?.status||"출처 상태 미명시"),"ws-meta");
  if(policy==="reference"){node(box,"p","연결된 학습 개념: "+t.title,"ws-meta");node(box,"p",t.verify);if(t.url){const a=node(box,"a","관련 기술 문서","ws-link");a.href=t.url;a.target="_blank";a.rel="noopener noreferrer";}node(box,"p","개별 구성 요소에는 오해를 줄 수 있는 일반 개념 도식을 반복하지 않습니다.","ws-meta");return;}const custom=labFigure(box,policy==="topk"?{...t,id:"search",type:"rank"}:t,ch,d);const flow=node(box,"div",null,"ws-figure-flow");if(custom)flow.hidden=true;const parts=t.flow.split(/ → | \/ /);parts.forEach((v,i)=>{if(i)node(flow,"span",t.type==="compare"||t.type==="mode"?"·":"→","ws-arrow");const item=node(flow,"div",null,"ws-figure-node");node(item,"span",String(i+1).padStart(2,"0"),"ws-figure-index");node(item,"span",v);});
  if(t.type==="mode"&&d?.flow){const sc=d.flow.scenarios.filter(x=>x.pipeline_id==="query"&&x.scenario_key==="normal");const grid=node(box,"div",null,"ws-figure-modes");sc.forEach(x=>{const cell=node(grid,"div",null,"ws-cell");node(cell,"strong",x.modes.join(" / "));node(cell,"p",x.edge_ids.length+"개 실행 연결");node(cell,"p",Object.values(x.external_calls||{}).reduce((a,b)=>a+(+b||0),0)+"회 외부 호출 · 공식 경로","ws-meta");});}
  if(!custom&&(t.type==="vector"||t.type==="rank")&&!(ch==="ch04"&&["keyword","rerank"].includes(t.id))){const a=node(box,"div",null,"ws-demo");node(a,"p","가상 후보 · 거리 오름차순","ws-meta");[["A",0.12],["B",0.28],["C",0.55],["D",0.8]].forEach(([n,v])=>{const r=node(a,"div",null,"ws-rank-row");node(r,"span",n);const tr=node(r,"div",null,"ws-rank-track"),b=node(tr,"span");b.style.width=v*100+"%";node(r,"span",String(v));});node(a,"p","가상 거리 예시이며 실제 검색 점수·정확도가 아니에요.","ws-meta");}
@@ -34,5 +44,5 @@ function draw(parent,ch,s,d){const t=topic(ch,s),box=node(parent,"section",null,
  if(t.url){const a=node(box,"a","관련 기술 문서","ws-link");a.href=t.url;a.target="_blank";a.rel="noopener noreferrer";}
  node(box,"p","학습 보조 설명 · 실제 코드 실행이나 품질 실측이 아니에요.","ws-meta");
 }
-root.WSVisual={topic,draw};
+root.WSVisual={topic,draw,prose};
 })(window);

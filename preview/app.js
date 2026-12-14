@@ -2096,7 +2096,7 @@
         }).join("") + '</div>' : "");
     if (S.dtab === "more") html +=
       '<dl class="facts">' + row("이름", /[가-힣]/.test(sym.name || sym.display_name || "") ? esc(sym.name || sym.display_name) : '<code>' + esc(sym.name || sym.display_name) + '</code>') +
-        row("주요 기능", esc(sym.description)) + row("이 자리에서", esc(occ.note)) +
+        row("주요 기능", window.WSVisual && sym.description ? (function () { var t = document.createElement("div"); window.WSVisual.prose(t, sym.description); return t.innerHTML; })() : esc(sym.description)) + row("이 자리에서", esc(occ.note)) +
         row("실행 위치", esc(laneLabel(sym.location || occ.lane))) + row("실행 조건", esc(sym.condition)) + row("실행 모드", esc(sym.modes || (occ.executed_in_modes || []).join(" · "))) +
         row("Chapter", chap ? "Chapter " + (chap.number < 10 ? "0" : "") + chap.number + " · " + esc(chap.title) : "") +
         row("강의안 표기", esc((sym.lesson_ref || []).join(", "))) +

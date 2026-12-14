@@ -100,3 +100,12 @@ body.ws-explorer {
 }
 .ws-explorer .xs-gnb a[aria-current=page]::after, .ws-explorer .xs-tab[aria-current=page]::after { background: #C2560A; }
 .ws-explorer .xs-kicker { color: #C2560A; }
+/* 가독성: 상세 패널 설명 */
+#dt-panel .ws-prose { display: grid; gap: 8px; }
+#dt-panel .ws-prose p { margin: 0; font-size: 14px; line-height: 24px; color: #3D3D3D; }
+#dt-panel .ws-prose p.ws-prose-lead { font-size: 15px; font-weight: 500; color: #171717; }
+#dt-panel .ws-prose-steps { list-style: none; counter-reset: step; margin: 4px 0; padding: 0; border: 1px solid #E2E2E2; background: #fff; }
+#dt-panel .ws-prose-steps li { counter-increment: step; display: grid; grid-template-columns: 20px minmax(0,1fr); gap: 8px; padding: 6px 8px; border-top: 1px solid #E2E2E2; font-size: 14px; line-height: 22px; color: #171717; }
+#dt-panel .ws-prose-steps li:first-child { border-top: 0; }
+#dt-panel .ws-prose-steps li::before { content: counter(step); display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; background: #171717; color: #fff; font-size: 12px; font-weight: 600; }
+#dt-panel .ws-code { font: 500 13px/20px ui-monospace, Consolas, monospace; padding: 0 4px; background: #F5F5F5; box-shadow: inset 0 0 0 1px #E2E2E2; overflow-wrap: anywhere; }
